@@ -1,0 +1,316 @@
+import type { ComponentProps } from 'react';
+import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { AiLevel, CardGameId } from './engine/deck';
+
+type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+export interface CardGameInfo {
+  id: CardGameId;
+  name: string;
+  tagline: string;
+  players: string;
+  icon: McIcon;
+  /** Mazzo usato (per raggruppare i giochi nella lobby). */
+  deck: 'italiane' | 'francesi';
+  /** Colore del riquadro nella lobby. */
+  color: string;
+  levels: Record<AiLevel, string>;
+  rules: { title: string; body: string }[];
+}
+
+const POINTS_TRESETTE =
+  'Asso 1 punto; Tre, Due, Re, Cavallo e Fante 1/3 di punto; le altre carte non valgono nulla. ' +
+  "Chi fa l'ultima presa guadagna 1 punto. I terzi si arrotondano per difetto: in tutto si fanno 11 punti a smazzata.";
+
+export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
+  briscola: {
+    id: 'briscola',
+    name: 'Briscola',
+    tagline: 'Il classico testa a testa: 120 punti in palio',
+    players: 'Tu contro il computer',
+    icon: 'cards-playing',
+    deck: 'italiane',
+    color: '#ea580c',
+    levels: {
+      easy: 'Il computer gioca un po\' a caso',
+      medium: 'Sa quando caricare e quando strozzare',
+      hard: 'Conta le carte e a fine mazzo non sbaglia',
+    },
+    rules: [
+      {
+        title: 'Scopo',
+        body: 'Fare più di 60 dei 120 punti in palio. Con 60 a testa la partita è pari.',
+      },
+      {
+        title: 'Svolgimento',
+        body: 'Si ricevono 3 carte; la carta successiva, scoperta sotto il mazzo, indica il seme di briscola. A turno si gioca una carta: non c\'è obbligo di rispondere al seme. Chi prende pesca per primo, poi l\'avversario, finché il mazzo non finisce.',
+      },
+      {
+        title: 'Chi prende',
+        body: 'Vince la presa la briscola più alta; se non ci sono briscole, la carta più alta del seme giocato per primo. Ordine: Asso, Tre, Re, Cavallo, Fante, 7, 6, 5, 4, 2.',
+      },
+      { title: 'Punti', body: 'Asso 11, Tre 10, Re 4, Cavallo 3, Fante 2. Le altre carte (lisci) valgono 0.' },
+    ],
+  },
+  centocinquantuno: {
+    id: 'centocinquantuno',
+    name: '151',
+    tagline: 'Briscola a 5 carte con le accuse Re+Cavallo',
+    players: 'Tu contro il computer · vince chi arriva a 151',
+    icon: 'crown',
+    deck: 'italiane',
+    color: '#b45309',
+    levels: {
+      easy: "Il computer gioca un po' a caso",
+      medium: 'Si tiene le coppie da accusare',
+      hard: 'Conta le carte e a fine mazzo non sbaglia',
+    },
+    rules: [
+      {
+        title: 'Svolgimento',
+        body: "Come la Briscola, ma si tengono 5 carte in mano. La carta scoperta sotto il mazzo indica la briscola; non c'è obbligo di rispondere al seme; chi prende pesca per primo.",
+      },
+      {
+        title: 'Accuse',
+        body: "Chi prende una mano accusa le coppie di Re e Cavallo dello stesso seme che ha in mano: 20 punti, 40 se sono di briscola. Ogni seme si accusa una volta sola per smazzata; le accuse sono automatiche e le carte restano in mano.",
+      },
+      {
+        title: 'Punti',
+        body: 'Asso 11, Tre 10, Re 4, Cavallo 3, Fante 2 (120 per smazzata), più le accuse. Si giocano più smazzate: vince chi arriva per primo a 151 punti, anche a metà smazzata.',
+      },
+    ],
+  },
+  scopa: {
+    id: 'scopa',
+    name: 'Scopa',
+    tagline: 'Prendi le carte in tavola e fai scopa',
+    players: 'Tu contro il computer · ai 11 punti',
+    icon: 'broom',
+    deck: 'italiane',
+    color: '#16a34a',
+    levels: {
+      easy: 'Prende quando può, senza pensarci troppo',
+      medium: 'Evita di lasciarti scope facili',
+      hard: 'Tiene il conto delle carte uscite',
+    },
+    rules: [
+      {
+        title: 'Svolgimento',
+        body: '3 carte a testa e 4 scoperte in tavola (se escono tre re si rimescola). Quando le mani finiscono se ne distribuiscono altre 3, fino alla fine del mazzo.',
+      },
+      {
+        title: 'Prese',
+        body: 'Giocando una carta si prende la carta in tavola di pari valore oppure più carte la cui somma è uguale. Se c\'è una carta di pari valore bisogna prendere quella. Se non si può prendere, la carta resta in tavola. Fante vale 8, Cavallo 9, Re 10.',
+      },
+      {
+        title: 'Scopa',
+        body: 'Chi svuota la tavola fa scopa (1 punto). L\'ultima presa della smazzata non vale scopa. Le carte rimaste a fine smazzata vanno a chi ha preso per ultimo.',
+      },
+      {
+        title: 'Punti a fine smazzata',
+        body: '1 punto ciascuno per: più carte, più denari, il settebello (7 di denari), la primiera. Primiera: si somma la carta migliore di ogni seme (7 = 21, 6 = 18, Asso = 16, 5 = 15, 4 = 14, 3 = 13, 2 = 12, figure = 10). Vince chi arriva a 11.',
+      },
+    ],
+  },
+  'scopa-accusa': {
+    id: 'scopa-accusa',
+    name: "Scopa d'accusa",
+    tagline: "Accusi da 3 punti e l'asso piglia tutto",
+    players: 'Tu contro il computer · ai 21 punti',
+    icon: 'bullhorn',
+    deck: 'italiane',
+    color: '#ca8a04',
+    levels: {
+      easy: 'Prende quando può, senza pensarci troppo',
+      medium: "Tiene d'occhio scope e assi",
+      hard: 'Conta le carte e gli assi usciti',
+    },
+    rules: [
+      {
+        title: 'Accusi',
+        body: "Ogni volta che si ricevono le carte si accusano le coppie: due assi, due due, due tre, oppure asso-due, asso-tre o due-tre dello stesso seme. Ogni accuso vale 3 punti e sono cumulabili nella stessa mano (es. asso, due e tre di denari = 3 accusi = 9 punti). Gli accusi sono dichiarati in automatico.",
+      },
+      {
+        title: "L'asso piglia tutto",
+        body: "Giocando un asso si prendono tutte le carte in tavola, tranne quando in tavola c'è già un asso: in quel caso l'asso prende solo l'asso. La presa di tutta la tavola con l'asso non vale come scopa.",
+      },
+      {
+        title: 'Il resto',
+        body: '3 carte a testa e 4 in tavola, prese per valore o per somma come nella Scopa. A fine smazzata: carte, denari, settebello, primiera e scope, più gli accusi. Vince chi arriva a 21.',
+      },
+    ],
+  },
+  scopone: {
+    id: 'scopone',
+    name: 'Scopone scientifico',
+    tagline: 'In coppia col computer, 10 carte a testa',
+    players: 'Tu e il tuo compagno contro due avversari',
+    icon: 'account-group',
+    deck: 'italiane',
+    color: '#0d9488',
+    levels: {
+      easy: 'Avversari distratti',
+      medium: 'Avversari attenti alle scope',
+      hard: 'Contano le carte uscite',
+    },
+    rules: [
+      {
+        title: 'Squadre',
+        body: 'Si gioca in quattro, a coppie: il tuo compagno è seduto di fronte. Si gioca in senso antiorario.',
+      },
+      {
+        title: 'Svolgimento',
+        body: 'Tutte le 40 carte vengono distribuite (10 a testa) e la tavola parte vuota. Le prese funzionano come nella Scopa: carta di pari valore obbligatoria, altrimenti somma.',
+      },
+      {
+        title: 'Punti',
+        body: 'Come nella Scopa: scope, carte, denari, settebello e primiera. Le prese del compagno contano per la tua squadra. Vince la prima coppia che arriva a 11.',
+      },
+    ],
+  },
+  tresette: {
+    id: 'tresette',
+    name: 'Tresette',
+    tagline: 'Il gioco di coppia più ragionato',
+    players: 'Tu e il tuo compagno contro due avversari · ai 21',
+    icon: 'numeric-3-box-multiple',
+    deck: 'italiane',
+    color: '#2563eb',
+    levels: {
+      easy: 'Giocano la prima carta valida',
+      medium: 'Rispondono e caricano al compagno',
+      hard: 'Contano le carte e giocano le "franche"',
+    },
+    rules: [
+      { title: 'Squadre', body: 'Quattro giocatori a coppie, 10 carte a testa. Non ci sono briscole.' },
+      {
+        title: 'Prese',
+        body: 'Chi è di mano gioca una carta qualsiasi; gli altri devono rispondere al seme se possono. Prende la carta più alta del seme giocato per primo. Ordine: Tre, Due, Asso, Re, Cavallo, Fante, 7, 6, 5, 4.',
+      },
+      { title: 'Punti', body: POINTS_TRESETTE },
+      { title: 'Fine partita', body: 'Vince la prima coppia che arriva a 21 punti.' },
+    ],
+  },
+  'tresette-perdere': {
+    id: 'tresette-perdere',
+    name: 'Tresette a perdere',
+    tagline: 'Ognuno per sé: vince chi fa meno punti',
+    players: 'Tu contro tre avversari',
+    icon: 'arrow-down-bold-circle',
+    deck: 'italiane',
+    color: '#9333ea',
+    levels: {
+      easy: 'Avversari ingenui',
+      medium: 'Avversari che si liberano delle carte alte',
+      hard: 'Contano le carte uscite',
+    },
+    rules: [
+      {
+        title: 'Scopo',
+        body: 'Si gioca in quattro, ognuno per sé (detto anche Rovescino o Ciapanò). Bisogna evitare di prendere punti.',
+      },
+      {
+        title: 'Prese',
+        body: 'Come nel Tresette: obbligo di rispondere al seme, prende la carta più alta del seme giocato per primo (Tre, Due, Asso, Re, Cavallo, Fante, 7, 6, 5, 4).',
+      },
+      {
+        title: 'Punti',
+        body: "L'asso di bastoni vale 11 punti! Gli altri assi 1 punto; Tre, Due, Re, Cavallo e Fante 1/3 di punto; le altre carte nulla. Chi fa l'ultima presa prende 1 punto. I terzi si arrotondano per difetto: in tutto si fanno 21 punti a smazzata.",
+      },
+      {
+        title: 'Cappotto',
+        body: 'Chi riesce a prendere tutte le carte che valgono punti non prende nulla, e gli altri tre prendono 21 punti ciascuno.',
+      },
+      { title: 'Fine partita', body: 'Quando qualcuno arriva a 21 punti la partita finisce: vince chi ne ha di meno.' },
+    ],
+  },
+  scala40: {
+    id: 'scala40',
+    name: 'Scala 40',
+    tagline: 'Cala tris e scale, apri con 40 punti',
+    players: 'Tu contro il computer · si perde a 101',
+    icon: 'cards',
+    deck: 'francesi',
+    color: '#be123c',
+    levels: {
+      easy: 'Non prende mai dagli scarti',
+      medium: 'Prende dagli scarti quando gli servono',
+      hard: 'Non ti scarta carte che puoi attaccare',
+    },
+    rules: [
+      {
+        title: 'Il mazzo',
+        body: 'Due mazzi francesi con 4 jolly (108 carte). Si ricevono 13 carte; una carta va scoperta negli scarti.',
+      },
+      {
+        title: 'Il turno',
+        body: "Si pesca una carta dal mazzo oppure l'ultima degli scarti (in questo caso va usata subito in una combinazione), poi si possono calare combinazioni e attaccare carte, e infine si scarta una carta.",
+      },
+      {
+        title: 'Combinazioni',
+        body: "Tris o poker: 3 o 4 carte dello stesso valore e di semi diversi. Scala: almeno 3 carte consecutive dello stesso seme (l'asso può stare prima del 2 o dopo il K). Il jolly sostituisce una carta qualsiasi (al massimo uno per combinazione) e chi ha la carta vera può prenderlo attaccandola al suo posto.",
+      },
+      {
+        title: 'Apertura',
+        body: 'La prima volta bisogna calare combinazioni per almeno 40 punti nello stesso turno: asso 11 (1 nella scala A-2-3), figure 10, le altre il loro valore. Solo dopo aver aperto si può attaccare alle combinazioni in tavola.',
+      },
+      {
+        title: 'Chiusura e punti',
+        body: "Chi scarta l'ultima carta chiude la smazzata. Gli altri prendono i punti delle carte rimaste in mano (jolly 25, asso 11, figure 10), oppure 100 se non avevano aperto. Chi arriva a 101 punti perde. Se il mazzo finisce per la terza volta la smazzata si chiude senza vincitore e tutti contano le carte in mano.",
+      },
+    ],
+  },
+  texas: {
+    id: 'texas',
+    name: "Texas Hold'em",
+    tagline: 'Poker No Limit contro tre avversari',
+    players: 'Tu contro 3 giocatori · 1000 fiches a testa',
+    icon: 'poker-chip',
+    deck: 'francesi',
+    color: '#0f766e',
+    levels: {
+      easy: 'Avversari che vedono troppo spesso',
+      medium: 'Avversari che calcolano le probabilità',
+      hard: 'Calcoli più precisi e qualche bluff',
+    },
+    rules: [
+      {
+        title: 'Scopo',
+        body: 'Vincere tutte le fiches degli avversari. Se resti senza fiches hai perso. I bui aumentano ogni 6 mani.',
+      },
+      {
+        title: 'La mano',
+        body: 'Ognuno riceve 2 carte coperte. Si punta prima del flop (3 carte comuni), dopo il flop, dopo il turn (4ª carta) e dopo il river (5ª carta). Vince chi ha il punto migliore con 5 carte scelte tra le sue 2 e le 5 comuni, oppure chi resta da solo.',
+      },
+      {
+        title: 'Azioni',
+        body: "Passa (se non c'è da mettere nulla), Vedi (pareggi la puntata), Rilancia (almeno quanto l'ultimo rilancio), All-in (tutte le fiches), Lascia (abbandoni la mano).",
+      },
+      {
+        title: 'Punti (dal più basso)',
+        body: 'Carta alta, Coppia, Doppia coppia, Tris, Scala, Colore, Full, Poker, Scala colore, Scala reale.',
+      },
+    ],
+  },
+};
+
+export const CARD_GAME_IDS = Object.keys(CARD_GAMES) as CardGameId[];
+
+export function isCardGameId(v: unknown): v is CardGameId {
+  return typeof v === 'string' && v in CARD_GAMES;
+}
+
+/** Nomi dei posti a tavola (0 = tu). */
+export function seatNames(id: CardGameId): string[] {
+  if (['briscola', 'centocinquantuno', 'scopa', 'scopa-accusa', 'scala40'].includes(id)) return ['Tu', 'Computer'];
+  if (id === 'texas') return ['Tu', 'Anna', 'Bruno', 'Carla'];
+  if (id === 'tresette-perdere') return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
+  return ['Tu', 'Avv. dx', 'Compagno', 'Avv. sx'];
+}
+
+/** Nomi delle squadre/giocatori nel punteggio. */
+export function teamNames(id: CardGameId): string[] {
+  if (id === 'tresette-perdere' || id === 'texas') return seatNames(id);
+  if (id !== 'scopone' && id !== 'tresette') return ['Tu', 'Computer'];
+  return ['Noi', 'Loro'];
+}

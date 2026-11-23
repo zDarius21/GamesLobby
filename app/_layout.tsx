@@ -1,0 +1,110 @@
+import '../global.css';
+import { Stack, router, useSegments } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { startAutoSync } from '@/features/sync/syncQueue';
+import { ThemeProvider, useTheme } from '@/ui/theme';
+
+function RootNavigator() {
+  const { colors, isDark } = useTheme();
+  const { session, profile } = useAuth();
+  const segments = useSegments();
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
+  }, [colors.bg]);
+
+  useEffect(() => startAutoSync(), []);
+
+  // Dopo il primo accesso l'utente deve scegliere uno username.
+  useEffect(() => {
+    if (session && profile && !profile.username && segments.at(-1) !== 'setup-profile') {
+      router.push('/setup-profile');
+    }
+  }, [session, profile, segments]);
+
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <NavigationBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.bg },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="sudoku" />
+        <Stack.Screen name="cards/[game]" />
+        <Stack.Screen name="play/[game]" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="card-room/[id]" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="game/play" options={{ gestureEnabled: false }} />
+        <Stack.Screen
+          name="history"
+          options={{
+            headerShown: true,
+            title: 'Storico partite',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="friends"
+          options={{
+            headerShown: true,
+            title: 'Amici',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen name="room/[id]" options={{ gestureEnabled: false }} />
+        <Stack.Screen
+          name="leaderboard"
+          options={{
+            headerShown: true,
+            title: 'Classifiche',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="badges"
+          options={{
+            headerShown: true,
+            title: 'Badge',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen name="join/[code]" />
+        <Stack.Screen name="(auth)" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="auth/callback" />
+      </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

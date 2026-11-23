@@ -1,0 +1,168 @@
+/**
+ * Funzioni comuni a tutti i giochi di carte, usate sia dall'app (partite contro il computer)
+ * sia dal server (partite online). Nessuna dipendenza da React Native.
+ */
+import type { Rng } from '@/features/game/engine/rng';
+import type { AiLevel, Card, CardGameId } from './deck';
+import type { FCard } from './french';
+import { createPokerGame, nextPokerHand, PokerAction, pokerAct, pokerOutcome, PokerState } from './poker';
+import { choosePokerAction } from './pokerAi';
+import {
+  attachCard,
+  createScala40Game,
+  discardCard,
+  drawCard,
+  layMeld,
+  nextScala40Hand,
+  openWith,
+  scala40Outcome,
+  Scala40State,
+  undoDiscardDraw,
+} from './scala40';
+import { scala40AiDraw, scala40AiPlay } from './scala40Ai';
+import { applyScopaMove, createScopaGame, nextScopaHand, ScopaMove, scopaOutcome, ScopaState } from './scopa';
+import { chooseScopaMove } from './scopaAi';
+import { createTrickGame, nextHand, playCard, resolveTrick, trickOutcome, TrickState } from './trick';
+import { chooseTrickCard } from './trickAi';
+
+export type CardState = TrickState | ScopaState | Scala40State | PokerState;
+export type Outcome = 'won' | 'lost' | 'draw';
+
+/** Mossa di un giocatore, indipendente dal posto a tavola. */
+export type CardMove =
+  | { kind: 'card'; card: Card }
+  | { kind: 'scopa'; move: ScopaMove }
+  | { kind: 'draw'; from: 'stock' | 'discard' }
+  | { kind: 'open'; groups: FCard[][] }
+  | { kind: 'meld'; cards: FCard[] }
+  | { kind: 'attach'; card: FCard; meldId: number }
+  | { kind: 'discard'; card: FCard }
+  | { kind: 'undoDraw' }
+  | { kind: 'poker'; action: PokerAction };
+
+export const PLAYERS: Record<CardGameId, number> = {
+  briscola: 2,
+  centocinquantuno: 2,
+  scopa: 2,
+  'scopa-accusa': 2,
+  scopone: 4,
+  tresette: 4,
+  'tresette-perdere': 4,
+  scala40: 2,
+  texas: 4,
+};
+
+export function createCardState(game: CardGameId, seed: number): CardState {
+  switch (game) {
+    case 'scopa':
+    case 'scopone':
+    case 'scopa-accusa':
+      return createScopaGame(game, seed);
+    case 'scala40':
+      return createScala40Game(seed);
+    case 'texas':
+      return createPokerGame(seed);
+    default:
+      return createTrickGame(game, seed);
+  }
+}
+
+export function outcomeFor(state: CardState): Outcome {
+  switch (state.kind) {
+    case 'scopa':
+      return scopaOutcome(state);
+    case 'trick':
+      return trickOutcome(state);
+    case 'scala40':
+      return scala40Outcome(state);
+    case 'poker':
+      return pokerOutcome(state);
+  }
+}
+
+/** Di chi è il turno (-1: nessuno, es. presa da chiudere o fine smazzata). */
+export function currentActor(state: CardState): number {
+  switch (state.kind) {
+    case 'trick':
+      return state.phase === 'playing' ? state.turn : -1;
+    case 'scopa':
+      return state.phase === 'playing' ? state.turn : -1;
+    case 'scala40':
+      return state.phase === 'draw' || state.phase === 'play' ? state.turn : -1;
+    case 'poker':
+      return state.phase === 'betting' ? state.turn : -1;
+  }
+}
+
+/** Serve un passo automatico? (presa da chiudere, o turno di un giocatore automatico). */
+export function needsAuto(state: CardState, isBot: (seat: number) => boolean): boolean {
+  if (state.kind === 'trick' && state.phase === 'trickDone') return true;
+  const a = currentActor(state);
+  return a >= 0 && isBot(a);
+}
+
+/** Esegue un passo automatico. */
+export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState {
+  switch (state.kind) {
+    case 'trick':
+      if (state.phase === 'trickDone') return resolveTrick(state);
+      return playCard(state, state.turn, chooseTrickCard(state, state.turn, level, rng));
+    case 'scopa':
+      return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
+    case 'scala40':
+      return state.phase === 'draw'
+        ? scala40AiDraw(state, state.turn, level)
+        : scala40AiPlay(state, state.turn, level, rng);
+    case 'poker':
+      try {
+        return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
+      } catch {
+        return pokerAct(state, state.turn, { type: 'call' });
+      }
+  }
+}
+
+/** Applica la mossa di un giocatore (lancia un errore se non è valida). */
+export function applyMove(state: CardState, seat: number, m: CardMove): CardState {
+  switch (state.kind) {
+    case 'trick':
+      if (m.kind !== 'card') break;
+      return playCard(state, seat, m.card);
+    case 'scopa':
+      if (m.kind !== 'scopa') break;
+      return applyScopaMove(state, seat, m.move);
+    case 'scala40':
+      switch (m.kind) {
+        case 'draw':
+          return drawCard(state, seat, m.from);
+        case 'open':
+          return openWith(state, seat, m.groups);
+        case 'meld':
+          return layMeld(state, seat, m.cards);
+        case 'attach':
+          return attachCard(state, seat, m.card, m.meldId);
+        case 'discard':
+          return discardCard(state, seat, m.card);
+        case 'undoDraw':
+          return undoDiscardDraw(state, seat);
+      }
+      break;
+    case 'poker':
+      if (m.kind !== 'poker') break;
+      return pokerAct(state, seat, m.action);
+  }
+  throw new Error('Mossa non valida per questo gioco');
+}
+
+export function nextHandOf(state: CardState): CardState {
+  switch (state.kind) {
+    case 'scopa':
+      return nextScopaHand(state);
+    case 'trick':
+      return nextHand(state);
+    case 'scala40':
+      return nextScala40Hand(state);
+    case 'poker':
+      return nextPokerHand(state);
+  }
+}

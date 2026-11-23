@@ -1,0 +1,130 @@
+/**
+ * Vista di una partita per un giocatore online: i posti sono ruotati in modo che lui sia sempre
+ * il posto 0 (come contro il computer) e le carte che non deve vedere sono nascoste ("??").
+ */
+import type { CardState } from './auto';
+import type { PokerState } from './poker';
+import type { Scala40State } from './scala40';
+import type { ScopaState } from './scopa';
+import type { TrickState } from './trick';
+
+export const HIDDEN = '??';
+
+export function viewFor(state: CardState, seat: number): CardState {
+  const n = state.numPlayers;
+  const P = (p: number) => (p < 0 ? p : (p - seat + n) % n); // posto assoluto → relativo
+  const rotPlayers = <T,>(arr: T[]) => arr.map((_, i) => arr[(i + seat) % n]);
+  const rotTeams = <T,>(arr: T[]) => arr.map((_, i) => arr[(i + seat) % arr.length]);
+  const T = (t: number | null, teams: number) => (t === null || t < 0 ? t : (t - (seat % teams) + teams) % teams);
+  const hide = (cards: string[]) => cards.map(() => HIDDEN);
+  const hands = (h: string[][]) => rotPlayers(h.map((cards, p) => (p === seat ? cards : hide(cards))));
+
+  switch (state.kind) {
+    case 'trick': {
+      const s: TrickState = state;
+      const teams = s.scores.length;
+      const rotScore = <X,>(arr: X[]) => (arr.length === n ? rotPlayers(arr) : rotTeams(arr));
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        captured: rotPlayers(s.captured),
+        trick: s.trick.map((t) => ({ ...t, player: P(t.player) })),
+        lastTrick: s.lastTrick?.map((t) => ({ ...t, player: P(t.player) })) ?? null,
+        lastTrickWinner: s.lastTrickWinner === null ? null : P(s.lastTrickWinner),
+        leader: P(s.leader),
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        scores: rotScore(s.scores),
+        lastHand: s.lastHand && {
+          ...s.lastHand,
+          points: rotScore(s.lastHand.points),
+          raw: rotScore(s.lastHand.raw),
+          accuse: s.lastHand.accuse && rotScore(s.lastHand.accuse),
+          lastTrickTeam: teams === n ? P(s.lastHand.lastTrickTeam) : T(s.lastHand.lastTrickTeam, teams)!,
+          cappotto: s.lastHand.cappotto === null ? null : P(s.lastHand.cappotto),
+        },
+        marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
+        lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
+        seed: 0,
+      };
+    }
+    case 'scopa': {
+      const s: ScopaState = state;
+      const h = s.lastHand;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        captured: rotTeams(s.captured),
+        scope: rotTeams(s.scope),
+        accusi: s.accusi && rotTeams(s.accusi),
+        lastAccusi: (s.lastAccusi ?? []).map((a) => ({ ...a, player: P(a.player) })),
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        lastTaker: s.lastTaker === null ? null : P(s.lastTaker),
+        lastMove: s.lastMove && { ...s.lastMove, player: P(s.lastMove.player) },
+        scores: rotTeams(s.scores),
+        lastHand: h && {
+          ...h,
+          cards: rotTeams(h.cards),
+          denari: rotTeams(h.denari),
+          primiera: rotTeams(h.primiera),
+          scope: rotTeams(h.scope),
+          accusi: h.accusi && rotTeams(h.accusi),
+          points: rotTeams(h.points),
+          winners: {
+            carte: T(h.winners.carte, 2),
+            denari: T(h.winners.denari, 2),
+            settebello: T(h.winners.settebello, 2)!,
+            primiera: T(h.winners.primiera, 2),
+          },
+        },
+        seed: 0,
+      };
+    }
+    case 'scala40': {
+      const s: Scala40State = state;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        melds: s.melds.map((m) => ({ ...m, owner: P(m.owner) })),
+        opened: rotPlayers(s.opened),
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        scores: rotPlayers(s.scores),
+        lastHand: s.lastHand && {
+          closer: P(s.lastHand.closer),
+          penalties: rotPlayers(s.lastHand.penalties),
+        },
+        seed: 0,
+      };
+    }
+    case 'poker': {
+      const s: PokerState = state;
+      const shown = new Set(s.phase !== 'betting' ? (s.lastHand?.shown.map((x) => x.player) ?? []) : []);
+      return {
+        ...s,
+        players: rotPlayers(
+          s.players.map((p, i) => (i === seat || shown.has(i) ? p : { ...p, hole: hide(p.hole) })),
+        ),
+        deck: [],
+        dealer: P(s.dealer),
+        turn: P(s.turn),
+        scores: rotPlayers(s.scores),
+        lastHand: s.lastHand && {
+          ...s.lastHand,
+          winners: s.lastHand.winners.map((w) => ({ ...w, player: P(w.player) })),
+          shown: s.lastHand.shown.map((x) => ({ ...x, player: P(x.player) })),
+        },
+        seed: 0,
+      };
+    }
+  }
+}
+
+/** Ruota una lista per posto (es. i nomi) dal punto di vista di `seat`. */
+export function rotateForSeat<T>(arr: T[], seat: number): T[] {
+  return arr.map((_, i) => arr[(i + seat) % arr.length]);
+}

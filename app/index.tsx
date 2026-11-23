@@ -1,0 +1,120 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Href, router } from 'expo-router';
+import { ComponentProps } from 'react';
+import { Pressable, View } from 'react-native';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
+import { isInProgress, useCardStore } from '@/features/cards/store';
+import { useGameStore } from '@/features/game/store/gameStore';
+import { Avatar } from '@/ui/Avatar';
+import { AppText, Screen } from '@/ui/components';
+import { useTheme } from '@/ui/theme';
+
+type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+export default function LobbyScreen() {
+  const { user, profile } = useAuth();
+  const sudokuSession = useGameStore((s) => s.session);
+  const cardSessions = useCardStore((s) => s.sessions);
+
+  return (
+    <Screen scroll>
+      <View className="flex-row items-center justify-between pb-6 pt-8">
+        <View className="flex-1">
+          <AppText variant="title">GamesLobby</AppText>
+          <AppText variant="muted">Scegli a cosa vuoi giocare.</AppText>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Profilo"
+          onPress={() => router.push('/profile')}
+          hitSlop={8}
+          className="active:opacity-70"
+        >
+          <Avatar url={profile?.avatar_url} name={profile?.username ?? user?.email ?? '?'} size={44} />
+        </Pressable>
+      </View>
+
+      <AppText variant="heading" className="mb-3">
+        Rompicapo
+      </AppText>
+      <GameTile
+        name="Sudoku"
+        tagline="4 difficoltà, gare e partite in coppia online"
+        icon="grid"
+        color="#4f46e5"
+        inProgress={sudokuSession?.status === 'in_progress'}
+        href="/sudoku"
+      />
+
+      {(['italiane', 'francesi'] as const).map((deck) => (
+        <View key={deck}>
+          <AppText variant="heading" className="mb-3 mt-8">
+            Carte {deck}
+          </AppText>
+          <View className="gap-3">
+            {CARD_GAME_IDS.filter((id) => CARD_GAMES[id].deck === deck).map((id) => {
+              const g = CARD_GAMES[id];
+              return (
+                <GameTile
+                  key={id}
+                  name={g.name}
+                  tagline={g.tagline}
+                  icon={g.icon}
+                  color={g.color}
+                  inProgress={isInProgress(cardSessions[id])}
+                  href={{ pathname: '/cards/[game]', params: { game: id } }}
+                />
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </Screen>
+  );
+}
+
+function GameTile({
+  name,
+  tagline,
+  icon,
+  color,
+  inProgress,
+  href,
+}: {
+  name: string;
+  tagline: string;
+  icon: McIcon;
+  color: string;
+  inProgress: boolean;
+  href: Href;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}${inProgress ? ', partita in corso' : ''}`}
+      onPress={() => router.push(href)}
+      className="min-h-20 flex-row items-center gap-4 rounded-3xl bg-slate-100 px-4 py-4 active:opacity-70 dark:bg-neutral-900"
+    >
+      <View className="h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: color }}>
+        <MaterialCommunityIcons name={icon} size={30} color="#fff" />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row items-center gap-2">
+          <AppText variant="heading">{name}</AppText>
+          {inProgress && (
+            <View className="rounded-full bg-indigo-600 px-2 py-0.5 dark:bg-sky-500">
+              <AppText className="text-[10px] font-bold uppercase text-white">In corso</AppText>
+            </View>
+          )}
+        </View>
+        <AppText variant="caption" className="text-sm">
+          {tagline}
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={22} color={colors.muted} />
+    </Pressable>
+  );
+}

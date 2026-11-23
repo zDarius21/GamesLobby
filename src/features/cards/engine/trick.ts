@@ -1,0 +1,304 @@
+/**
+ * Giochi "a prese" (si gioca una carta a testa, il più forte prende): Briscola, 151 (briscola con
+ * 5 carte e accuse Re+Cavallo), Tresette, Tresette a perdere. Logica pura e immutabile: ogni funzione restituisce un nuovo stato.
+ */
+import { mulberry32 } from '@/features/game/engine/rng';
+import { Card, newDeck, rankOf, Suit, SUITS, suitOf } from './deck';
+
+export type TrickGame = 'briscola' | 'centocinquantuno' | 'tresette' | 'tresette-perdere';
+
+/** Giochi con briscola (seme di briscola, pesca dal mazzo, punti 11/10/4/3/2). */
+export const hasTrump = (g: TrickGame) => g === 'briscola' || g === 'centocinquantuno';
+
+/** Accusa del 151: Re e Cavallo dello stesso seme in mano. */
+export interface Marriage {
+  player: number;
+  suit: Suit;
+  points: number;
+}
+
+export interface Play {
+  player: number;
+  card: Card;
+}
+
+export interface TrickHandResult {
+  /** Punti presi in questa smazzata, per squadra (o giocatore). */
+  points: number[];
+  /** Punti grezzi delle carte (Briscola: punti; Tresette: terzi di punto). */
+  raw: number[];
+  lastTrickTeam: number;
+  /** Tresette a perdere: chi ha preso tutti i punti ("cappotto"), altrimenti null. */
+  cappotto: number | null;
+  /** 151: punti delle accuse. */
+  accuse?: number[];
+}
+
+export interface TrickState {
+  kind: 'trick';
+  game: TrickGame;
+  numPlayers: number;
+  hands: Card[][];
+  /** Carte ancora da pescare (Briscola). L'ultima è la briscola scoperta. */
+  stock: Card[];
+  trump: Card | null;
+  trick: Play[];
+  leader: number;
+  turn: number;
+  captured: Card[][];
+  lastTrick: Play[] | null;
+  lastTrickWinner: number | null;
+  phase: 'playing' | 'trickDone' | 'handOver' | 'gameOver';
+  dealer: number;
+  handNo: number;
+  /** Punteggio della partita per squadra (Briscola/Tresette a perdere: per giocatore). */
+  scores: number[];
+  target: number;
+  lastHand: TrickHandResult | null;
+  seed: number;
+  /** 151: accuse fatte in questa smazzata. */
+  marriages?: Marriage[];
+  /** 151: accuse dell'ultima presa (da mostrare). */
+  lastMarriages?: Marriage[];
+}
+
+// ---------- Valori delle carte ----------
+
+/** Forza di presa: più alto = più forte. */
+const BRISCOLA_ORDER = [0, 10, 1, 9, 2, 3, 4, 5, 6, 7, 8]; // A > 3 > R > C > F > 7 > 6 > 5 > 4 > 2
+const TRESETTE_ORDER = [0, 8, 9, 10, 1, 2, 3, 4, 5, 6, 7]; // 3 > 2 > A > R > C > F > 7 > 6 > 5 > 4
+
+export function strength(game: TrickGame, c: Card): number {
+  return (hasTrump(game) ? BRISCOLA_ORDER : TRESETTE_ORDER)[rankOf(c)];
+}
+
+const BRISCOLA_POINTS = [0, 11, 0, 10, 0, 0, 0, 0, 2, 3, 4];
+/** Tresette: punti in terzi (asso = 3 terzi = 1 punto; 2, 3 e figure = 1 terzo). */
+const TRESETTE_THIRDS = [0, 3, 1, 1, 0, 0, 0, 0, 1, 1, 1];
+
+/** Tresette a perdere: l'asso di bastoni vale 11 punti (33 terzi). */
+export const ASSO_BASTONI = '1B';
+
+export function cardPoints(game: TrickGame, c: Card): number {
+  if (game === 'tresette-perdere' && c === ASSO_BASTONI) return 33;
+  return (hasTrump(game) ? BRISCOLA_POINTS : TRESETTE_THIRDS)[rankOf(c)];
+}
+
+export function numTeams(s: Pick<TrickState, 'game' | 'numPlayers'>): number {
+  return s.game === 'tresette' ? 2 : s.numPlayers;
+}
+export function teamOf(s: Pick<TrickState, 'game'>, player: number): number {
+  return s.game === 'tresette' ? player % 2 : player;
+}
+
+// ---------- Creazione e smazzata ----------
+
+export function createTrickGame(game: TrickGame, seed: number): TrickState {
+  const numPlayers = hasTrump(game) ? 2 : 4;
+  const base: TrickState = {
+    kind: 'trick',
+    game,
+    numPlayers,
+    hands: [],
+    stock: [],
+    trump: null,
+    trick: [],
+    leader: 0,
+    turn: 0,
+    captured: [],
+    lastTrick: null,
+    lastTrickWinner: null,
+    phase: 'playing',
+    dealer: Math.floor(mulberry32(seed)() * numPlayers),
+    handNo: 0,
+    scores: new Array(numTeams({ game, numPlayers })).fill(0),
+    target: game === 'briscola' ? 61 : game === 'centocinquantuno' ? 151 : 21,
+    lastHand: null,
+    seed,
+  };
+  return deal(base);
+}
+
+function deal(s: TrickState): TrickState {
+  const handNo = s.handNo + 1;
+  const deck = newDeck(mulberry32((s.seed + handNo * 7919) >>> 0));
+  const n = s.numPlayers;
+  const perHand = s.game === 'briscola' ? 3 : s.game === 'centocinquantuno' ? 5 : 10;
+  const hands: Card[][] = [];
+  for (let p = 0; p < n; p++) hands.push(deck.slice(p * perHand, (p + 1) * perHand));
+  const rest = deck.slice(n * perHand);
+  const leader = (s.dealer + 1) % n;
+  return {
+    ...s,
+    hands,
+    // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo
+    stock: hasTrump(s.game) ? [...rest.slice(1), rest[0]] : [],
+    trump: hasTrump(s.game) ? rest[0] : null,
+    marriages: [],
+    lastMarriages: [],
+    trick: [],
+    leader,
+    turn: leader,
+    captured: hands.map(() => []),
+    lastTrick: null,
+    lastTrickWinner: null,
+    phase: 'playing',
+    handNo,
+  };
+}
+
+// ---------- Mosse ----------
+
+export function legalMoves(s: TrickState, player: number): Card[] {
+  const hand = s.hands[player];
+  if (hasTrump(s.game) || s.trick.length === 0) return hand;
+  const led = suitOf(s.trick[0].card);
+  const follow = hand.filter((c) => suitOf(c) === led);
+  return follow.length ? follow : hand;
+}
+
+/** Chi sta vincendo la presa (anche se incompleta). */
+export function trickWinner(s: Pick<TrickState, 'game' | 'trump'>, trick: Play[]): number {
+  const trumpSuit = s.trump ? suitOf(s.trump) : null;
+  let best = trick[0];
+  for (const p of trick.slice(1)) {
+    const bs = suitOf(best.card);
+    const ps = suitOf(p.card);
+    if (ps === bs) {
+      if (strength(s.game, p.card) > strength(s.game, best.card)) best = p;
+    } else if (trumpSuit && ps === trumpSuit) {
+      best = p;
+    }
+  }
+  return best.player;
+}
+
+export function playCard(s: TrickState, player: number, card: Card): TrickState {
+  if (s.phase !== 'playing' || s.turn !== player) throw new Error('Non è il tuo turno');
+  if (!legalMoves(s, player).includes(card)) throw new Error('Mossa non valida');
+  const hands = s.hands.map((h, i) => (i === player ? h.filter((c) => c !== card) : h));
+  const trick = [...s.trick, { player, card }];
+  if (trick.length === s.numPlayers) return { ...s, hands, trick, phase: 'trickDone' };
+  return { ...s, hands, trick, turn: (player + 1) % s.numPlayers };
+}
+
+/** Chiude la presa completa: assegna le carte, pesca (Briscola) e passa alla presa successiva. */
+export function resolveTrick(s: TrickState): TrickState {
+  if (s.phase !== 'trickDone') return s;
+  const winner = trickWinner(s, s.trick);
+  const captured = s.captured.map((c, i) => (i === winner ? [...c, ...s.trick.map((p) => p.card)] : c));
+  let hands = s.hands;
+  let stock = s.stock;
+  if (stock.length) {
+    hands = hands.map((h) => h.slice());
+    stock = stock.slice();
+    for (let k = 0; k < s.numPlayers; k++) {
+      const p = (winner + k) % s.numPlayers;
+      const c = stock.shift();
+      if (c) hands[p].push(c);
+    }
+  }
+  let next: TrickState = {
+    ...s,
+    hands,
+    stock,
+    captured,
+    trick: [],
+    lastTrick: s.trick,
+    lastTrickWinner: winner,
+    leader: winner,
+    turn: winner,
+    phase: 'playing',
+    lastMarriages: [],
+  };
+  if (s.game === 'centocinquantuno') {
+    // Chi prende accusa le coppie Re+Cavallo che ha in mano (una sola volta per seme).
+    const done = s.marriages ?? [];
+    const fresh: Marriage[] = [];
+    for (const su of SUITS) {
+      if (done.some((m) => m.player === winner && m.suit === su)) continue;
+      if (hands[winner].includes(`10${su}`) && hands[winner].includes(`9${su}`)) {
+        fresh.push({ player: winner, suit: su, points: s.trump && suitOf(s.trump) === su ? 40 : 20 });
+      }
+    }
+    next = { ...next, marriages: [...done, ...fresh], lastMarriages: fresh };
+    // Vince chi arriva per primo a 151 (punti della partita + prese + accuse della smazzata).
+    if (runningTotals(next).some((v) => v >= next.target)) return endHand(next);
+  }
+  return hands.every((h) => h.length === 0) ? endHand(next) : next;
+}
+
+function endHand(s: TrickState): TrickState {
+  const teams = numTeams(s);
+  const raw = new Array(teams).fill(0);
+  s.captured.forEach((cards, p) => {
+    for (const c of cards) raw[teamOf(s, p)] += cardPoints(s.game, c);
+  });
+  const lastTrickTeam = teamOf(s, s.lastTrickWinner ?? 0);
+  let points: number[];
+  let cappotto: number | null = null;
+  let accuse: number[] | undefined;
+  if (s.game === 'briscola') {
+    points = raw.slice();
+  } else if (s.game === 'centocinquantuno') {
+    accuse = accusePoints(s);
+    points = raw.map((v, i) => v + accuse![i]);
+  } else {
+    points = raw.map((t, i) => Math.floor(t / 3) + (i === lastTrickTeam ? 1 : 0));
+    if (s.game === 'tresette-perdere') {
+      // Cappotto: chi prende tutte le carte che valgono non prende nulla, gli altri tutti i punti della smazzata.
+      const total = raw.reduce((a, b) => a + b, 0);
+      const all = raw.findIndex((t) => t === total);
+      if (all >= 0) {
+        cappotto = all;
+        const handPoints = Math.floor(total / 3) + 1;
+        points = points.map((_, i) => (i === all ? 0 : handPoints));
+      }
+    }
+  }
+  const scores = s.game === 'briscola' ? points : s.scores.map((v, i) => v + points[i]);
+  const lastHand: TrickHandResult = { points, raw, lastTrickTeam, cappotto, accuse };
+  return { ...s, scores, lastHand, phase: isGameOver(s.game, scores, s.target) ? 'gameOver' : 'handOver' };
+}
+
+function accusePoints(s: TrickState): number[] {
+  const acc = new Array(s.numPlayers).fill(0);
+  for (const m of s.marriages ?? []) acc[m.player] += m.points;
+  return acc;
+}
+
+/** 151: punteggio attuale (partita + prese + accuse della smazzata in corso). */
+export function runningTotals(s: TrickState): number[] {
+  const acc = accusePoints(s);
+  return s.scores.map((v, p) => v + acc[p] + s.captured[p].reduce((a, c) => a + cardPoints(s.game, c), 0));
+}
+
+function isGameOver(game: TrickGame, scores: number[], target: number): boolean {
+  if (game === 'briscola') return true; // una smazzata
+  const max = Math.max(...scores);
+  if (max < target) return false;
+  if (game === 'tresette' || game === 'centocinquantuno') return scores[0] !== scores[1]; // in parità si continua
+  return true;
+}
+
+export function nextHand(s: TrickState): TrickState {
+  if (s.phase !== 'handOver') return s;
+  return deal({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+}
+
+/** Risultato per il giocatore umano (posto 0). */
+export function trickOutcome(s: TrickState): 'won' | 'lost' | 'draw' {
+  if (s.game === 'briscola') return s.scores[0] > 60 ? 'won' : s.scores[0] === 60 ? 'draw' : 'lost';
+  if (s.game === 'tresette' || s.game === 'centocinquantuno') return s.scores[0] > s.scores[1] ? 'won' : 'lost';
+  const min = Math.min(...s.scores);
+  const winners = s.scores.filter((v) => v === min).length;
+  if (s.scores[0] !== min) return 'lost';
+  return winners > 1 ? 'draw' : 'won';
+}
+
+/** Formatta i terzi di punto del Tresette: 7 → "2⅓". */
+export function formatThirds(t: number): string {
+  const whole = Math.floor(t / 3);
+  const frac = ['', '⅓', '⅔'][t % 3];
+  return whole === 0 && frac ? frac : `${whole}${frac}`;
+}

@@ -1,0 +1,26 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+.env
+.env.local
+ios/
+android/
+coverage/
+.DS_Store
+*.apk
+
+# Carte piacentine: si scaricano con `npm run fetch:piacentine` (vedi assets/cards/CREDITI.md)
+assets/cards/piacentine/*.webp
+
+# Editor e file temporanei
+.vscode/
+supabase/.temp/
+*.log

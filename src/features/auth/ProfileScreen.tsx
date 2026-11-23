@@ -1,0 +1,163 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { BADGES } from '@/features/badges/catalog';
+import { myBadges } from '@/features/daily/api';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { pickAndUploadAvatar } from '@/features/auth/profileApi';
+import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { Avatar } from '@/ui/Avatar';
+import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
+import { ThemePreference, useTheme } from '@/ui/theme';
+
+/** Profilo dell'account (condiviso da tutti i giochi). `showBack`: aperto dalla lobby. */
+export function ProfileScreen({ showBack }: { showBack?: boolean }) {
+  const { configured, user, profile, refreshProfile, signOut, loading } = useAuth();
+  const { preference, setPreference, colors } = useTheme();
+  const [uploading, setUploading] = useState(false);
+  const [badgeCount, setBadgeCount] = useState<number | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (user) myBadges().then((b) => setBadgeCount(b.length)).catch(() => setBadgeCount(null));
+    }, [user]),
+  );
+
+
+  const changeAvatar = async () => {
+    if (!user) return;
+    setUploading(true);
+    try {
+      const url = await pickAndUploadAvatar(user.id);
+      if (url) await refreshProfile();
+    } catch (e: any) {
+      Alert.alert('Impossibile aggiornare la foto', e?.message ?? String(e));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const confirmSignOut = () =>
+    Alert.alert('Esci', 'Vuoi uscire dal tuo account?', [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Esci', style: 'destructive', onPress: signOut },
+    ]);
+
+  return (
+    <Screen scroll>
+      {showBack && (
+        <IconButton
+          icon="chevron-back"
+          label="Indietro"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          className="-ml-3 mt-2"
+        />
+      )}
+      <View className={showBack ? 'pb-4 pt-2' : 'pb-4 pt-8'}>
+        <AppText variant="title">Profilo</AppText>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator color={colors.accent} />
+      ) : user ? (
+        <Card className="items-center gap-3 py-6">
+          <Pressable
+            onPress={changeAvatar}
+            accessibilityRole="button"
+            accessibilityLabel="Cambia immagine del profilo"
+            disabled={uploading}
+          >
+            <Avatar url={profile?.avatar_url} name={profile?.username ?? user.email} />
+            <View className="absolute bottom-0 right-0 h-8 w-8 items-center justify-center rounded-full bg-indigo-600">
+              {uploading ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name="camera" size={16} color="#fff" />
+              )}
+            </View>
+          </Pressable>
+          <View className="items-center">
+            <AppText variant="heading">@{profile?.username ?? '…'}</AppText>
+            <AppText variant="caption">{user.email}</AppText>
+          </View>
+          <Button
+            title="Modifica username"
+            variant="ghost"
+            icon="create-outline"
+            onPress={() => router.push('/setup-profile')}
+          />
+        </Card>
+      ) : (
+        <Card className="gap-3">
+          <AppText variant="heading">Gioca come ospite</AppText>
+          <AppText variant="muted">
+            {configured
+              ? 'Accedi per salvare le partite nel cloud, ritrovare le statistiche su ogni dispositivo e sfidare gli amici.'
+              : 'Supabase non è ancora configurato: le partite vengono salvate solo su questo telefono. Segui il README per attivare gli account.'}
+          </AppText>
+          {configured && (
+            <View className="gap-2 pt-1">
+              <Button title="Accedi" icon="log-in-outline" onPress={() => router.push('/login')} />
+              <Button title="Crea un account" variant="secondary" onPress={() => router.push('/register')} />
+            </View>
+          )}
+        </Card>
+      )}
+
+      {user && (
+        <View className="mt-8 gap-2">
+          <AppText variant="heading" className="mb-1">
+            Traguardi
+          </AppText>
+          <ProfileRow
+            icon="ribbon-outline"
+            label="Badge"
+            value={badgeCount !== null ? `${badgeCount}/${BADGES.length}` : undefined}
+            onPress={() => router.push('/badges')}
+          />
+          <ProfileRow icon="podium-outline" label="Classifiche" onPress={() => router.push('/leaderboard')} />
+        </View>
+      )}
+
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Aspetto
+      </AppText>
+      <SegmentedControl<ThemePreference>
+        options={[
+          { value: 'system', label: 'Sistema' },
+          { value: 'light', label: 'Chiaro' },
+          { value: 'dark', label: 'Scuro' },
+        ]}
+        value={preference}
+        onChange={setPreference}
+      />
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Carte italiane
+      </AppText>
+      <DeckPicker />
+
+      {user && (
+        <Button title="Esci" variant="danger" icon="log-out-outline" onPress={confirmSignOut} className="mt-8" />
+      )}
+    </Screen>
+  );
+}
+
+function ProfileRow({ icon, label, value, onPress }: { icon: IconName; label: string; value?: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 active:opacity-70 dark:bg-neutral-900"
+    >
+      <Ionicons name={icon} size={22} color={colors.text} />
+      <AppText className="flex-1 font-semibold">{label}</AppText>
+      {value && <AppText variant="muted">{value}</AppText>}
+      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+    </Pressable>
+  );
+}

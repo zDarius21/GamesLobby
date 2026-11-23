@@ -1,0 +1,450 @@
+import { useState } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { AppText, Button } from '@/ui/components';
+import { seatNames } from '../catalog';
+import { Card, CardGameId, cardName, rankOf, sortHand, suitOf } from '../engine/deck';
+import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
+import { hasTrump, legalMoves, Play, strength, TrickState, trickWinner } from '../engine/trick';
+import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, useCaptureGhost } from './CardMotion';
+import { ITALIAN_RATIO, PlayingCard, SuitIcon } from './PlayingCard';
+
+// ---------- Elementi comuni ----------
+
+/** Area di gioco: il tappeto verde è lo sfondo dell'intero schermo (TableShell). */
+function Felt({ children }: { children: React.ReactNode }) {
+  return <View className="w-full flex-1">{children}</View>;
+}
+
+function SeatLabel({
+  name,
+  cards,
+  active,
+  extra,
+  compact,
+}: {
+  name: string;
+  cards: number;
+  active: boolean;
+  extra?: string;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return (
+      <View className={`items-center rounded-2xl px-2.5 py-1 ${active ? 'bg-amber-400' : 'bg-black/25'}`}>
+        <AppText className={`text-xs font-bold ${active ? 'text-black' : 'text-white'}`}>{name}</AppText>
+        <AppText className={`text-[11px] ${active ? 'text-black' : 'text-white/80'}`}>{cards} carte</AppText>
+      </View>
+    );
+  }
+  return (
+    <View
+      className={`flex-row items-center gap-1.5 rounded-full px-3 py-1 ${active ? 'bg-amber-400' : 'bg-black/25'}`}
+    >
+      <AppText className={`text-xs font-bold ${active ? 'text-black' : 'text-white'}`}>{name}</AppText>
+      <AppText className={`text-xs ${active ? 'text-black' : 'text-white/80'}`}>
+        {cards} {cards === 1 ? 'carta' : 'carte'}
+        {extra ? ` · ${extra}` : ''}
+      </AppText>
+    </View>
+  );
+}
+
+/** Mano coperta di un avversario (carte sovrapposte). */
+function BackFan({ count, width = 30 }: { count: number; width?: number }) {
+  if (count === 0) return <View style={{ height: width * ITALIAN_RATIO }} />;
+  return (
+    <View className="flex-row">
+      {Array.from({ length: count }).map((_, i) => (
+        // le carte pescate dall'avversario arrivano dal mazzo, una dopo l'altra
+        <FlyIn key={i} from={FROM_DECK_TO_TOP} delay={(i % 3) * 90} spin={false} style={{ marginLeft: i ? -width * 0.6 : 0 }}>
+          <PlayingCard faceDown width={width} />
+        </FlyIn>
+      ))}
+    </View>
+  );
+}
+
+/** La mano del giocatore: carte sovrapposte se non ci stanno. */
+function MyHand({
+  cards,
+  playable,
+  onPlay,
+  selected,
+}: {
+  cards: Card[];
+  playable: (c: Card) => boolean;
+  onPlay: (c: Card) => void;
+  selected?: Card | null;
+}) {
+  const { width: screenW } = useWindowDimensions();
+  const avail = Math.min(screenW, 520) - 32;
+  const n = cards.length;
+  const w = n <= 3 ? 78 : Math.min(70, Math.max(56, avail / 5));
+  const step = n > 1 ? Math.min(w + 8, (avail - w) / (n - 1)) : 0;
+  return (
+    <View className="flex-row items-end justify-center pb-1" style={{ width: avail, height: Math.round(w * ITALIAN_RATIO) + 22 }}>
+      {cards.map((c, i) => {
+        const ok = playable(c);
+        return (
+          // le carte nuove arrivano dal mazzo (distribuzione e pesca); le altre scorrono per fare spazio
+          <FlyIn
+            key={c}
+            from={FROM_DECK_TO_HAND}
+            delay={i * 70}
+            style={{ marginLeft: i ? step - w : 0, marginBottom: selected === c ? 16 : 0 }}
+          >
+            <PlayingCard card={c} width={w} disabled={!ok} dimmed={!ok} highlighted={selected === c} onPress={() => onPlay(c)} />
+          </FlyIn>
+        );
+      })}
+    </View>
+  );
+}
+
+function StatusLine({ text }: { text: string }) {
+  return <AppText className="py-2 text-center text-sm font-semibold text-white/90">{text}</AppText>;
+}
+
+// ---------- Giochi a prese ----------
+
+export function TrickTable({
+  game,
+  state,
+  onPlay,
+  names = seatNames(game),
+}: {
+  game: CardGameId;
+  state: TrickState;
+  onPlay: (c: Card) => void;
+  names?: string[];
+}) {
+  const myTurn = state.phase === 'playing' && state.turn === 0;
+  const legal = myTurn ? legalMoves(state, 0) : [];
+  const hand = sortHand(state.hands[0], (c) => strength(state.game, c));
+  const winner = state.phase === 'trickDone' ? trickWinner(state, state.trick) : null;
+  const active = (p: number) => state.phase === 'playing' && state.turn === p;
+  const takenCount = (p: number) => state.captured[p].length;
+
+  let status = '';
+  if (winner !== null) status = winner === 0 ? 'Prendi tu' : `Prende ${names[winner]}`;
+  else if (myTurn) status = !hasTrump(state.game) && state.trick.length ? 'Tocca a te: rispondi al seme se puoi' : 'Tocca a te';
+  else if (state.phase === 'playing') status = `Tocca a ${names[state.turn]}…`;
+
+  // Le carte della presa appena chiusa volano verso chi l'ha vinta.
+  const tricksDone = state.captured.reduce((a, c) => a + c.length, 0);
+  const trickGhost = useCaptureGhost(
+    `${state.handNo}-${tricksDone}`,
+    state.lastTrick && state.lastTrickWinner !== null && tricksDone > 0
+      ? {
+          to: seatVector(state.lastTrickWinner, state.numPlayers),
+          items: state.lastTrick.map((t) => <PlayingCard key={t.card} card={t.card} width={56} />),
+          spread: 64,
+        }
+      : null,
+  );
+
+  return (
+    <View className="flex-1 items-center">
+      <Felt>
+        {state.numPlayers === 2 ? (
+          <View className="flex-1 items-center justify-between py-3">
+            <View className="items-center gap-2">
+              <BackFan count={state.hands[1].length} />
+              <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={`${takenCount(1)} prese`} />
+            </View>
+            <View className="w-full flex-row items-center justify-center gap-6 px-4">
+              {state.trump && <StockPile stock={state.stock.length} trump={state.trump} />}
+              <View className="min-h-28 flex-1 flex-row items-center justify-center gap-3">
+                {state.trick.map((t) => (
+                  <FlyIn key={t.card} from={seatVector(t.player, 2)} style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
+                    <PlayingCard card={t.card} width={66} highlighted={winner === t.player} />
+                  </FlyIn>
+                ))}
+              </View>
+            </View>
+            {(state.lastMarriages ?? []).length > 0 && <MarriageBanner names={names} state={state} />}
+            <SeatLabel name={names[0]} cards={state.hands[0].length} active={active(0)} extra={`${takenCount(0)} prese`} />
+          </View>
+        ) : (
+          <FourSeats state={state} names={names} winner={winner} />
+        )}
+        {trickGhost}
+      </Felt>
+      <StatusLine text={status} />
+      <MyHand cards={hand} playable={(c) => legal.includes(c)} onPlay={onPlay} />
+    </View>
+  );
+}
+
+/** 151: accuse Re+Cavallo appena fatte. */
+function MarriageBanner({ names, state }: { names: string[]; state: TrickState }) {
+  return (
+    <View className="gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+      {(state.lastMarriages ?? []).map((m) => (
+        <View key={m.player + m.suit} className="flex-row items-center gap-1.5">
+          <AppText className="text-xs font-bold text-black">{m.player === 0 ? 'Accusi' : `${names[m.player]} accusa`}</AppText>
+          <PlayingCard card={`10${m.suit}`} width={20} />
+          <PlayingCard card={`9${m.suit}`} width={20} />
+          <AppText className="text-xs font-bold text-black">
+            +{m.points}
+            {m.points === 40 ? ' (briscola)' : ''}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function StockPile({ stock, trump }: { stock: number; trump: Card }) {
+  return (
+    <View className="items-center gap-1">
+      {stock > 0 ? (
+        <View style={{ width: 88, height: 90 }}>
+          <View style={{ position: 'absolute', left: 22, top: 2, transform: [{ rotate: '90deg' }] }}>
+            <PlayingCard card={trump} width={46} />
+          </View>
+          {stock > 1 && <PlayingCard faceDown width={46} style={{ position: 'absolute', left: 0, top: 4 }} />}
+        </View>
+      ) : (
+        <View className="h-16 w-14 items-center justify-center rounded-xl bg-black/20">
+          <SuitIcon suit={suitOf(trump)} size={30} />
+        </View>
+      )}
+      <AppText className="text-[11px] font-semibold text-white">
+        {stock > 0 ? `Mazzo ${stock}` : 'Briscola'}
+      </AppText>
+    </View>
+  );
+}
+
+function FourSeats({ state, names, winner }: { state: TrickState; names: string[]; winner: number | null }) {
+  const active = (p: number) => state.phase === 'playing' && state.turn === p;
+  const played = (p: number): Play | undefined => state.trick.find((t) => t.player === p);
+  const slot = (p: number) => {
+    const t = played(p);
+    return t ? (
+      <FlyIn key={t.card} from={seatVector(p, 4)} style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
+        <PlayingCard card={t.card} width={52} highlighted={winner === p} />
+      </FlyIn>
+    ) : (
+      <View style={{ width: 52, height: Math.round(52 * ITALIAN_RATIO) }} />
+    );
+  };
+  return (
+    <View className="flex-1 justify-between py-3">
+      <View className="items-center gap-2">
+        <BackFan count={state.hands[2].length} width={24} />
+        <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
+      </View>
+      <View className="flex-row items-center justify-between px-2">
+        <View className="w-20 items-start">
+          <SeatLabel compact name={names[3]} cards={state.hands[3].length} active={active(3)} />
+        </View>
+        <View className="items-center">
+          {slot(2)}
+          <View className="flex-row gap-12">
+            {slot(3)}
+            {slot(1)}
+          </View>
+          {slot(0)}
+        </View>
+        <View className="w-20 items-end">
+          <SeatLabel compact name={names[1]} cards={state.hands[1].length} active={active(1)} />
+        </View>
+      </View>
+      <View className="items-center">
+        <SeatLabel name={names[0]} cards={state.hands[0].length} active={active(0)} />
+      </View>
+    </View>
+  );
+}
+
+// ---------- Scopa e Scopone ----------
+
+export function ScopaTable({
+  game,
+  state,
+  onMove,
+  names = seatNames(game),
+}: {
+  game: CardGameId;
+  state: ScopaState;
+  onMove: (m: ScopaMove) => void;
+  names?: string[];
+}) {
+  const [choosing, setChoosing] = useState<{ card: Card; options: Card[][] } | null>(null);
+  const myTurn = state.phase === 'playing' && state.turn === 0;
+  const hand = sortHand(state.hands[0]);
+  const active = (p: number) => state.phase === 'playing' && state.turn === p;
+  const lm = state.lastMove;
+
+  const tap = (card: Card) => {
+    if (!myTurn) return;
+    const options = captureOptions(state.table, card, state.game === 'scopa-accusa');
+    if (options.length <= 1) {
+      setChoosing(null);
+      onMove({ card, take: options[0] ?? [] });
+    } else {
+      setChoosing({ card, options });
+    }
+  };
+
+  let status = myTurn ? 'Tocca a te' : state.phase === 'playing' ? `Tocca a ${names[state.turn]}…` : '';
+  if (choosing) status = `Con ${cardName(choosing.card).toLowerCase()} scegli cosa prendere`;
+
+  const captureInfo = (t: number) =>
+    `${state.captured[t].length} prese${state.scope[t] ? ` · ${state.scope[t]} scop${state.scope[t] === 1 ? 'a' : 'e'}` : ''}${
+      state.accusi?.[t] ? ` · accusi ${state.accusi[t]}` : ''
+    }`;
+  const accusi = state.lastAccusi ?? [];
+  const tableW = state.table.length > 8 ? 44 : 52;
+  // Presa: la carta giocata e quelle prese volano verso chi ha preso.
+  const played = state.hands.reduce((a, h) => a + h.length, 0) + state.stock.length;
+  const scopaGhost = useCaptureGhost(
+    `${state.handNo}-${played}`,
+    lm && lm.take.length
+      ? {
+          to: seatVector(lm.player, state.numPlayers),
+          items: [lm.card, ...lm.take].map((c) => <PlayingCard key={c} card={c} width={50} />),
+          spread: 40,
+        }
+      : null,
+  );
+
+  return (
+    <View className="flex-1 items-center">
+      <Felt>
+        <View className="flex-1 justify-between py-3">
+          {state.numPlayers === 2 ? (
+            <View className="items-center gap-2">
+              <BackFan count={state.hands[1].length} />
+              <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={captureInfo(1)} />
+            </View>
+          ) : (
+            <View className="gap-2">
+              <View className="items-center gap-2">
+                <BackFan count={state.hands[2].length} width={22} />
+                <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
+              </View>
+              <View className="flex-row justify-between px-2">
+                <SeatLabel name={names[3]} cards={state.hands[3].length} active={active(3)} />
+                <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} />
+              </View>
+            </View>
+          )}
+
+          <View className="flex-row flex-wrap items-center justify-center gap-2 px-3">
+            {state.table.length === 0 ? (
+              <AppText className="text-sm font-semibold text-white/70">Tavola vuota</AppText>
+            ) : (
+              state.table.map((c) => {
+                const card = (
+                  <PlayingCard
+                    card={c}
+                    width={tableW}
+                    highlighted={!!choosing && choosing.options.some((o) => o.includes(c))}
+                  />
+                );
+                // la carta appena calata arriva dal posto di chi l'ha giocata
+                // la carta appena calata vola dal posto di chi l'ha giocata; le carte nuove della
+                // distribuzione arrivano dal mazzo; le altre scorrono quando la tavola cambia
+                const tilt = { transform: [{ rotate: `${tiltFor(c, 5)}deg` }] };
+                return (
+                  <FlyIn
+                    key={c}
+                    from={lm && lm.card === c && lm.take.length === 0 ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
+                    style={tilt}
+                  >
+                    {card}
+                  </FlyIn>
+                );
+              })
+            )}
+          </View>
+
+          <View className="items-center gap-2">
+            {accusi.length > 0 && Math.max(...state.hands.map((h) => h.length)) === 3 && (
+              <AccusiBanner names={names} accusi={accusi} />
+            )}
+            {lm && <LastMove names={names} move={lm} />}
+            {state.stock.length > 0 && (
+              <AppText className="text-[11px] font-semibold text-white/80">Mazzo: {state.stock.length} carte</AppText>
+            )}
+            <SeatLabel
+              name={state.numPlayers === 4 ? 'Noi' : names[0]}
+              cards={state.hands[0].length}
+              active={active(0)}
+              extra={captureInfo(scopaTeam(0))}
+            />
+          </View>
+        </View>
+        {scopaGhost}
+      </Felt>
+      <StatusLine text={status} />
+      {choosing ? (
+        <View className="w-full gap-2 pb-1">
+          {choosing.options.map((opt) => (
+            <Pressable
+              key={opt.join()}
+              accessibilityRole="button"
+              accessibilityLabel={`Prendi ${opt.map(cardName).join(', ')}`}
+              onPress={() => {
+                setChoosing(null);
+                onMove({ card: choosing.card, take: opt });
+              }}
+              className="flex-row items-center gap-2 rounded-2xl bg-slate-100 p-2 active:opacity-70 dark:bg-neutral-900"
+            >
+              {opt.map((c) => (
+                <PlayingCard key={c} card={c} width={34} />
+              ))}
+              <AppText className="ml-2 flex-1 font-semibold">
+                Prendi {opt.map((c) => rankOf(c)).join(' + ')}
+              </AppText>
+            </Pressable>
+          ))}
+          <Button title="Annulla" variant="secondary" onPress={() => setChoosing(null)} />
+        </View>
+      ) : (
+        <MyHand cards={hand} playable={() => myTurn} onPlay={tap} />
+      )}
+    </View>
+  );
+}
+
+function LastMove({ names, move }: { names: string[]; move: NonNullable<ScopaState['lastMove']> }) {
+  const who = move.player === 0 ? 'Tu' : names[move.player];
+  return (
+    <View className="flex-row items-center gap-1.5 rounded-2xl bg-black/25 px-3 py-1.5">
+      <AppText className="text-xs font-semibold text-white">{who}:</AppText>
+      <PlayingCard card={move.card} width={22} />
+      {move.take.length > 0 ? (
+        <>
+          <AppText className="text-xs text-white">prende</AppText>
+          {move.take.map((c) => (
+            <PlayingCard key={c} card={c} width={22} />
+          ))}
+        </>
+      ) : (
+        <AppText className="text-xs text-white">cala</AppText>
+      )}
+      {move.scopa && <AppText className="ml-1 text-xs font-extrabold text-amber-300">SCOPA!</AppText>}
+      {move.aceSweep && <AppText className="ml-1 text-xs font-extrabold text-amber-300">PIGLIA TUTTO</AppText>}
+    </View>
+  );
+}
+
+/** Accusi della distribuzione appena fatta (Scopa d'accusa). */
+function AccusiBanner({ names, accusi }: { names: string[]; accusi: Accuso[] }) {
+  return (
+    <View className="gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+      {accusi.map((a, i) => (
+        <View key={i} className="flex-row items-center gap-1.5">
+          <AppText className="text-xs font-bold text-black">{a.player === 0 ? 'Tu' : names[a.player]} accusa</AppText>
+          <PlayingCard card={a.cards[0]} width={20} />
+          <PlayingCard card={a.cards[1]} width={20} />
+          <AppText className="text-xs font-bold text-black">+{ACCUSO_POINTS}</AppText>
+        </View>
+      ))}
+    </View>
+  );
+}

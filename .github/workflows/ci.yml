@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Test (motori dei giochi, regole, viste online)
+        run: npm test -- --ci
+      - name: Edge Function aggiornata
+        run: |
+          npm run build:edge
+          git diff --exit-code supabase/functions/card-game/index.ts

@@ -1,0 +1,131 @@
+import * as Haptics from 'expo-haptics';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { Alert, View } from 'react-native';
+import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
+import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
+import { PokerTable } from '@/features/cards/components/PokerTable';
+import { TableShell } from '@/features/cards/components/TableShell';
+import { Scala40Table } from '@/features/cards/components/Scala40Table';
+import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
+import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
+import { runningTotals } from '@/features/cards/engine/trick';
+import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
+
+const safe = (p: Promise<void>) => p.catch(() => {});
+
+export default function CardPlayScreen() {
+  const { game } = useLocalSearchParams<{ game: string }>();
+  if (!isCardGameId(game)) return <Redirect href="/" />;
+  return <Play game={game} />;
+}
+
+function Play({ game }: { game: CardGameId }) {
+  const info = CARD_GAMES[game];
+  const session = useCardStore((s) => s.sessions[game]);
+  const step = useCardStore((s) => s.step);
+  const playHumanCard = useCardStore((s) => s.playHumanCard);
+  const playHumanScopa = useCardStore((s) => s.playHumanScopa);
+  const nextHand = useCardStore((s) => s.nextHand);
+  const humanMove = useCardStore((s) => s.humanMove);
+  const newGame = useCardStore((s) => s.newGame);
+  const abandon = useCardStore((s) => s.abandon);
+  const cancel = useCardStore((s) => s.cancel);
+  const state = session?.state;
+
+  // Mosse del computer, con una pausa per poterle seguire.
+  useEffect(() => {
+    if (!state || !needsAutoStep(state)) return;
+    const delay = state.phase === 'trickDone' ? 1200 : state.kind === 'scala40' ? 900 : 750;
+    const t = setTimeout(() => step(game), delay);
+    return () => clearTimeout(t);
+  }, [state, step, game]);
+
+  // Feedback aptico: scopa, fine partita.
+  const lastScopa = useRef<unknown>(null);
+  useEffect(() => {
+    if (state?.kind === 'scopa' && state.lastMove?.scopa && lastScopa.current !== state.lastMove) {
+      lastScopa.current = state.lastMove;
+      safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    }
+  }, [state]);
+  const phase = state?.phase;
+  useEffect(() => {
+    if (phase === 'gameOver' && state) {
+      safe(
+        Haptics.notificationAsync(
+          outcomeOf(state) === 'won' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+        ),
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  if (!session || !state) return <Redirect href={{ pathname: '/cards/[game]', params: { game } }} />;
+
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace({ pathname: '/cards/[game]', params: { game } });
+
+  const menu = () =>
+    Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
+      { text: 'Continua a giocare', style: 'cancel' },
+      {
+        text: 'Abbandona (conta come persa)',
+        style: 'destructive',
+        onPress: () => {
+          goBack();
+          setTimeout(() => abandon(game), 50);
+        },
+      },
+      {
+        text: 'Annulla (non conta)',
+        onPress: () => {
+          goBack();
+          setTimeout(() => cancel(game), 50);
+        },
+      },
+    ]);
+
+  const names = teamNames(game);
+  const showScores = !(state.kind === 'trick' && state.game === 'briscola');
+
+  const scoreValues =
+    state.kind === 'trick' && state.game === 'centocinquantuno' && state.phase !== 'gameOver'
+      ? runningTotals(state)
+      : state.scores;
+  const subtitle =
+    AI_LEVEL_LABELS[session.level] +
+    (state.kind === 'poker'
+      ? ` · mano ${state.handNo}`
+      : state.kind === 'scala40'
+        ? ` · smazzata ${state.handNo} · si perde a ${state.target}`
+        : showScores
+          ? ` · smazzata ${state.handNo} · ai ${state.target}`
+          : '');
+
+  return (
+    <TableShell
+      title={info.name}
+      subtitle={subtitle}
+      onBack={goBack}
+      onMenu={menu}
+      menuDisabled={state.phase === 'gameOver'}
+      scores={showScores ? scoreValues.map((v, i) => ({ label: names[i], value: v })) : undefined}
+    >
+      {state.kind === 'trick' ? (
+        <TrickTable game={game} state={state} onPlay={(c) => playHumanCard(game, c)} />
+      ) : state.kind === 'scopa' ? (
+        <ScopaTable game={game} state={state} onMove={(m) => playHumanScopa(game, m)} />
+      ) : state.kind === 'scala40' ? (
+        <Scala40Table state={state} onMove={(m) => humanMove(game, m)} />
+      ) : (
+        <PokerTable state={state} onMove={(m) => humanMove(game, m)} />
+      )}
+
+      {state.phase === 'handOver' && <HandOverModal state={state} onNext={() => nextHand(game)} />}
+      {state.phase === 'gameOver' && (
+        <GameOverModal state={state} info={info} onNewGame={() => newGame(game, session.level)} onMenu={goBack} />
+      )}
+    </TableShell>
+  );
+}

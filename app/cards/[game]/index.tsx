@@ -1,0 +1,144 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Alert, Pressable, View } from 'react-native';
+import { useCardGameId } from '@/features/cards/GameContext';
+import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
+import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
+import { isInProgress, useCardStore } from '@/features/cards/store';
+import { AppText, Button, Card, Screen } from '@/ui/components';
+import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { GameHeader } from '@/ui/GameHeader';
+import { useTheme } from '@/ui/theme';
+
+const DOTS: Record<AiLevel, number> = { easy: 1, medium: 2, hard: 3 };
+
+export default function CardGameHome() {
+  const game = useCardGameId();
+  if (!isCardGameId(game)) return null;
+  return <Home game={game} />;
+}
+
+function Home({ game }: { game: CardGameId }) {
+  const info = CARD_GAMES[game];
+  const session = useCardStore((s) => s.sessions[game]);
+  const newGame = useCardStore((s) => s.newGame);
+  const abandon = useCardStore((s) => s.abandon);
+  const cancel = useCardStore((s) => s.cancel);
+  const { colors } = useTheme();
+  const inProgress = isInProgress(session) ? session : null;
+
+  const play = () => router.push({ pathname: '/play/[game]', params: { game } });
+
+  const start = (level: AiLevel) => {
+    const go = () => {
+      newGame(game, level);
+      play();
+    };
+    if (inProgress) {
+      Alert.alert('Nuova partita?', 'La partita in corso verrà conteggiata come persa.', [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Nuova partita',
+          style: 'destructive',
+          onPress: () => {
+            abandon(game);
+            go();
+          },
+        },
+      ]);
+    } else {
+      go();
+    }
+  };
+
+  const names = teamNames(game);
+  const s = inProgress?.state;
+  const scoreLine =
+    s && !(s.kind === 'trick' && s.game === 'briscola')
+      ? s.scores.map((v, i) => `${names[i]} ${v}`).join(' · ')
+      : s
+        ? `${s.hands[0].length} carte in mano`
+        : '';
+
+  return (
+    <Screen scroll>
+      <GameHeader title={info.name} subtitle={info.tagline} />
+
+      {inProgress && s && (
+        <Card className="mb-6 gap-3 bg-indigo-50 dark:bg-neutral-900">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1">
+              <AppText variant="caption" className="font-semibold uppercase tracking-wide">
+                Partita in corso
+              </AppText>
+              <AppText variant="heading">{AI_LEVEL_LABELS[inProgress.level]}</AppText>
+            </View>
+            <View className="items-end">
+              <AppText className="font-semibold">Smazzata {s.handNo}</AppText>
+              <AppText variant="caption">{scoreLine}</AppText>
+            </View>
+          </View>
+          <View className="flex-row gap-2">
+            <Button title="Riprendi" icon="play" onPress={play} className="flex-1" />
+            <Button
+              title="Annulla"
+              icon="trash-outline"
+              variant="danger"
+              onPress={() =>
+                Alert.alert('Annullare la partita?', 'La partita verrà eliminata e non conterà nelle statistiche.', [
+                  { text: 'No', style: 'cancel' },
+                  { text: 'Annulla partita', style: 'destructive', onPress: () => cancel(game) },
+                ])
+              }
+            />
+          </View>
+        </Card>
+      )}
+
+      <AppText variant="heading" className="mb-1">
+        Nuova partita
+      </AppText>
+      <AppText variant="caption" className="mb-3 text-sm">
+        {info.players}
+      </AppText>
+      <View className="gap-3">
+        {AI_LEVELS.map((l) => (
+          <Pressable
+            key={l}
+            accessibilityRole="button"
+            accessibilityLabel={`Nuova partita ${AI_LEVEL_LABELS[l]}`}
+            onPress={() => start(l)}
+            className="min-h-20 flex-row items-center gap-4 rounded-3xl bg-slate-100 px-5 py-4 active:opacity-70 dark:bg-neutral-900"
+          >
+            <View className="w-10 flex-row flex-wrap gap-1">
+              {[1, 2, 3].map((n) => (
+                <View
+                  key={n}
+                  className={`h-3.5 w-3.5 rounded-full ${
+                    n <= DOTS[l] ? 'bg-indigo-600 dark:bg-sky-400' : 'bg-slate-300 dark:bg-neutral-700'
+                  }`}
+                />
+              ))}
+            </View>
+            <View className="flex-1">
+              <AppText variant="heading">{AI_LEVEL_LABELS[l]}</AppText>
+              <AppText variant="caption" className="text-sm">
+                {info.levels[l]}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={colors.muted} />
+          </Pressable>
+        ))}
+      </View>
+
+      {info.deck === 'italiane' && (
+        <>
+          <AppText variant="heading" className="mb-3 mt-8">
+            Carte
+          </AppText>
+          <DeckPicker />
+        </>
+      )}
+    </Screen>
+  );
+}
