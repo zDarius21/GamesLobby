@@ -1160,7 +1160,7 @@ function deal3(s) {
   for (let p = 0; p < n; p++) hands.push(deck.slice(p * perHand, (p + 1) * perHand));
   const rest = deck.slice(n * perHand);
   const leader = (s.dealer + 1) % n;
-  return {
+  return declareMarriages({
     ...s,
     hands,
     // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo
@@ -1177,7 +1177,21 @@ function deal3(s) {
     lastTrickWinner: null,
     phase: "playing",
     handNo
-  };
+  });
+}
+function declareMarriages(s) {
+  if (s.game !== "centocinquantuno") return s;
+  const done = s.marriages ?? [];
+  const fresh = [];
+  s.hands.forEach((hand, player) => {
+    for (const su of SUITS) {
+      if (done.some((m) => m.player === player && m.suit === su)) continue;
+      if (hand.includes(`10${su}`) && hand.includes(`9${su}`)) {
+        fresh.push({ player, suit: su, points: s.trump && suitOf(s.trump) === su ? 40 : 20 });
+      }
+    }
+  });
+  return { ...s, marriages: [...done, ...fresh], lastMarriages: fresh };
 }
 function legalMoves(s, player) {
   const hand = s.hands[player];
@@ -1203,7 +1217,8 @@ function swapSeven(s, player) {
   const faceUp = s.trump;
   const hands = s.hands.map((h, i) => i === player ? h.map((c) => c === seven ? faceUp : c) : h);
   const stock = [...s.stock.slice(0, -1), seven];
-  return { ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } };
+  const swapped = declareMarriages({ ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } });
+  return swapped.lastMarriages?.length ? swapped : { ...swapped, lastMarriages: s.lastMarriages };
 }
 function trickWinner(s, trick) {
   const trumpSuit = s.trump ? suitOf(s.trump) : null;
@@ -1242,7 +1257,7 @@ function resolveTrick(s) {
       if (c) hands[p].push(c);
     }
   }
-  let next = {
+  const next = declareMarriages({
     ...s,
     hands,
     stock,
@@ -1255,18 +1270,7 @@ function resolveTrick(s) {
     phase: "playing",
     lastMarriages: [],
     lastSwap: null
-  };
-  if (s.game === "centocinquantuno") {
-    const done = s.marriages ?? [];
-    const fresh = [];
-    for (const su of SUITS) {
-      if (done.some((m) => m.player === winner && m.suit === su)) continue;
-      if (hands[winner].includes(`10${su}`) && hands[winner].includes(`9${su}`)) {
-        fresh.push({ player: winner, suit: su, points: s.trump && suitOf(s.trump) === su ? 40 : 20 });
-      }
-    }
-    next = { ...next, marriages: [...done, ...fresh], lastMarriages: fresh };
-  }
+  });
   return hands.every((h) => h.length === 0) ? endHand3(next) : next;
 }
 function endHand3(s) {

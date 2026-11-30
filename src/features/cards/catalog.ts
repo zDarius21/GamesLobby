@@ -80,7 +80,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'Accuse',
-        body: "Chi prende una mano accusa le coppie di Re e Cavallo dello stesso seme che ha in mano: 20 punti, 40 se sono di briscola. Ogni seme si accusa una volta sola per smazzata; le accuse sono automatiche e le carte restano in mano.",
+        body: "Appena un giocatore ha in mano Re e Cavallo dello stesso seme (già nella distribuzione, dopo una pescata o dopo lo scambio del 7) li accusa: 20 punti, 40 se sono di briscola. Ogni seme si accusa una volta sola per smazzata; le accuse sono automatiche e le carte restano in mano.",
       },
       {
         title: 'Punti',

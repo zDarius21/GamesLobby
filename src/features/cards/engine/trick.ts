@@ -130,7 +130,7 @@ function deal(s: TrickState): TrickState {
   for (let p = 0; p < n; p++) hands.push(deck.slice(p * perHand, (p + 1) * perHand));
   const rest = deck.slice(n * perHand);
   const leader = (s.dealer + 1) % n;
-  return {
+  return declareMarriages({
     ...s,
     hands,
     // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo
@@ -147,7 +147,27 @@ function deal(s: TrickState): TrickState {
     lastTrickWinner: null,
     phase: 'playing',
     handNo,
-  };
+  });
+}
+
+/**
+ * 151: accusa in automatico le coppie Re+Cavallo dello stesso seme appena un giocatore le ha in mano
+ * (alla distribuzione, dopo la pescata o dopo lo scambio del 7). Ogni seme si accusa una volta sola.
+ * Le accuse nuove vanno in `lastMarriages` (da mostrare).
+ */
+function declareMarriages(s: TrickState): TrickState {
+  if (s.game !== 'centocinquantuno') return s;
+  const done = s.marriages ?? [];
+  const fresh: Marriage[] = [];
+  s.hands.forEach((hand, player) => {
+    for (const su of SUITS) {
+      if (done.some((m) => m.player === player && m.suit === su)) continue;
+      if (hand.includes(`10${su}`) && hand.includes(`9${su}`)) {
+        fresh.push({ player, suit: su, points: s.trump && suitOf(s.trump) === su ? 40 : 20 });
+      }
+    }
+  });
+  return { ...s, marriages: [...done, ...fresh], lastMarriages: fresh };
 }
 
 // ---------- Mosse ----------
@@ -195,7 +215,9 @@ export function swapSeven(s: TrickState, player: number): TrickState {
   const faceUp = s.trump!;
   const hands = s.hands.map((h, i) => (i === player ? h.map((c) => (c === seven ? faceUp : c)) : h));
   const stock = [...s.stock.slice(0, -1), seven];
-  return { ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } };
+  // se il Re o il Cavallo di briscola presi completano una coppia, si accusa subito
+  const swapped = declareMarriages({ ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } });
+  return swapped.lastMarriages?.length ? swapped : { ...swapped, lastMarriages: s.lastMarriages };
 }
 
 /** Chi sta vincendo la presa (anche se incompleta). */
@@ -239,7 +261,7 @@ export function resolveTrick(s: TrickState): TrickState {
       if (c) hands[p].push(c);
     }
   }
-  let next: TrickState = {
+  const next = declareMarriages({
     ...s,
     hands,
     stock,
@@ -252,19 +274,7 @@ export function resolveTrick(s: TrickState): TrickState {
     phase: 'playing',
     lastMarriages: [],
     lastSwap: null,
-  };
-  if (s.game === 'centocinquantuno') {
-    // Chi prende accusa le coppie Re+Cavallo che ha in mano (una sola volta per seme).
-    const done = s.marriages ?? [];
-    const fresh: Marriage[] = [];
-    for (const su of SUITS) {
-      if (done.some((m) => m.player === winner && m.suit === su)) continue;
-      if (hands[winner].includes(`10${su}`) && hands[winner].includes(`9${su}`)) {
-        fresh.push({ player: winner, suit: su, points: s.trump && suitOf(s.trump) === su ? 40 : 20 });
-      }
-    }
-    next = { ...next, marriages: [...done, ...fresh], lastMarriages: fresh };
-  }
+  });
   // Il punteggio si conta solo a fine smazzata: la partita non si chiude mai a metà.
   return hands.every((h) => h.length === 0) ? endHand(next) : next;
 }

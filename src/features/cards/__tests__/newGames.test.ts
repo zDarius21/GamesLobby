@@ -181,4 +181,22 @@ describe('151', () => {
     s = { ...s0, stock: base.stock, hands: [[], [`2${other[0]}`, `3${su}`]] };
     expect(legalMoves(s, 1)).toHaveLength(2);
   });
+
+  it("un'accusa già nella distribuzione viene rilevata subito", () => {
+    // cerco una distribuzione in cui qualcuno riceve Re e Cavallo dello stesso seme
+    let found = false;
+    for (let seed = 1; seed <= 200 && !found; seed++) {
+      const s = createTrickGame('centocinquantuno', seed);
+      s.hands.forEach((hand, player) => {
+        for (const su of ['B', 'C', 'D', 'S']) {
+          if (hand.includes(`10${su}`) && hand.includes(`9${su}`)) {
+            found = true;
+            expect(s.marriages).toContainEqual({ player, suit: su, points: s.trump!.endsWith(su) ? 40 : 20 });
+            expect(s.lastMarriages).toContainEqual({ player, suit: su, points: s.trump!.endsWith(su) ? 40 : 20 });
+          }
+        }
+      });
+    }
+    expect(found).toBe(true);
+  });
 });
