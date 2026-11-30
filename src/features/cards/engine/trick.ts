@@ -60,6 +60,8 @@ export interface TrickState {
   marriages?: Marriage[];
   /** 151: accuse dell'ultima presa (da mostrare). */
   lastMarriages?: Marriage[];
+  /** 151: scambio appena fatto del 7 di briscola con la briscola scoperta (da mostrare). */
+  lastSwap?: { player: number; card: Card } | null;
 }
 
 // ---------- Valori delle carte ----------
@@ -136,6 +138,7 @@ function deal(s: TrickState): TrickState {
     trump: hasTrump(s.game) ? rest[0] : null,
     marriages: [],
     lastMarriages: [],
+    lastSwap: null,
     trick: [],
     leader,
     turn: leader,
@@ -151,10 +154,48 @@ function deal(s: TrickState): TrickState {
 
 export function legalMoves(s: TrickState, player: number): Card[] {
   const hand = s.hands[player];
-  if (hasTrump(s.game) || s.trick.length === 0) return hand;
+  if (s.trick.length === 0) return hand;
+  // Briscola: nessun obbligo. 151: obblighi solo a mazzo finito.
+  if (s.game === 'briscola' || (s.game === 'centocinquantuno' && s.stock.length > 0)) return hand;
   const led = suitOf(s.trick[0].card);
   const follow = hand.filter((c) => suitOf(c) === led);
-  return follow.length ? follow : hand;
+  if (follow.length) return follow;
+  // 151 a mazzo finito: se non hai il seme devi giocare briscola, se ce l'hai.
+  if (s.game === 'centocinquantuno' && s.trump) {
+    const trumps = hand.filter((c) => suitOf(c) === suitOf(s.trump!));
+    if (trumps.length) return trumps;
+  }
+  return hand;
+}
+
+/** Il 7 del seme di briscola. */
+export const sevenOfTrump = (s: Pick<TrickState, 'trump'>): Card | null => (s.trump ? `7${suitOf(s.trump)}` : null);
+
+/**
+ * 151: chi ha il 7 di briscola, nel suo turno e prima di giocare, può scambiarlo con la briscola
+ * scoperta sotto il mazzo. Non si può più all'ultima pescata (restano solo 2 carte).
+ */
+export function canSwapSeven(s: TrickState, player: number): boolean {
+  const seven = sevenOfTrump(s);
+  return (
+    s.game === 'centocinquantuno' &&
+    s.phase === 'playing' &&
+    s.turn === player &&
+    !s.trick.some((t) => t.player === player) &&
+    s.stock.length > 2 &&
+    !!seven &&
+    s.trump !== seven &&
+    s.hands[player].includes(seven)
+  );
+}
+
+export function swapSeven(s: TrickState, player: number): TrickState {
+  if (!canSwapSeven(s, player)) throw new Error('Non puoi scambiare il 7 adesso');
+  const seven = sevenOfTrump(s)!;
+  const faceUp = s.trump!;
+  const hands = s.hands.map((h, i) => (i === player ? h.map((c) => (c === seven ? faceUp : c)) : h));
+  const stock = [...s.stock.slice(0, -1), seven];
+  return { ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } };
 }
 
 /** Chi sta vincendo la presa (anche se incompleta). */
@@ -210,6 +251,7 @@ export function resolveTrick(s: TrickState): TrickState {
     turn: winner,
     phase: 'playing',
     lastMarriages: [],
+    lastSwap: null,
   };
   if (s.game === 'centocinquantuno') {
     // Chi prende accusa le coppie Re+Cavallo che ha in mano (una sola volta per seme).

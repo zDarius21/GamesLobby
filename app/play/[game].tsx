@@ -108,7 +108,12 @@ function Play({ game }: { game: CardGameId }) {
       scores={showScores ? state.scores.map((v, i) => ({ label: names[i], value: v })) : undefined}
     >
       {state.kind === 'trick' ? (
-        <TrickTable game={game} state={state} onPlay={(c) => playHumanCard(game, c)} />
+        <TrickTable
+          game={game}
+          state={state}
+          onPlay={(c) => playHumanCard(game, c)}
+          onSwap={() => humanMove(game, { kind: 'swap7' })}
+        />
       ) : state.kind === 'scopa' ? (
         <ScopaTable game={game} state={state} onMove={(m) => playHumanScopa(game, m)} />
       ) : state.kind === 'scala40' ? (

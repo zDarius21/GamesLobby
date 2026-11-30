@@ -1,5 +1,14 @@
 import { mulberry32 } from '@/features/game/engine/rng';
-import { createTrickGame, nextHand, playCard, resolveTrick, TrickState } from '../engine/trick';
+import {
+  canSwapSeven,
+  createTrickGame,
+  legalMoves,
+  nextHand,
+  playCard,
+  resolveTrick,
+  swapSeven,
+  TrickState,
+} from '../engine/trick';
 import { chooseTrickCard } from '../engine/trickAi';
 import { AI_LEVELS } from '../engine/deck';
 import { evaluate, createPokerGame, nextPokerHand, pokerAct, PokerState } from '../engine/poker';
@@ -129,5 +138,47 @@ describe('151', () => {
         expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(151);
       }
     expect(sawMarriage).toBe(true);
+  });
+
+  it('si può scambiare il 7 di briscola con la briscola scoperta', () => {
+    const base = createTrickGame('centocinquantuno', 3);
+    const su = base.trump!.slice(-1);
+    const seven = `7${su}`;
+    const faceUp = base.trump === seven ? `1${su}` : base.trump!;
+    // metto il 7 in mano a chi è di turno e la briscola scoperta (diversa dal 7) sotto il mazzo
+    const others = base.hands.flat().concat(base.stock).filter((c) => c !== seven && c !== faceUp);
+    const p = base.turn;
+    const hands = base.hands.map((_, i) => (i === p ? [seven, ...others.slice(0, 4)] : others.slice(4, 9)));
+    let s: TrickState = { ...base, hands, stock: [...others.slice(9), faceUp], trump: faceUp };
+    expect(canSwapSeven(s, p)).toBe(true);
+    expect(canSwapSeven(s, 1 - p)).toBe(false);
+    s = swapSeven(s, p);
+    expect(s.hands[p]).toContain(faceUp);
+    expect(s.hands[p]).not.toContain(seven);
+    expect(s.trump).toBe(seven);
+    expect(s.stock[s.stock.length - 1]).toBe(seven);
+    expect(canSwapSeven(s, p)).toBe(false);
+    // all'ultima pescata non si può
+    const last: TrickState = { ...s, hands, trump: faceUp, stock: [others[9], faceUp] };
+    expect(canSwapSeven(last, p)).toBe(false);
+  });
+
+  it('a mazzo finito bisogna rispondere al seme, altrimenti giocare briscola', () => {
+    const base = createTrickGame('centocinquantuno', 5);
+    const su = base.trump!.slice(-1);
+    const other = ['B', 'C', 'D', 'S'].filter((x) => x !== su);
+    const s0: TrickState = { ...base, stock: [], leader: 0, turn: 1, trick: [{ player: 0, card: `1${other[0]}` }] };
+    // ha il seme: deve rispondere
+    let s: TrickState = { ...s0, hands: [[], [`2${other[0]}`, `3${su}`, `4${other[1]}`]] };
+    expect(legalMoves(s, 1)).toEqual([`2${other[0]}`]);
+    // non ha il seme ma ha briscola: deve giocare briscola
+    s = { ...s0, hands: [[], [`3${su}`, `5${su}`, `4${other[1]}`]] };
+    expect(legalMoves(s, 1)).toEqual([`3${su}`, `5${su}`]);
+    // né seme né briscola: qualsiasi carta
+    s = { ...s0, hands: [[], [`4${other[1]}`, `6${other[2]}`]] };
+    expect(legalMoves(s, 1)).toEqual([`4${other[1]}`, `6${other[2]}`]);
+    // con il mazzo ancora pieno nessun obbligo
+    s = { ...s0, stock: base.stock, hands: [[], [`2${other[0]}`, `3${su}`]] };
+    expect(legalMoves(s, 1)).toHaveLength(2);
   });
 });

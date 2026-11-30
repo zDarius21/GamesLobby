@@ -46,6 +46,7 @@ export function viewFor(state: CardState, seat: number): CardState {
         },
         marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
+        lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         seed: 0,
       };
     }

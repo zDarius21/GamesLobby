@@ -68,7 +68,15 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Svolgimento',
-        body: "Come la Briscola, ma si tengono 5 carte in mano. La carta scoperta sotto il mazzo indica la briscola; non c'è obbligo di rispondere al seme; chi prende pesca per primo.",
+        body: "Come la Briscola, ma si tengono 5 carte in mano. La carta scoperta sotto il mazzo indica la briscola; chi prende pesca per primo. Finché c'è mazzo non c'è obbligo di rispondere al seme.",
+      },
+      {
+        title: 'Scambio del 7',
+        body: "Chi ha il 7 di briscola, nel suo turno e prima di giocare, può scambiarlo con la briscola scoperta sotto il mazzo. Non si può più fare all'ultima pescata.",
+      },
+      {
+        title: 'Mazzo finito',
+        body: 'Quando le carte del mazzo sono finite bisogna rispondere al seme giocato per primo; se non lo si ha, bisogna giocare briscola. Solo senza seme e senza briscole si può giocare qualsiasi carta.',
       },
       {
         title: 'Accuse',

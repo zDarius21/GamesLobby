@@ -4,7 +4,7 @@ import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand, suitOf } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
-import { hasTrump, legalMoves, Play, strength, TrickState, trickWinner } from '../engine/trick';
+import { canSwapSeven, hasTrump, legalMoves, Play, sevenOfTrump, strength, TrickState, trickWinner } from '../engine/trick';
 import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, useCaptureGhost } from './CardMotion';
 import { ITALIAN_RATIO, PlayingCard, SuitIcon } from './PlayingCard';
 
@@ -111,11 +111,14 @@ export function TrickTable({
   game,
   state,
   onPlay,
+  onSwap,
   names = seatNames(game),
 }: {
   game: CardGameId;
   state: TrickState;
   onPlay: (c: Card) => void;
+  /** 151: scambia il 7 di briscola con la briscola scoperta. */
+  onSwap?: () => void;
   names?: string[];
 }) {
   const myTurn = state.phase === 'playing' && state.turn === 0;
@@ -127,7 +130,15 @@ export function TrickTable({
 
   let status = '';
   if (winner !== null) status = winner === 0 ? 'Prendi tu' : `Prende ${names[winner]}`;
-  else if (myTurn) status = !hasTrump(state.game) && state.trick.length ? 'Tocca a te: rispondi al seme se puoi' : 'Tocca a te';
+  else if (myTurn) {
+    // 151 a mazzo finito: si risponde al seme, altrimenti si gioca briscola
+    const obliged = state.trick.length > 0 && (!hasTrump(state.game) || (state.game === 'centocinquantuno' && state.stock.length === 0));
+    status = !obliged
+      ? 'Tocca a te'
+      : hasTrump(state.game)
+        ? 'Tocca a te: rispondi al seme, se non puoi gioca briscola'
+        : 'Tocca a te: rispondi al seme se puoi';
+  }
   else if (state.phase === 'playing') status = `Tocca a ${names[state.turn]}…`;
 
   // Le carte della presa appena chiusa volano verso chi l'ha vinta.
@@ -163,6 +174,8 @@ export function TrickTable({
               </View>
             </View>
             {(state.lastMarriages ?? []).length > 0 && <MarriageBanner names={names} state={state} />}
+            {state.lastSwap && <SwapBanner names={names} state={state} />}
+            {onSwap && canSwapSeven(state, 0) && <SwapButton state={state} onSwap={onSwap} />}
             <SeatLabel name={names[0]} cards={state.hands[0].length} active={active(0)} extra={`${takenCount(0)} prese`} />
           </View>
         ) : (
@@ -172,6 +185,36 @@ export function TrickTable({
       </Felt>
       <StatusLine text={status} />
       <MyHand cards={hand} playable={(c) => legal.includes(c)} onPlay={onPlay} />
+    </View>
+  );
+}
+
+/** 151: pulsante per scambiare il 7 di briscola con la briscola scoperta. */
+function SwapButton({ state, onSwap }: { state: TrickState; onSwap: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Scambia il 7 di briscola con ${cardName(state.trump!).toLowerCase()}`}
+      onPress={onSwap}
+      className="flex-row items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1.5 active:opacity-70"
+    >
+      <AppText className="text-xs font-bold text-black">Scambia</AppText>
+      <PlayingCard card={sevenOfTrump(state)!} width={20} />
+      <AppText className="text-xs font-bold text-black">con</AppText>
+      <PlayingCard card={state.trump!} width={20} />
+    </Pressable>
+  );
+}
+
+/** 151: scambio del 7 appena fatto. */
+function SwapBanner({ names, state }: { names: string[]; state: TrickState }) {
+  const sw = state.lastSwap!;
+  return (
+    <View className="flex-row items-center gap-1.5 rounded-2xl bg-black/25 px-3 py-1.5">
+      <AppText className="text-xs font-semibold text-white">
+        {sw.player === 0 ? 'Hai scambiato il 7 e preso' : `${names[sw.player]} scambia il 7 e prende`}
+      </AppText>
+      <PlayingCard card={sw.card} width={20} />
     </View>
   );
 }

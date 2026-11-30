@@ -22,7 +22,18 @@ import {
 import { scala40AiDraw, scala40AiPlay } from './scala40Ai';
 import { applyScopaMove, createScopaGame, nextScopaHand, ScopaMove, scopaOutcome, ScopaState } from './scopa';
 import { chooseScopaMove } from './scopaAi';
-import { createTrickGame, nextHand, playCard, resolveTrick, trickOutcome, TrickState } from './trick';
+import {
+  canSwapSeven,
+  createTrickGame,
+  nextHand,
+  playCard,
+  resolveTrick,
+  sevenOfTrump,
+  strength,
+  swapSeven,
+  trickOutcome,
+  TrickState,
+} from './trick';
 import { chooseTrickCard } from './trickAi';
 
 export type CardState = TrickState | ScopaState | Scala40State | PokerState;
@@ -31,6 +42,8 @@ export type Outcome = 'won' | 'lost' | 'draw';
 /** Mossa di un giocatore, indipendente dal posto a tavola. */
 export type CardMove =
   | { kind: 'card'; card: Card }
+  /** 151: scambia il 7 di briscola con la briscola scoperta. */
+  | { kind: 'swap7' }
   | { kind: 'scopa'; move: ScopaMove }
   | { kind: 'draw'; from: 'stock' | 'discard' }
   | { kind: 'open'; groups: FCard[][] }
@@ -106,6 +119,10 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
   switch (state.kind) {
     case 'trick':
       if (state.phase === 'trickDone') return resolveTrick(state);
+      // 151: il computer scambia il 7 quando la briscola scoperta è più forte (asso, tre, figure).
+      if (canSwapSeven(state, state.turn) && strength(state.game, state.trump!) > strength(state.game, sevenOfTrump(state)!)) {
+        return swapSeven(state, state.turn);
+      }
       return playCard(state, state.turn, chooseTrickCard(state, state.turn, level, rng));
     case 'scopa':
       return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
@@ -126,6 +143,7 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
 export function applyMove(state: CardState, seat: number, m: CardMove): CardState {
   switch (state.kind) {
     case 'trick':
+      if (m.kind === 'swap7') return swapSeven(state, seat);
       if (m.kind !== 'card') break;
       return playCard(state, seat, m.card);
     case 'scopa':

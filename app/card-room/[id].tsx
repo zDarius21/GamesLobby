@@ -316,7 +316,13 @@ function RoomGame({
       scores={state.scores.map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
       {state.kind === 'trick' ? (
-        <TrickTable game={room.game} state={state} names={names} onPlay={(card) => moveAlert({ kind: 'card', card })} />
+        <TrickTable
+          game={room.game}
+          state={state}
+          names={names}
+          onPlay={(card) => moveAlert({ kind: 'card', card })}
+          onSwap={() => moveAlert({ kind: 'swap7' })}
+        />
       ) : state.kind === 'scopa' ? (
         <ScopaTable game={room.game} state={state} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
       ) : state.kind === 'scala40' ? (

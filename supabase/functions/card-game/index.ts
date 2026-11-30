@@ -1168,6 +1168,7 @@ function deal3(s) {
     trump: hasTrump(s.game) ? rest[0] : null,
     marriages: [],
     lastMarriages: [],
+    lastSwap: null,
     trick: [],
     leader,
     turn: leader,
@@ -1180,10 +1181,29 @@ function deal3(s) {
 }
 function legalMoves(s, player) {
   const hand = s.hands[player];
-  if (hasTrump(s.game) || s.trick.length === 0) return hand;
+  if (s.trick.length === 0) return hand;
+  if (s.game === "briscola" || s.game === "centocinquantuno" && s.stock.length > 0) return hand;
   const led = suitOf(s.trick[0].card);
   const follow = hand.filter((c) => suitOf(c) === led);
-  return follow.length ? follow : hand;
+  if (follow.length) return follow;
+  if (s.game === "centocinquantuno" && s.trump) {
+    const trumps = hand.filter((c) => suitOf(c) === suitOf(s.trump));
+    if (trumps.length) return trumps;
+  }
+  return hand;
+}
+var sevenOfTrump = (s) => s.trump ? `7${suitOf(s.trump)}` : null;
+function canSwapSeven(s, player) {
+  const seven = sevenOfTrump(s);
+  return s.game === "centocinquantuno" && s.phase === "playing" && s.turn === player && !s.trick.some((t) => t.player === player) && s.stock.length > 2 && !!seven && s.trump !== seven && s.hands[player].includes(seven);
+}
+function swapSeven(s, player) {
+  if (!canSwapSeven(s, player)) throw new Error("Non puoi scambiare il 7 adesso");
+  const seven = sevenOfTrump(s);
+  const faceUp = s.trump;
+  const hands = s.hands.map((h, i) => i === player ? h.map((c) => c === seven ? faceUp : c) : h);
+  const stock = [...s.stock.slice(0, -1), seven];
+  return { ...s, hands, stock, trump: seven, lastSwap: { player, card: faceUp } };
 }
 function trickWinner(s, trick) {
   const trumpSuit = s.trump ? suitOf(s.trump) : null;
@@ -1233,7 +1253,8 @@ function resolveTrick(s) {
     leader: winner,
     turn: winner,
     phase: "playing",
-    lastMarriages: []
+    lastMarriages: [],
+    lastSwap: null
   };
   if (s.game === "centocinquantuno") {
     const done = s.marriages ?? [];
@@ -1478,6 +1499,9 @@ function autoStep(state, level, rng) {
   switch (state.kind) {
     case "trick":
       if (state.phase === "trickDone") return resolveTrick(state);
+      if (canSwapSeven(state, state.turn) && strength(state.game, state.trump) > strength(state.game, sevenOfTrump(state))) {
+        return swapSeven(state, state.turn);
+      }
       return playCard(state, state.turn, chooseTrickCard(state, state.turn, level, rng));
     case "scopa":
       return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
@@ -1494,6 +1518,7 @@ function autoStep(state, level, rng) {
 function applyMove(state, seat, m) {
   switch (state.kind) {
     case "trick":
+      if (m.kind === "swap7") return swapSeven(state, seat);
       if (m.kind !== "card") break;
       return playCard(state, seat, m.card);
     case "scopa":
@@ -1571,6 +1596,7 @@ function viewFor(state, seat) {
         },
         marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
+        lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         seed: 0
       };
     }
