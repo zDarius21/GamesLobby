@@ -377,7 +377,7 @@ function choosePokerAction(s, p, level, rng) {
   const call = toCall(s, p);
   const pot = potSize(s);
   const opps = s.players.filter((x, i) => i !== p && !x.folded && !x.out).length;
-  let eq = estimateEquity(s, p, SIMS[level], rng);
+  let eq = level === "hard" ? rangeEquity(s, p, SIMS[level], rng) : estimateEquity(s, p, SIMS[level], rng);
   if (level === "easy") eq += (rng() - 0.5) * 0.3;
   const rel = eq * (opps + 1);
   const potOdds = call / (pot + call || 1);
@@ -398,6 +398,65 @@ function choosePokerAction(s, p, level, rng) {
   }
   if (level === "easy" && rng() < 0.2) return { type: "call" };
   return { type: "fold" };
+}
+function preflopScore(a, b) {
+  const hr2 = (c) => fRank(c) === 1 ? 14 : fRank(c);
+  const hi = Math.max(hr2(a), hr2(b));
+  const lo = Math.min(hr2(a), hr2(b));
+  const base = (r) => r === 14 ? 10 : r === 13 ? 8 : r === 12 ? 7 : r === 11 ? 6 : r / 2;
+  if (hi === lo) return Math.max(5, base(hi) * 2);
+  let sc = base(hi);
+  if (fSuit(a) === fSuit(b)) sc += 2;
+  const gap = hi - lo - 1;
+  sc -= gap === 0 ? 0 : gap === 1 ? 1 : gap === 2 ? 2 : gap === 3 ? 4 : 5;
+  if (gap <= 1 && hi < 12) sc += 1;
+  return Math.ceil(sc);
+}
+function rangeWeight(score, invested) {
+  if (invested <= 1) return 1;
+  if (invested <= 4) return score >= 6 ? 1 : 0.35;
+  if (invested <= 12) return score >= 8 ? 1 : score >= 6 ? 0.5 : 0.15;
+  return score >= 9 ? 1 : score >= 7 ? 0.4 : 0.08;
+}
+function rangeEquity(s, p, iterations, rng) {
+  const me = s.players[p];
+  const opps = s.players.map((_, i) => i).filter((i) => i !== p && !s.players[i].folded && !s.players[i].out);
+  if (opps.length === 0) return 1;
+  const known = /* @__PURE__ */ new Set([...me.hole, ...s.board]);
+  const pool = newFrenchDeck(() => 0.5).filter((c) => !known.has(c));
+  const invested = opps.map((q) => s.players[q].total / s.bigBlind);
+  let wins = 0;
+  for (let it = 0; it < iterations; it++) {
+    const deck = pool.slice();
+    let n = deck.length;
+    const draw = () => {
+      const j = Math.floor(rng() * n);
+      const c = deck[j];
+      deck[j] = deck[--n];
+      return c;
+    };
+    const holes = [];
+    for (let k = 0; k < opps.length; k++) {
+      let h = [];
+      for (let tries = 0; tries < 12; tries++) {
+        const a = draw();
+        const b = draw();
+        h = [a, b];
+        if (tries === 11 || rng() < rangeWeight(preflopScore(a, b), invested[k])) break;
+        deck[n++] = a;
+        deck[n++] = b;
+      }
+      holes.push(h);
+    }
+    const board = s.board.slice();
+    while (board.length < 5) board.push(draw());
+    const mine = evaluate([...me.hole, ...board]).score;
+    let best = 0;
+    for (const h of holes) best = Math.max(best, evaluate([...h, ...board]).score);
+    if (mine > best) wins += 1;
+    else if (mine === best) wins += 0.5;
+  }
+  return wins / iterations;
 }
 
 // src/features/cards/engine/scala40.ts
@@ -800,22 +859,77 @@ function chooseDiscard(s, p, level, rng) {
   const opp = (p + 1) % s.numPlayers;
   const keepScore = (c) => {
     if (isJoker(c)) return 1e3;
-    let score = -penaltyValue(c);
+    let score2 = -penaltyValue(c);
     for (const o of hand) {
       if (o === c || isJoker(o)) continue;
-      if (fRank(o) === fRank(c) && fSuit(o) !== fSuit(c)) score += 12;
+      if (fRank(o) === fRank(c) && fSuit(o) !== fSuit(c)) score2 += 12;
       if (fSuit(o) === fSuit(c)) {
         const d = Math.abs(fRank(o) - fRank(c));
-        if (d === 1) score += 14;
-        else if (d === 2) score += 8;
+        if (d === 1) score2 += 14;
+        else if (d === 2) score2 += 8;
       }
     }
-    if (level !== "easy" && s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score += 20;
-    return score;
+    if (level !== "easy" && s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score2 += 20;
+    return score2;
   };
-  const ranked = hand.slice().sort((a, b) => keepScore(a) - keepScore(b));
+  const score = level === "hard" ? hardKeepScore(s, p) : keepScore;
+  const ranked = hand.slice().sort((a, b) => score(a) - score(b));
   if (level === "easy") return ranked[Math.floor(rng() * Math.min(3, ranked.length - 1))];
   return ranked[0];
+}
+function hardKeepScore(s, p) {
+  const hand = s.hands[p];
+  const opp = (p + 1) % s.numPlayers;
+  const gone = /* @__PURE__ */ new Map();
+  const id = (c) => c.slice(0, -1);
+  for (const c of [...hand, ...s.melds.flatMap((m) => m.cards), ...s.discard]) {
+    if (!isJoker(c)) gone.set(id(c), (gone.get(id(c)) ?? 0) + 1);
+  }
+  const live = (r, su) => {
+    if (r < 1 || r > 14) return 0;
+    const rr = r === 14 ? 1 : r;
+    return Math.max(0, 2 - (gone.get(`${rr}${su}`) ?? 0));
+  };
+  const ready = new Set(bestMelds(hand, 0).groups.flat());
+  const oppCards = s.hands[opp].length;
+  const opened = s.opened[p];
+  const penaltyWeight = !opened ? -0.3 : oppCards <= 3 ? 2.5 : oppCards <= 6 ? 1.5 : 1;
+  return (c) => {
+    if (isJoker(c)) return 1e3;
+    let score = -penaltyValue(c) * penaltyWeight;
+    if (ready.has(c)) score += 45;
+    const r = fRank(c);
+    const su = fSuit(c);
+    for (const o of hand) {
+      if (o === c || isJoker(o)) continue;
+      if (fRank(o) === r && fSuit(o) !== su) {
+        const outs = ["H", "D", "C", "S"].filter((x) => x !== su && x !== fSuit(o)).reduce((a, x) => a + live(r, x), 0);
+        score += 5 + 3 * Math.min(outs, 4);
+      }
+      if (fSuit(o) === su && o !== c) {
+        const ro = fRank(o);
+        for (const [a, b] of [
+          [r, ro],
+          [r === 1 ? 14 : r, ro === 1 ? 14 : ro]
+        ]) {
+          const d = Math.abs(a - b);
+          if (d === 1) {
+            const lo = Math.min(a, b);
+            const outs = live(lo - 1, su) + live(lo + 2, su);
+            score += 6 + 3 * Math.min(outs, 4);
+            break;
+          }
+          if (d === 2) {
+            const outs = live(Math.min(a, b) + 1, su);
+            score += 2 + 4 * outs;
+            break;
+          }
+        }
+      }
+    }
+    if (s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score += 30;
+    return score;
+  };
 }
 
 // src/features/cards/engine/deck.ts
@@ -1039,7 +1153,11 @@ function chooseScopaMove(s, player, level, rng) {
     const takes = moves.filter((m) => m.take.length);
     return pick(takes.length ? takes : moves, rng);
   }
-  const unseen = level === "hard" ? unseenFor(s, player) : null;
+  if (level === "hard") return searchMove(s, player, moves, rng);
+  return heuristicMove(s, player, moves, null, rng);
+}
+function heuristicMove(s, player, moves, unseen, rng) {
+  if (moves.length === 1) return moves[0];
   let best = moves[0];
   let bestScore = -Infinity;
   for (const m of moves) {
@@ -1050,6 +1168,58 @@ function chooseScopaMove(s, player, level, rng) {
     }
   }
   return best;
+}
+function searchMove(s, p, moves, rng) {
+  const maxSamples = 80;
+  const deadline = Date.now() + 250;
+  const totals = moves.map(() => 0);
+  for (let i = 0; i < maxSamples && (i < 20 || Date.now() < deadline); i++) {
+    const world = determinize(s, p, rng);
+    moves.forEach((m, k) => {
+      totals[k] += handValue(rollout(applyScopaMove(world, p, m), rng), p);
+    });
+  }
+  let best = 0;
+  for (let k = 1; k < moves.length; k++) if (totals[k] > totals[best]) best = k;
+  return moves[best];
+}
+function rollout(s, rng) {
+  let st = s;
+  let guard = 0;
+  while (st.phase === "playing" && guard++ < 100) {
+    st = applyScopaMove(st, st.turn, heuristicMove(st, st.turn, legalScopaMoves(st, st.turn), null, rng));
+  }
+  return st;
+}
+function handValue(s, p) {
+  const h = s.lastHand;
+  const t = scopaTeam(p);
+  const o = 1 - t;
+  return h.points[t] - h.points[o] + 0.03 * (h.cards[t] - h.cards[o]) + 0.05 * (h.denari[t] - h.denari[o]) + 5e-3 * (h.primiera[t] - h.primiera[o]);
+}
+function determinize(s, p, rng) {
+  const pool = unseenFor(s, p);
+  const forced = /* @__PURE__ */ new Map();
+  for (const a of s.lastAccusi ?? []) {
+    if (a.player === p) continue;
+    for (const c of a.cards) {
+      const list = forced.get(a.player) ?? [];
+      if (pool.includes(c) && !list.includes(c)) forced.set(a.player, [...list, c]);
+    }
+  }
+  const forcedAll = [...forced.values()].flat();
+  const bag = pool.filter((c) => !forcedAll.includes(c));
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  const hands = s.hands.map((h, q) => {
+    if (q === p) return h;
+    const mine = (forced.get(q) ?? []).slice(0, h.length);
+    while (mine.length < h.length && bag.length) mine.push(bag.pop());
+    return mine;
+  });
+  return { ...s, hands, stock: bag.slice(0, s.stock.length) };
 }
 function unseenFor(s, player) {
   const seen = /* @__PURE__ */ new Set([...s.hands[player], ...s.table, ...s.captured.flat()]);
@@ -1169,6 +1339,8 @@ function deal3(s) {
     marriages: [],
     lastMarriages: [],
     lastSwap: null,
+    accusi: s.game === "tresette" ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
+    voids: hands.map(() => []),
     trick: [],
     leader,
     turn: leader,
@@ -1178,6 +1350,18 @@ function deal3(s) {
     phase: "playing",
     handNo
   });
+}
+function findTresetteAccusi(hand, player) {
+  const out = [];
+  for (const su of SUITS) {
+    const nap = [`1${su}`, `2${su}`, `3${su}`];
+    if (nap.every((c) => hand.includes(c))) out.push({ player, kind: "napoletana", cards: nap, points: 3 });
+  }
+  for (const r of [1, 2, 3]) {
+    const same = hand.filter((c) => rankOf(c) === r);
+    if (same.length >= 3) out.push({ player, kind: same.length === 4 ? "poker" : "tris", cards: same, points: same.length });
+  }
+  return out;
 }
 function declareMarriages(s) {
   if (s.game !== "centocinquantuno") return s;
@@ -1239,8 +1423,20 @@ function playCard(s, player, card) {
   if (!legalMoves(s, player).includes(card)) throw new Error("Mossa non valida");
   const hands = s.hands.map((h, i) => i === player ? h.filter((c) => c !== card) : h);
   const trick = [...s.trick, { player, card }];
-  if (trick.length === s.numPlayers) return { ...s, hands, trick, phase: "trickDone" };
-  return { ...s, hands, trick, turn: (player + 1) % s.numPlayers };
+  const voids = trackVoids(s, player, card);
+  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, phase: "trickDone" };
+  return { ...s, hands, trick, voids, turn: (player + 1) % s.numPlayers };
+}
+function trackVoids(s, player, card) {
+  if (!s.trick.length) return s.voids;
+  const obliged = s.game === "tresette" || s.game === "tresette-perdere" || s.game === "centocinquantuno" && s.stock.length === 0;
+  const led = suitOf(s.trick[0].card);
+  if (!obliged || suitOf(card) === led) return s.voids;
+  const add = [led];
+  if (s.game === "centocinquantuno" && s.trump && suitOf(card) !== suitOf(s.trump)) add.push(suitOf(s.trump));
+  const voids = (s.voids ?? s.hands.map(() => [])).map((v) => v.slice());
+  for (const su of add) if (!voids[player].includes(su)) voids[player].push(su);
+  return voids;
 }
 function resolveTrick(s) {
   if (s.phase !== "trickDone") return s;
@@ -1290,6 +1486,11 @@ function endHand3(s) {
     points = raw.map((v, i) => v + accuse[i]);
   } else {
     points = raw.map((t, i) => Math.floor(t / 3) + (i === lastTrickTeam ? 1 : 0));
+    if (s.game === "tresette") {
+      accuse = new Array(teams).fill(0);
+      for (const a of s.accusi ?? []) accuse[teamOf(s, a.player)] += a.points;
+      points = points.map((v, i) => v + accuse[i]);
+    }
     if (s.game === "tresette-perdere") {
       const total = raw.reduce((a, b) => a + b, 0);
       const all = raw.findIndex((t) => t === total);
@@ -1326,6 +1527,11 @@ function chooseTrickCard(s, player, level, rng) {
   const legal = legalMoves(s, player);
   if (legal.length === 1) return legal[0];
   if (level === "easy") return pick(legal, rng);
+  if (level === "hard") return searchCard(s, player, legal, rng);
+  return heuristicCard(s, player, legal, level);
+}
+function heuristicCard(s, player, legal, level) {
+  if (legal.length === 1) return legal[0];
   switch (s.game) {
     case "briscola":
     case "centocinquantuno":
@@ -1358,9 +1564,6 @@ function briscolaAi(s, p, hand, level) {
   const declared = (su) => (s.marriages ?? []).some((m) => m.player === p && m.suit === su);
   const keepsMarriage = (c) => s.game === "centocinquantuno" && (c.startsWith("10") || c.startsWith("9")) && !declared(suitOf(c)) && hand.includes(`${c.startsWith("10") ? 9 : 10}${suitOf(c)}`);
   const cost = (c) => pts(c) + (isTrump(c) ? 5 + strength("briscola", c) : 0) + (keepsMarriage(c) ? isTrump(c) ? 30 : 15 : 0);
-  if (level === "hard" && s.stock.length === 0 && s.numPlayers === 2) {
-    return briscolaEndgame(s, p);
-  }
   if (s.trick.length === 0) return by(hand, cost);
   const tablePts = s.trick.reduce((a, t) => a + pts(t.card), 0);
   const winners = hand.filter((c) => beats(s, s.trick, p, c));
@@ -1378,11 +1581,60 @@ function briscolaAi(s, p, hand, level) {
 }
 function briscolaEndgame(s, p) {
   const opp = 1 - p;
-  const known = { ...s, hands: s.hands.map((h, i) => i === opp ? unseenCards(s, p) : h) };
+  const hands = [0, 1].map((i) => i === opp ? unseenCards(s, p) : s.hands[i].slice());
+  const trumpSuit = s.trump ? suitOf(s.trump) : null;
+  const obliged = s.game === "centocinquantuno";
+  const pts = (c) => cardPoints("briscola", c);
+  const st = (c) => strength("briscola", c);
+  const legal = (hand, lead2) => {
+    if (!lead2 || !obliged) return hand.slice();
+    const follow = hand.filter((c) => suitOf(c) === suitOf(lead2));
+    if (follow.length) return follow;
+    const trumps = hand.filter((c) => suitOf(c) === trumpSuit);
+    return trumps.length ? trumps : hand.slice();
+  };
+  const secondWins = (lead2, c) => suitOf(c) === suitOf(lead2) ? st(c) > st(lead2) : suitOf(c) === trumpSuit;
+  const search = (turn, lead2, leadPlayer2, alpha, beta) => {
+    if (!lead2 && hands[0].length === 0 && hands[1].length === 0) return 0;
+    const maximizing = turn === p;
+    let best2 = maximizing ? -Infinity : Infinity;
+    for (const c of legal(hands[turn], lead2)) {
+      const idx = hands[turn].indexOf(c);
+      hands[turn].splice(idx, 1);
+      let v;
+      if (!lead2) v = search(1 - turn, c, turn, alpha, beta);
+      else {
+        const winner = secondWins(lead2, c) ? turn : leadPlayer2;
+        const gain = pts(lead2) + pts(c);
+        v = (winner === p ? gain : -gain) + search(winner, null, winner, alpha, beta);
+      }
+      hands[turn].splice(idx, 0, c);
+      if (maximizing) {
+        if (v > best2) best2 = v;
+        if (best2 > alpha) alpha = best2;
+      } else {
+        if (v < best2) best2 = v;
+        if (best2 < beta) beta = best2;
+      }
+      if (alpha >= beta) break;
+    }
+    return best2;
+  };
+  const lead = s.trick.length ? s.trick[0].card : null;
+  const leadPlayer = s.trick.length ? s.trick[0].player : p;
   let bestCard = s.hands[p][0];
   let best = -Infinity;
-  for (const c of legalMoves(known, p)) {
-    const v = minimax(playCard(known, p, c), p);
+  for (const c of legal(hands[p], lead)) {
+    const idx = hands[p].indexOf(c);
+    hands[p].splice(idx, 1);
+    let v;
+    if (!lead) v = search(opp, c, p, -Infinity, Infinity);
+    else {
+      const winner = secondWins(lead, c) ? p : leadPlayer;
+      const gain = pts(lead) + pts(c);
+      v = (winner === p ? gain : -gain) + search(winner, null, winner, -Infinity, Infinity);
+    }
+    hands[p].splice(idx, 0, c);
     if (v > best) {
       best = v;
       bestCard = c;
@@ -1390,18 +1642,89 @@ function briscolaEndgame(s, p) {
   }
   return bestCard;
 }
-function minimax(s, me) {
-  if (s.phase === "trickDone") {
-    const winner = trickWinner(s, s.trick);
-    const pts = s.trick.reduce((a, t) => a + cardPoints("briscola", t.card), 0);
-    const sign = winner === me ? 1 : -1;
-    const next = resolveTrick(s);
-    if (next.phase !== "playing") return sign * pts;
-    return sign * pts + minimax(next, me);
+function searchCard(s, p, legal, rng) {
+  if (s.numPlayers === 2 && s.stock.length === 0) return briscolaEndgame(s, p);
+  const maxSamples = s.numPlayers === 2 ? 120 : 60;
+  const deadline = Date.now() + 250;
+  const totals = legal.map(() => 0);
+  for (let i = 0; i < maxSamples && (i < 24 || Date.now() < deadline); i++) {
+    const world = determinize2(s, p, rng);
+    legal.forEach((c, k) => {
+      totals[k] += handValue2(rollout2(playCard(world, p, c)), p);
+    });
   }
-  const moves = legalMoves(s, s.turn);
-  const vals = moves.map((c) => minimax(playCard(s, s.turn, c), me));
-  return s.turn === me ? Math.max(...vals) : Math.min(...vals);
+  let best = 0;
+  for (let k = 1; k < legal.length; k++) if (totals[k] > totals[best]) best = k;
+  return legal[best];
+}
+function rollout2(s) {
+  let st = s;
+  let guard = 0;
+  while ((st.phase === "playing" || st.phase === "trickDone") && guard++ < 200) {
+    if (st.phase === "trickDone") st = resolveTrick(st);
+    else st = playCard(st, st.turn, heuristicCard(st, st.turn, legalMoves(st, st.turn), "medium"));
+  }
+  return st;
+}
+function handValue2(s, p) {
+  const h = s.lastHand;
+  if (s.game === "briscola" || s.game === "centocinquantuno") return h.points[p] - h.points[1 - p];
+  if (s.game === "tresette") {
+    const t = teamOf(s, p);
+    const v = (team) => h.raw[team] + (h.lastTrickTeam === team ? 3 : 0) + (h.accuse?.[team] ?? 0) * 3;
+    return v(t) - v(1 - t);
+  }
+  const others = h.points.filter((_, i) => i !== p);
+  return others.reduce((a, b) => a + b, 0) / others.length - h.points[p] - h.raw[p] / 30;
+}
+function determinize2(s, p, rng) {
+  const seen = /* @__PURE__ */ new Set([...s.hands[p], ...s.trick.map((t) => t.card), ...s.captured.flat()]);
+  const trumpInStock = !!s.trump && s.stock.length > 0;
+  if (trumpInStock) seen.add(s.trump);
+  const pool = [];
+  for (const su of SUITS) for (let r = 1; r <= 10; r++) if (!seen.has(makeCard(r, su))) pool.push(makeCard(r, su));
+  const forced = /* @__PURE__ */ new Map();
+  for (const m of s.marriages ?? []) {
+    if (m.player === p) continue;
+    for (const c of [`10${m.suit}`, `9${m.suit}`]) {
+      if (pool.includes(c)) forced.set(m.player, [...forced.get(m.player) ?? [], c]);
+    }
+  }
+  const others = s.hands.map((_, i) => i).filter((i) => i !== p);
+  const stockHidden = trumpInStock ? s.stock.length - 1 : s.stock.length;
+  const voids = s.voids ?? [];
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const bag = pool.filter((c) => !others.some((q) => forced.get(q)?.includes(c)));
+    shuffleInPlace(bag, rng);
+    const hands = s.hands.map((h) => h.slice());
+    let ok = true;
+    const order = others.slice().sort((a, b) => (voids[b]?.length ?? 0) - (voids[a]?.length ?? 0));
+    for (const q of order) {
+      const need = s.hands[q].length;
+      const mine = (forced.get(q) ?? []).slice(0, need);
+      const allowed = (c) => attempt >= 10 || !(voids[q] ?? []).includes(suitOf(c));
+      for (let i = 0; i < bag.length && mine.length < need; ) {
+        if (allowed(bag[i])) mine.push(bag.splice(i, 1)[0]);
+        else i++;
+      }
+      if (mine.length < need) {
+        ok = false;
+        break;
+      }
+      hands[q] = mine;
+    }
+    if (!ok || bag.length < stockHidden) continue;
+    const stock = bag.slice(0, stockHidden);
+    if (trumpInStock) stock.push(s.trump);
+    return { ...s, hands, stock };
+  }
+  return s;
+}
+function shuffleInPlace(a, rng) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
 }
 function tresetteAi(s, p, legal, level) {
   const st = (c) => strength("tresette", c);
@@ -1601,6 +1924,8 @@ function viewFor(state, seat) {
         marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
+        accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
+        voids: s.voids && rotPlayers(s.voids),
         seed: 0
       };
     }

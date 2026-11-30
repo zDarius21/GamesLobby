@@ -2,6 +2,7 @@ import { mulberry32 } from '@/features/game/engine/rng';
 import {
   canSwapSeven,
   createTrickGame,
+  findTresetteAccusi,
   legalMoves,
   nextHand,
   playCard,
@@ -198,5 +199,34 @@ describe('151', () => {
       });
     }
     expect(found).toBe(true);
+  });
+});
+
+describe('Tresette: accusi', () => {
+  it('riconosce napoletane, tris e quattro', () => {
+    expect(findTresetteAccusi(['1C', '2C', '3C', '5B'], 0)).toEqual([{ player: 0, kind: 'napoletana', cards: ['1C', '2C', '3C'], points: 3 }]);
+    expect(findTresetteAccusi(['3B', '3C', '3D', '7S'], 1)).toEqual([{ player: 1, kind: 'tris', cards: ['3B', '3C', '3D'], points: 3 }]);
+    expect(findTresetteAccusi(['1B', '1C', '1D', '1S'], 2)).toEqual([{ player: 2, kind: 'poker', cards: ['1B', '1C', '1D', '1S'], points: 4 }]);
+    expect(findTresetteAccusi(['1B', '2B', '4B', '3C'], 0)).toEqual([]);
+  });
+
+  it('gli accusi si sommano ai punti della coppia a fine smazzata', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      let s: TrickState = createTrickGame('tresette', seed);
+      const accusi = s.accusi ?? [];
+      const rng = mulberry32(seed);
+      let guard = 0;
+      while (s.phase === 'playing' || s.phase === 'trickDone') {
+        if (guard++ > 500) throw new Error('loop');
+        s = s.phase === 'trickDone' ? resolveTrick(s) : playCard(s, s.turn, chooseTrickCard(s, s.turn, 'medium', rng));
+      }
+      const h = s.lastHand!;
+      const expected = [0, 1].map((t) => accusi.filter((a) => a.player % 2 === t).reduce((x, a) => x + a.points, 0));
+      expect(h.accuse).toEqual(expected);
+      expect(h.points).toEqual(h.raw.map((r, t) => Math.floor(r / 3) + (t === h.lastTrickTeam ? 1 : 0) + expected[t]));
+      if (accusi.length) checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });

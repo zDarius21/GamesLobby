@@ -95,11 +95,12 @@ describe('briscola', () => {
 });
 
 describe('tresette', () => {
-  it('fa 11 punti a smazzata e arriva a 21', () => {
+  it('fa 11 punti a smazzata (più gli accusi) e arriva a 21', () => {
     for (const level of AI_LEVELS)
       for (let seed = 1; seed <= 3; seed++) {
         const s = playTrickGame('tresette', seed, level);
-        expect(s.lastHand!.points[0] + s.lastHand!.points[1]).toBe(11);
+        const accuse = s.lastHand!.accuse![0] + s.lastHand!.accuse![1];
+        expect(s.lastHand!.points[0] + s.lastHand!.points[1]).toBe(11 + accuse);
         expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(21);
       }
   });

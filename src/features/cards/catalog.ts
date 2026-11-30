@@ -196,6 +196,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         body: 'Chi è di mano gioca una carta qualsiasi; gli altri devono rispondere al seme se possono. Prende la carta più alta del seme giocato per primo. Ordine: Tre, Due, Asso, Re, Cavallo, Fante, 7, 6, 5, 4.',
       },
       { title: 'Punti', body: POINTS_TRESETTE },
+      {
+        title: 'Accusi',
+        body: 'Alla distribuzione si accusano in automatico: il napoli (Asso, Due e Tre dello stesso seme) vale 3 punti; il buongioco (tre Assi, tre Due o tre Tre) vale 3 punti, quattro ne valgono 4. I punti vanno alla coppia e si sommano a fine smazzata.',
+      },
       { title: 'Fine partita', body: 'Vince la prima coppia che arriva a 21 punti.' },
     ],
   },

@@ -199,7 +199,80 @@ function chooseDiscard(s: Scala40State, p: number, level: AiLevel, rng: Rng): FC
     if (level !== 'easy' && s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score += 20;
     return score;
   };
-  const ranked = hand.slice().sort((a, b) => keepScore(a) - keepScore(b));
+  const score = level === 'hard' ? hardKeepScore(s, p) : keepScore;
+  const ranked = hand.slice().sort((a, b) => score(a) - score(b));
   if (level === 'easy') return ranked[Math.floor(rng() * Math.min(3, ranked.length - 1))];
   return ranked[0];
+}
+
+/**
+ * Livello difficile: quanto conviene tenere una carta. Conta le carte ancora in gioco che
+ * completerebbero coppie e scale (quelle già scartate o calate non servono più), protegge le
+ * combinazioni già pronte e, se l'avversario sta per chiudere, scarica le carte che pesano di più.
+ */
+function hardKeepScore(s: Scala40State, p: number): (c: FCard) => number {
+  const hand = s.hands[p];
+  const opp = (p + 1) % s.numPlayers;
+  // carte che non possono più arrivare: in mano, calate o negli scarti
+  const gone = new Map<string, number>();
+  const id = (c: FCard) => c.slice(0, -1); // valore+seme, senza la copia
+  for (const c of [...hand, ...s.melds.flatMap((m) => m.cards), ...s.discard]) {
+    if (!isJoker(c)) gone.set(id(c), (gone.get(id(c)) ?? 0) + 1);
+  }
+  const live = (r: number, su: string) => {
+    if (r < 1 || r > 14) return 0;
+    const rr = r === 14 ? 1 : r;
+    return Math.max(0, 2 - (gone.get(`${rr}${su}`) ?? 0));
+  };
+  const ready = new Set(bestMelds(hand, 0).groups.flat());
+  const oppCards = s.hands[opp].length;
+  // Prima di aprire servono 40 punti: le carte alte nelle combinazioni in costruzione valgono oro.
+  // Dopo, conta liberarsi in fretta di ciò che pesa (soprattutto se l'avversario sta per chiudere).
+  const opened = s.opened[p];
+  const penaltyWeight = !opened
+    ? -0.3
+    : oppCards <= 3
+      ? 2.5
+      : oppCards <= 6
+        ? 1.5
+        : 1;
+
+  return (c: FCard) => {
+    if (isJoker(c)) return 1000;
+    let score = -penaltyValue(c) * penaltyWeight;
+    if (ready.has(c)) score += 45;
+    const r = fRank(c);
+    const su = fSuit(c);
+    for (const o of hand) {
+      if (o === c || isJoker(o)) continue;
+      if (fRank(o) === r && fSuit(o) !== su) {
+        // coppia per un tris: servono altri semi ancora in gioco
+        const outs = ['H', 'D', 'C', 'S'].filter((x) => x !== su && x !== fSuit(o)).reduce((a, x) => a + live(r, x), 0);
+        score += 5 + 3 * Math.min(outs, 4);
+      }
+      if (fSuit(o) === su && o !== c) {
+        const ro = fRank(o);
+        for (const [a, b] of [
+          [r, ro],
+          [r === 1 ? 14 : r, ro === 1 ? 14 : ro],
+        ]) {
+          const d = Math.abs(a - b);
+          if (d === 1) {
+            const lo = Math.min(a, b);
+            const outs = live(lo - 1, su) + live(lo + 2, su);
+            score += 6 + 3 * Math.min(outs, 4);
+            break;
+          }
+          if (d === 2) {
+            const outs = live(Math.min(a, b) + 1, su);
+            score += 2 + 4 * outs;
+            break;
+          }
+        }
+      }
+    }
+    // Non regalare all'avversario una carta che può attaccare.
+    if (s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score += 30;
+    return score;
+  };
 }

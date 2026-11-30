@@ -17,6 +17,15 @@ export interface Marriage {
   points: number;
 }
 
+/** Accuso del Tresette, dichiarato alla distribuzione. */
+export interface TresetteAccuso {
+  player: number;
+  /** napoletana = Asso, Due e Tre dello stesso seme; tris/poker = tre o quattro Assi, Due o Tre. */
+  kind: 'napoletana' | 'tris' | 'poker';
+  cards: Card[];
+  points: number;
+}
+
 export interface Play {
   player: number;
   card: Card;
@@ -30,7 +39,7 @@ export interface TrickHandResult {
   lastTrickTeam: number;
   /** Tresette a perdere: chi ha preso tutti i punti ("cappotto"), altrimenti null. */
   cappotto: number | null;
-  /** 151: punti delle accuse. */
+  /** 151 e Tresette: punti delle accuse. */
   accuse?: number[];
 }
 
@@ -62,6 +71,10 @@ export interface TrickState {
   lastMarriages?: Marriage[];
   /** 151: scambio appena fatto del 7 di briscola con la briscola scoperta (da mostrare). */
   lastSwap?: { player: number; card: Card } | null;
+  /** Tresette: accusi della smazzata in corso (fatti alla distribuzione). */
+  accusi?: TresetteAccuso[];
+  /** Semi che ogni giocatore ha dimostrato di non avere (non ha risposto quando era obbligato). */
+  voids?: Suit[][];
 }
 
 // ---------- Valori delle carte ----------
@@ -139,6 +152,8 @@ function deal(s: TrickState): TrickState {
     marriages: [],
     lastMarriages: [],
     lastSwap: null,
+    accusi: s.game === 'tresette' ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
+    voids: hands.map(() => []),
     trick: [],
     leader,
     turn: leader,
@@ -148,6 +163,20 @@ function deal(s: TrickState): TrickState {
     phase: 'playing',
     handNo,
   });
+}
+
+/** Tresette: accusi presenti in una mano (napoletane, tre o quattro Assi/Due/Tre). */
+export function findTresetteAccusi(hand: Card[], player: number): TresetteAccuso[] {
+  const out: TresetteAccuso[] = [];
+  for (const su of SUITS) {
+    const nap = [`1${su}`, `2${su}`, `3${su}`];
+    if (nap.every((c) => hand.includes(c))) out.push({ player, kind: 'napoletana', cards: nap, points: 3 });
+  }
+  for (const r of [1, 2, 3]) {
+    const same = hand.filter((c) => rankOf(c) === r);
+    if (same.length >= 3) out.push({ player, kind: same.length === 4 ? 'poker' : 'tris', cards: same, points: same.length });
+  }
+  return out;
 }
 
 /**
@@ -241,8 +270,22 @@ export function playCard(s: TrickState, player: number, card: Card): TrickState 
   if (!legalMoves(s, player).includes(card)) throw new Error('Mossa non valida');
   const hands = s.hands.map((h, i) => (i === player ? h.filter((c) => c !== card) : h));
   const trick = [...s.trick, { player, card }];
-  if (trick.length === s.numPlayers) return { ...s, hands, trick, phase: 'trickDone' };
-  return { ...s, hands, trick, turn: (player + 1) % s.numPlayers };
+  const voids = trackVoids(s, player, card);
+  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, phase: 'trickDone' };
+  return { ...s, hands, trick, voids, turn: (player + 1) % s.numPlayers };
+}
+
+/** Se il giocatore non risponde quando era obbligato, si sa che non ha quel seme (e nel 151 nemmeno briscole). */
+function trackVoids(s: TrickState, player: number, card: Card): Suit[][] | undefined {
+  if (!s.trick.length) return s.voids;
+  const obliged = s.game === 'tresette' || s.game === 'tresette-perdere' || (s.game === 'centocinquantuno' && s.stock.length === 0);
+  const led = suitOf(s.trick[0].card);
+  if (!obliged || suitOf(card) === led) return s.voids;
+  const add: Suit[] = [led];
+  if (s.game === 'centocinquantuno' && s.trump && suitOf(card) !== suitOf(s.trump)) add.push(suitOf(s.trump));
+  const voids = (s.voids ?? s.hands.map(() => [])).map((v) => v.slice());
+  for (const su of add) if (!voids[player].includes(su)) voids[player].push(su);
+  return voids;
 }
 
 /** Chiude la presa completa: assegna le carte, pesca (Briscola) e passa alla presa successiva. */
@@ -296,6 +339,11 @@ function endHand(s: TrickState): TrickState {
     points = raw.map((v, i) => v + accuse![i]);
   } else {
     points = raw.map((t, i) => Math.floor(t / 3) + (i === lastTrickTeam ? 1 : 0));
+    if (s.game === 'tresette') {
+      accuse = new Array(teams).fill(0);
+      for (const a of s.accusi ?? []) accuse[teamOf(s, a.player)] += a.points;
+      points = points.map((v, i) => v + accuse![i]);
+    }
     if (s.game === 'tresette-perdere') {
       // Cappotto: chi prende tutte le carte che valgono non prende nulla, gli altri tutti i punti della smazzata.
       const total = raw.reduce((a, b) => a + b, 0);

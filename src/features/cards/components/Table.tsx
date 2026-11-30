@@ -4,7 +4,17 @@ import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand, suitOf } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
-import { canSwapSeven, hasTrump, legalMoves, Play, sevenOfTrump, strength, TrickState, trickWinner } from '../engine/trick';
+import {
+  canSwapSeven,
+  hasTrump,
+  legalMoves,
+  Play,
+  sevenOfTrump,
+  strength,
+  TresetteAccuso,
+  TrickState,
+  trickWinner,
+} from '../engine/trick';
 import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, useCaptureGhost } from './CardMotion';
 import { ITALIAN_RATIO, PlayingCard, SuitIcon } from './PlayingCard';
 
@@ -183,8 +193,33 @@ export function TrickTable({
         )}
         {trickGhost}
       </Felt>
+      {/* Tresette: accusi della distribuzione, visibili fino alla prima presa */}
+      {(state.accusi ?? []).length > 0 && state.captured.every((c) => c.length === 0) && (
+        <TresetteAccusiBanner names={names} accusi={state.accusi!} />
+      )}
       <StatusLine text={status} />
       <MyHand cards={hand} playable={(c) => legal.includes(c)} onPlay={onPlay} />
+    </View>
+  );
+}
+
+const ACCUSO_LABEL: Record<TresetteAccuso['kind'], string> = { napoletana: 'napoli', tris: 'bongioco', poker: 'super bongioco' };
+
+/** Tresette: accusi fatti alla distribuzione. */
+function TresetteAccusiBanner({ names, accusi }: { names: string[]; accusi: TresetteAccuso[] }) {
+  return (
+    <View className="mt-1 gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+      {accusi.map((a) => (
+        <View key={a.player + a.cards.join()} className="flex-row items-center gap-1.5">
+          <AppText className="text-xs font-bold text-black">
+            {a.player === 0 ? 'Accusi' : `${names[a.player]} accusa`} {ACCUSO_LABEL[a.kind]}
+          </AppText>
+          {a.cards.map((c) => (
+            <PlayingCard key={c} card={c} width={18} />
+          ))}
+          <AppText className="text-xs font-bold text-black">+{a.points}</AppText>
+        </View>
+      ))}
     </View>
   );
 }

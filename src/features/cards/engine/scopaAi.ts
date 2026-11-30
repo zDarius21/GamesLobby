@@ -1,7 +1,7 @@
 /** Giocatore automatico per Scopa e Scopone. */
 import { Rng } from '@/features/game/engine/rng';
 import { AiLevel, Card, makeCard, pick, rankOf, SUITS, suitOf } from './deck';
-import { legalScopaMoves, ScopaMove, ScopaState } from './scopa';
+import { applyScopaMove, legalScopaMoves, scopaTeam, ScopaMove, ScopaState } from './scopa';
 
 export function chooseScopaMove(s: ScopaState, player: number, level: AiLevel, rng: Rng): ScopaMove {
   const moves = legalScopaMoves(s, player);
@@ -11,7 +11,13 @@ export function chooseScopaMove(s: ScopaState, player: number, level: AiLevel, r
     const takes = moves.filter((m) => m.take.length);
     return pick(takes.length ? takes : moves, rng);
   }
-  const unseen = level === 'hard' ? unseenFor(s, player) : null;
+  if (level === 'hard') return searchMove(s, player, moves, rng);
+  return heuristicMove(s, player, moves, null, rng);
+}
+
+/** Scelta "a regole" (livello medio, e mossa dei giocatori simulati nella ricerca del difficile). */
+function heuristicMove(s: ScopaState, player: number, moves: ScopaMove[], unseen: Card[] | null, rng: Rng): ScopaMove {
+  if (moves.length === 1) return moves[0];
   let best = moves[0];
   let bestScore = -Infinity;
   for (const m of moves) {
@@ -22,6 +28,77 @@ export function chooseScopaMove(s: ScopaState, player: number, level: AiLevel, r
     }
   }
   return best;
+}
+
+// ---------- Livello difficile: ricerca con simulazioni ----------
+
+/**
+ * Per ogni mossa immagina più volte le carte che non vede (mani degli altri e ordine del mazzo,
+ * tenendo conto degli accusi dichiarati), gioca la smazzata fino in fondo con il giocatore medio
+ * e sceglie la mossa che in media porta più punti alla sua squadra.
+ */
+function searchMove(s: ScopaState, p: number, moves: ScopaMove[], rng: Rng): ScopaMove {
+  const maxSamples = 80;
+  const deadline = Date.now() + 250;
+  const totals = moves.map(() => 0);
+  for (let i = 0; i < maxSamples && (i < 20 || Date.now() < deadline); i++) {
+    const world = determinize(s, p, rng);
+    moves.forEach((m, k) => {
+      totals[k] += handValue(rollout(applyScopaMove(world, p, m), rng), p);
+    });
+  }
+  let best = 0;
+  for (let k = 1; k < moves.length; k++) if (totals[k] > totals[best]) best = k;
+  return moves[best];
+}
+
+function rollout(s: ScopaState, rng: Rng): ScopaState {
+  let st = s;
+  let guard = 0;
+  while (st.phase === 'playing' && guard++ < 100) {
+    st = applyScopaMove(st, st.turn, heuristicMove(st, st.turn, legalScopaMoves(st, st.turn), null, rng));
+  }
+  return st;
+}
+
+/** Punti della smazzata per la squadra di p meno quelli degli avversari, con piccoli spareggi. */
+function handValue(s: ScopaState, p: number): number {
+  const h = s.lastHand!;
+  const t = scopaTeam(p);
+  const o = 1 - t;
+  return (
+    h.points[t] - h.points[o] +
+    0.03 * (h.cards[t] - h.cards[o]) +
+    0.05 * (h.denari[t] - h.denari[o]) +
+    0.005 * (h.primiera[t] - h.primiera[o])
+  );
+}
+
+/** Un "mondo" possibile: mani degli altri e mazzo distribuiti a caso tra le carte non viste. */
+function determinize(s: ScopaState, p: number, rng: Rng): ScopaState {
+  const pool = unseenFor(s, p);
+  // gli accusi dichiarati mostrano carte che l'avversario ha ancora in mano
+  const forced = new Map<number, Card[]>();
+  for (const a of s.lastAccusi ?? []) {
+    if (a.player === p) continue;
+    for (const c of a.cards) {
+      const list = forced.get(a.player) ?? [];
+      if (pool.includes(c) && !list.includes(c)) forced.set(a.player, [...list, c]);
+    }
+  }
+  const forcedAll = [...forced.values()].flat();
+  const bag = pool.filter((c) => !forcedAll.includes(c));
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  const hands = s.hands.map((h, q) => {
+    if (q === p) return h;
+    const mine = (forced.get(q) ?? []).slice(0, h.length);
+    while (mine.length < h.length && bag.length) mine.push(bag.pop()!);
+    return mine;
+  });
+  return { ...s, hands, stock: bag.slice(0, s.stock.length) };
 }
 
 function unseenFor(s: ScopaState, player: number): Card[] {

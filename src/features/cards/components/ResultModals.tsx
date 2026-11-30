@@ -96,6 +96,7 @@ function TrickBreakdown({ s, names: seat }: { s: TrickState; names?: string[] })
       rows={[
         { label: 'Carte', values: h.raw.map(formatThirds) },
         { label: 'Ultima presa', values: h.raw.map((_, t) => (t === h.lastTrickTeam ? '+1' : '–')) },
+        ...(s.game === 'tresette' ? [{ label: 'Accusi', values: (h.accuse ?? h.raw.map(() => 0)).map(String) }] : []),
         { label: 'Punti smazzata', values: h.points.map(String), bold: true },
         { label: `Totale (a ${s.target})`, values: s.scores.map(String), bold: true },
       ]}
