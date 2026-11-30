@@ -76,7 +76,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'Punti',
-        body: 'Asso 11, Tre 10, Re 4, Cavallo 3, Fante 2 (120 per smazzata), più le accuse. Si giocano più smazzate: il punteggio si conta a fine smazzata e vince chi arriva a 151 punti (con più punti dell'avversario; in parità si gioca un'altra smazzata).',
+        body: "Asso 11, Tre 10, Re 4, Cavallo 3, Fante 2 (120 per smazzata), più le accuse. Si giocano più smazzate: il punteggio si conta a fine smazzata e vince chi arriva a 151 punti, con più punti dell'avversario (in parità si gioca un'altra smazzata).",
       },
     ],
   },
