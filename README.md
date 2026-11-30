@@ -4,7 +4,7 @@
 
 # GamesLobby
 
-**Sudoku e i grandi classici delle carte, in un'unica app per Android.**
+**Sudoku, scacchi e i grandi classici delle carte, in un'unica app per Android.**
 Gioca contro il computer o online con gli amici.
 
 [![CI](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml/badge.svg)](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml)
@@ -35,6 +35,7 @@ Gioca contro il computer o online con gli amici.
 | Gioco | Mazzo | Giocatori | Note |
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
+| ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
 | 🃏 **Briscola** | italiane | 2 | classica a 3 carte, 120 punti |
 | 👑 **151** | italiane | 2 | briscola a 5 carte con accusa Re + Cavallo (20, 40 se di briscola), si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
@@ -48,6 +49,11 @@ Gioca contro il computer o online con gli amici.
 ## Cosa c'è dentro
 
 - **Lobby** da cui scegliere il gioco; ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
+- **Scacchi**: motore scritto da zero (arrocco, en passant, promozione, stallo, triplice ripetizione, 50 mosse,
+  materiale insufficiente), scacchiera a tocco o trascinamento, notazione italiana, suggerimenti e mosse annullabili
+  contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
+  d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
+  Elo e classifica.
 - **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile (conta le carte; a Briscola e 151 risolve il finale con una ricerca esaustiva, nel poker stima la probabilità di vincere con simulazioni Monte Carlo).
 - **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il computer.
 - **Tavolo a schermo intero** con animazioni: carte lanciate dal posto di chi gioca, pescate dal mazzo, prese che volano verso chi le vince, carte del poker che si girano.
@@ -73,6 +79,11 @@ flowchart LR
   con le carte avversarie sostituite da `??`.
 - Le mosse del computer avanzano un passo alla volta con controllo di versione, così più client non si pestano i piedi.
 
+Gli **scacchi online** seguono lo stesso schema con la Edge Function `chess-game`: la partita (`chess_games`) è
+leggibile dai due giocatori ma la scrive solo il server, che valida ogni mossa con il motore, gestisce gli orologi
+(partono dopo la prima mossa di entrambi) e a fine partita aggiorna l'Elo con la funzione SQL `apply_chess_result`,
+eseguibile solo dal server.
+
 ## Avvio rapido
 
 Requisiti: Node 20+.
@@ -87,13 +98,13 @@ Senza file `.env` l'app parte in **modalità ospite**: tutti i giochi contro il 
 
 ## Configurare Supabase
 
-Serve per account, Sudoku online, classifiche e carte online.
+Serve per account, Sudoku online, classifiche, carte e scacchi online.
 
 1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito).
 2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
-3. **Edge Functions → Deploy a new function → Via Editor**: nome `card-game`, incolla il contenuto di
-   `supabase/functions/card-game/index.ts` e pubblica (lascia attivo *Verify JWT*).
-   Oppure: `npx supabase functions deploy card-game --project-ref <ref>`.
+3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
+   `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
+   Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
 4. Copia `.env.example` in `.env` e inserisci *Project URL* e chiave **publishable/anon** (mai la `service_role`).
 5. **Authentication → URL Configuration → Redirect URLs**: aggiungi `exp://**` e `sudokuplus://**`.
 
@@ -105,8 +116,8 @@ Serve per account, Sudoku online, classifiche e carte online.
 3. Supabase → **Authentication → Providers → Google**: abilita e incolla Client ID e Secret.
 </details>
 
-> Dopo ogni modifica ai motori dei giochi rigenera la funzione con `npm run build:edge` e ripubblicala
-> (la CI controlla che il file generato sia aggiornato).
+> Dopo ogni modifica ai motori dei giochi rigenera le funzioni con `npm run build:edge` e ripubblicale
+> (la CI controlla che i file generati siano aggiornati).
 
 ## Compilare l'APK
 
@@ -127,18 +138,23 @@ app/                         Schermate (Expo Router)
   index.tsx                  Lobby
   sudoku/                    Menu del Sudoku (Gioca · Online · Statistiche · Profilo)
   cards/[game]/              Menu di ogni gioco di carte (Gioca · Online · Statistiche · Regole)
+  chess/                     Menu degli scacchi (Gioca · Online · Statistiche · Regole)
+  chess-play.tsx             Scacchiera contro il computer
+  chess-room/[id].tsx        Partita a scacchi online
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
 src/features/
   cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, poker, IA, viste online
   cards/components/          Tavoli, carte, animazioni, riepiloghi
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
+  chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
+  chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   game/                      Sudoku: generatore, solver "umano", regole, store
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
 supabase/
   migrations/                Schema SQL con Row Level Security
-  functions-src/             Sorgente della Edge Function card-game
-  functions/card-game/       Funzione impacchettata, pronta da pubblicare
+  functions-src/             Sorgenti delle Edge Function card-game e chess-game
+  functions/                 Funzioni impacchettate, pronte da pubblicare
 assets/cards/                Mazzi Napoletane e Piacentine
 ```
 
@@ -151,6 +167,8 @@ npm run typecheck   # TypeScript
 
 I test giocano partite complete tra computer per ogni gioco e livello, verificano i punteggi (120 a Briscola,
 11 o 21 a smazzata nel Tresette, conservazione delle fiches nel poker…) e che nessuna vista online mostri carte altrui.
+Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione iniziale, Kiwipete e altre) e con partite
+tra livelli del computer, compreso il finale donna contro re portato al matto.
 
 ## Crediti e licenze
 

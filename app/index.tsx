@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
+import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
@@ -17,6 +18,7 @@ export default function LobbyScreen() {
   const { user, profile } = useAuth();
   const sudokuSession = useGameStore((s) => s.session);
   const cardSessions = useCardStore((s) => s.sessions);
+  const chessSession = useChessStore((s) => s.session);
 
   return (
     <Screen scroll>
@@ -46,6 +48,18 @@ export default function LobbyScreen() {
         color="#4f46e5"
         inProgress={sudokuSession?.status === 'in_progress'}
         href="/sudoku"
+      />
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Strategia
+      </AppText>
+      <GameTile
+        name="Scacchi"
+        tagline="3 livelli di computer, online con orologio ed Elo"
+        icon="chess-knight"
+        color="#57534e"
+        inProgress={isChessInProgress(chessSession)}
+        href="/chess"
       />
 
       {(['italiane', 'francesi'] as const).map((deck) => (
