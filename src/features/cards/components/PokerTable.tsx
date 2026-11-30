@@ -4,11 +4,21 @@ import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { minRaiseTo, PokerAction, PokerState, potSize, toCall } from '../engine/poker';
 import type { MoveHandler } from './Scala40Table';
-import { FlipIn, FlyIn, FROM_DECK_TO_HAND } from './CardMotion';
+import { FlipIn, FlyIn, FROM_DECK_TO_HAND, Leave, Vec } from './CardMotion';
 import { FrenchCard } from './FrenchCard';
 
 
 const STREET_LABELS = { preflop: 'Pre-flop', flop: 'Flop', turn: 'Turn', river: 'River' } as const;
+
+/** A fine mano le carte di ogni posto vengono raccolte verso il centro del tavolo. */
+const TO_CENTER: Record<number, Vec> = {
+  0: { x: 0, y: -180 },
+  1: { x: 130, y: 0 },
+  2: { x: 0, y: 150 },
+  3: { x: -130, y: 0 },
+};
+/** Le carte comuni escono verso il mazzo (in alto). */
+const BOARD_OUT: Vec = { x: 0, y: -90 };
 
 function Seat({ s, i, name }: { s: PokerState; i: number; name: string }) {
   const p = s.players[i];
@@ -18,10 +28,22 @@ function Seat({ s, i, name }: { s: PokerState; i: number; name: string }) {
     <View className={`items-center gap-1 ${p.folded || p.out ? 'opacity-50' : ''}`}>
       <View className="flex-row">
         {p.out ? null : shown ? (
-          shown.hole.map((c, k) => <FrenchCard key={c} card={c} width={30} style={{ marginLeft: k ? -8 : 0 }} />)
+          shown.hole.map((c, k) => (
+            <Leave key={c} to={TO_CENTER[i]} delay={k * 60} style={{ marginLeft: k ? -8 : 0 }}>
+              <FrenchCard card={c} width={30} />
+            </Leave>
+          ))
         ) : (
           [0, 1].map((k) => (
-            <FlyIn key={`${s.handNo}-${k}`} from={{ x: 0, y: 120 }} delay={k * 160} spin={false} style={{ marginLeft: k ? -10 : 0 }}>
+            <FlyIn
+              key={`${s.handNo}-${k}`}
+              from={{ x: 0, y: 120 }}
+              delay={k * 160}
+              spin={false}
+              exitTo={TO_CENTER[i]}
+              exitDelay={k * 60}
+              style={{ marginLeft: k ? -10 : 0 }}
+            >
               <FrenchCard faceDown width={26} />
             </FlyIn>
           ))
@@ -104,7 +126,7 @@ export function PokerTable({
             <View className="flex-row gap-1">
               {[0, 1, 2, 3, 4].map((k) =>
                 s.board[k] ? (
-                  <FlipIn key={s.board[k]} delay={(k < 3 ? k : 0) * 140}>
+                  <FlipIn key={s.board[k]} delay={(k < 3 ? k : 0) * 140} exitTo={BOARD_OUT} exitDelay={k * 50}>
                     <FrenchCard card={s.board[k]} width={32} />
                   </FlipIn>
                 ) : (
@@ -124,7 +146,13 @@ export function PokerTable({
         <View className="items-center gap-1">
           <View className="flex-row gap-2">
             {me.hole.map((c) => (
-              <FlyIn key={`${s.handNo}-${c}`} from={FROM_DECK_TO_HAND} delay={me.hole.indexOf(c) * 160}>
+              <FlyIn
+                key={`${s.handNo}-${c}`}
+                from={FROM_DECK_TO_HAND}
+                delay={me.hole.indexOf(c) * 160}
+                exitTo={TO_CENTER[0]}
+                exitDelay={me.hole.indexOf(c) * 60}
+              >
                 <FrenchCard card={c} width={62} dimmed={me.folded} />
               </FlyIn>
             ))}

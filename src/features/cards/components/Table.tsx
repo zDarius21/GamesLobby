@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
@@ -310,6 +310,25 @@ export function ScopaTable({
         }
       : null,
   );
+  // Fine smazzata: le carte rimaste in tavola vanno a chi ha fatto l'ultima presa.
+  const prevTable = useRef(state.table);
+  useEffect(() => {
+    prevTable.current = state.table;
+  }, [state.table]);
+  const leftovers =
+    state.phase !== 'playing' && lm
+      ? [...prevTable.current.filter((c) => !lm.take.includes(c)), ...(lm.take.length ? [] : [lm.card])]
+      : [];
+  const sweepGhost = useCaptureGhost(
+    `${state.handNo}-${state.phase}`,
+    leftovers.length && state.lastTaker !== null
+      ? {
+          to: seatVector(state.lastTaker, state.numPlayers),
+          items: leftovers.map((c) => <PlayingCard key={c} card={c} width={tableW} />),
+          spread: tableW * 0.8,
+        }
+      : null,
+  );
 
   return (
     <View className="flex-1 items-center">
@@ -345,7 +364,6 @@ export function ScopaTable({
                     highlighted={!!choosing && choosing.options.some((o) => o.includes(c))}
                   />
                 );
-                // la carta appena calata arriva dal posto di chi l'ha giocata
                 // la carta appena calata vola dal posto di chi l'ha giocata; le carte nuove della
                 // distribuzione arrivano dal mazzo; le altre scorrono quando la tavola cambia
                 const tilt = { transform: [{ rotate: `${tiltFor(c, 5)}deg` }] };
@@ -379,6 +397,7 @@ export function ScopaTable({
           </View>
         </View>
         {scopaGhost}
+        {sweepGhost}
       </Felt>
       <StatusLine text={status} />
       {choosing ? (

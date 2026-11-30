@@ -10,6 +10,9 @@ import { FlyIn, FROM_DECK_TO_HAND, seatVector } from './CardMotion';
 import { FrenchCard } from './FrenchCard';
 import { PlayingCard } from './PlayingCard';
 
+/** Le combinazioni in tavola escono verso il mazzo, in basso. */
+const MELD_OUT = { x: 0, y: 160 };
+
 export type MoveHandler = (m: CardMove) => Promise<string | null> | string | null;
 
 export function Scala40Table({
@@ -95,6 +98,8 @@ export function Scala40Table({
   else status = 'Cala, attacca (carta + tocca combinazione) e scarta';
 
   const top = state.discard[state.discard.length - 1];
+  // le carte rimaste in mano escono verso il mazzo solo quando si passa alla smazzata successiva
+  const handOver = state.phase === 'handOver' || state.phase === 'gameOver';
   const avail = Math.min(screenW, 520) - 32;
   const rows = hand.length > 8 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand];
   const cw = 48;
@@ -138,7 +143,15 @@ export function Scala40Table({
             >
               {m.cards.map((c, i) => (
                 // le carte calate o attaccate arrivano dal posto di chi le ha giocate
-                <FlyIn key={c} from={seatVector(m.owner, 2)} delay={i * 40} style={{ marginLeft: i ? -14 : 0 }}>
+                // a fine smazzata le combinazioni vengono raccolte verso il mazzo
+                <FlyIn
+                  key={c}
+                  from={seatVector(m.owner, 2)}
+                  delay={i * 40}
+                  exitTo={MELD_OUT}
+                  exitDelay={i * 25}
+                  style={{ marginLeft: i ? -14 : 0 }}
+                >
                   <FrenchCard card={c} width={30} />
                 </FlyIn>
               ))}
@@ -239,6 +252,8 @@ export function Scala40Table({
                 key={c}
                 from={FROM_DECK_TO_HAND}
                 delay={(r * row.length + i) * 35}
+                exitTo={handOver ? FROM_DECK_TO_HAND : null}
+                exitDelay={(r * row.length + i) * 25}
                 style={{ marginLeft: i ? step - cw : 0, marginTop: sel.includes(c) ? 0 : 8 }}
               >
                 <FrenchCard

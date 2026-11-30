@@ -1,9 +1,10 @@
 /**
  * Animazioni delle carte:
- * - la carta giocata vola dal posto di chi la lancia e atterra con un piccolo rimbalzo, un po' storta;
+ * - la carta giocata vola dal posto di chi la lancia e si posa morbida, un po' storta;
  * - le carte pescate/distribuite arrivano dal mazzo una dopo l'altra, le altre scorrono per fare spazio;
  * - le carte prese si raccolgono in un mazzetto e scivolano verso chi le prende;
- * - le carte comuni del poker si girano.
+ * - le carte comuni del poker si girano;
+ * - a fine mano le carte rimaste sul tavolo vengono raccolte e scivolano via (`sweepOut`).
  */
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ViewStyle } from 'react-native';
@@ -14,7 +15,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -44,11 +44,49 @@ export function tiltFor(card: string, max = 7): number {
 }
 
 /** Transizione con cui le carte già presenti scorrono quando la fila cambia. */
-export const SLIDE = LinearTransition.springify().damping(18).stiffness(160);
+export const SLIDE = LinearTransition.duration(260).easing(Easing.out(Easing.cubic));
+
+/**
+ * Uscita a fine mano: la carta viene raccolta verso `to` (rimpicciolendosi e girandosi un po')
+ * e sfuma. `delay` permette di toglierle una dopo l'altra.
+ */
+export function sweepOut(to: Vec, delay = 0) {
+  return () => {
+    'worklet';
+    const t = { duration: 420, easing: Easing.in(Easing.cubic) };
+    const turn = to.x > 0 ? 18 : to.x < 0 ? -18 : 10;
+    return {
+      initialValues: {
+        opacity: 1,
+        transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }],
+      },
+      animations: {
+        opacity: withDelay(delay + 200, withTiming(0, { duration: 220 })),
+        transform: [
+          { translateX: withDelay(delay, withTiming(to.x, t)) },
+          { translateY: withDelay(delay, withTiming(to.y, t)) },
+          { rotate: withDelay(delay, withTiming(`${turn}deg`, t)) },
+          { scale: withDelay(delay, withTiming(0.6, t)) },
+        ],
+      },
+    };
+  };
+}
+
+/** Contenitore che fa uscire il contenuto con `sweepOut` quando viene rimosso. */
+export function Leave({ to, delay = 0, children, style }: { to: Vec; delay?: number; children: ReactNode; style?: ViewStyle }) {
+  const exiting = useMemo(() => sweepOut(to, delay), [to.x, to.y, delay]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View exiting={exiting} style={style}>
+      {children}
+    </Animated.View>
+  );
+}
 
 /**
  * La carta entra volando da `from`: parte un po' ruotata e rimpicciolita, segue un arco
- * e atterra con un leggero rimbalzo. `delay` permette di distribuire le carte una alla volta.
+ * e si posa senza rimbalzi. `delay` permette di distribuire le carte una alla volta.
+ * Con `exitTo`, quando viene tolta esce scivolando in quella direzione (fine mano).
  */
 export function FlyIn({
   from,
@@ -56,6 +94,8 @@ export function FlyIn({
   delay = 0,
   duration = 380,
   spin = true,
+  exitTo,
+  exitDelay = 0,
   style,
 }: {
   from: Vec;
@@ -63,6 +103,8 @@ export function FlyIn({
   delay?: number;
   duration?: number;
   spin?: boolean;
+  exitTo?: Vec | null;
+  exitDelay?: number;
   style?: ViewStyle;
 }) {
   const { x, y } = from;
@@ -70,8 +112,7 @@ export function FlyIn({
     () => () => {
       'worklet';
       const t = { duration, easing: Easing.out(Easing.cubic) };
-      const land = { damping: 13, stiffness: 170, mass: 0.7 };
-      // arco: la carta "si alza" a metà volo (scala > 1) poi atterra
+      // arco: la carta "si alza" appena a metà volo (scala > 1) poi si posa
       return {
         initialValues: {
           opacity: 0.2,
@@ -88,22 +129,44 @@ export function FlyIn({
             { translateX: withDelay(delay, withTiming(0, t)) },
             { translateY: withDelay(delay, withTiming(0, t)) },
             { rotate: withDelay(delay, withTiming('0deg', t)) },
-            { scale: withDelay(delay, withSequence(withTiming(1.12, { duration: duration * 0.6 }), withSpring(1, land))) },
+            {
+              scale: withDelay(
+                delay,
+                withSequence(
+                  withTiming(1.05, { duration: duration * 0.55, easing: Easing.out(Easing.quad) }),
+                  withTiming(1, { duration: duration * 0.45, easing: Easing.inOut(Easing.quad) }),
+                ),
+              ),
+            },
           ],
         },
       };
     },
     [x, y, delay, duration, spin],
   );
+  const exiting = useMemo(
+    () => (exitTo ? sweepOut(exitTo, exitDelay) : undefined),
+    [exitTo?.x, exitTo?.y, exitDelay], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   return (
-    <Animated.View entering={entering} layout={SLIDE} style={style}>
+    <Animated.View entering={entering} exiting={exiting} layout={SLIDE} style={style}>
       {children}
     </Animated.View>
   );
 }
 
 /** La carta si gira (usata per le carte comuni del poker). */
-export function FlipIn({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+export function FlipIn({
+  children,
+  delay = 0,
+  exitTo,
+  exitDelay = 0,
+}: {
+  children: ReactNode;
+  delay?: number;
+  exitTo?: Vec;
+  exitDelay?: number;
+}) {
   const entering = useMemo(
     () => () => {
       'worklet';
@@ -113,15 +176,23 @@ export function FlipIn({ children, delay = 0 }: { children: ReactNode; delay?: n
           opacity: withDelay(delay, withTiming(1, { duration: 120 })),
           transform: [
             { perspective: 600 },
-            { rotateY: withDelay(delay, withTiming('0deg', { duration: 360, easing: Easing.out(Easing.back(1.5)) })) },
-            { translateY: withDelay(delay, withSpring(0, { damping: 14 })) },
+            { rotateY: withDelay(delay, withTiming('0deg', { duration: 360, easing: Easing.out(Easing.cubic) })) },
+            { translateY: withDelay(delay, withTiming(0, { duration: 360, easing: Easing.out(Easing.cubic) })) },
           ],
         },
       };
     },
     [delay],
   );
-  return <Animated.View entering={entering}>{children}</Animated.View>;
+  const exiting = useMemo(
+    () => (exitTo ? sweepOut(exitTo, exitDelay) : undefined),
+    [exitTo?.x, exitTo?.y, exitDelay], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  return (
+    <Animated.View entering={entering} exiting={exiting}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /** Contenitore per una carta in mano: scorre quando la mano cambia. */

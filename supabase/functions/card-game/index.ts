@@ -1245,7 +1245,6 @@ function resolveTrick(s) {
       }
     }
     next = { ...next, marriages: [...done, ...fresh], lastMarriages: fresh };
-    if (runningTotals(next).some((v) => v >= next.target)) return endHand3(next);
   }
   return hands.every((h) => h.length === 0) ? endHand3(next) : next;
 }
@@ -1284,10 +1283,6 @@ function accusePoints(s) {
   const acc = new Array(s.numPlayers).fill(0);
   for (const m of s.marriages ?? []) acc[m.player] += m.points;
   return acc;
-}
-function runningTotals(s) {
-  const acc = accusePoints(s);
-  return s.scores.map((v, p) => v + acc[p] + s.captured[p].reduce((a, c) => a + cardPoints(s.game, c), 0));
 }
 function isGameOver(game, scores, target) {
   if (game === "briscola") return true;

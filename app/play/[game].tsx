@@ -9,7 +9,6 @@ import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
-import { runningTotals } from '@/features/cards/engine/trick';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -89,10 +88,6 @@ function Play({ game }: { game: CardGameId }) {
   const names = teamNames(game);
   const showScores = !(state.kind === 'trick' && state.game === 'briscola');
 
-  const scoreValues =
-    state.kind === 'trick' && state.game === 'centocinquantuno' && state.phase !== 'gameOver'
-      ? runningTotals(state)
-      : state.scores;
   const subtitle =
     AI_LEVEL_LABELS[session.level] +
     (state.kind === 'poker'
@@ -110,7 +105,7 @@ function Play({ game }: { game: CardGameId }) {
       onBack={goBack}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
-      scores={showScores ? scoreValues.map((v, i) => ({ label: names[i], value: v })) : undefined}
+      scores={showScores ? state.scores.map((v, i) => ({ label: names[i], value: v })) : undefined}
     >
       {state.kind === 'trick' ? (
         <TrickTable game={game} state={state} onPlay={(c) => playHumanCard(game, c)} />

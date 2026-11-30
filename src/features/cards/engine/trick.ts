@@ -222,9 +222,8 @@ export function resolveTrick(s: TrickState): TrickState {
       }
     }
     next = { ...next, marriages: [...done, ...fresh], lastMarriages: fresh };
-    // Vince chi arriva per primo a 151 (punti della partita + prese + accuse della smazzata).
-    if (runningTotals(next).some((v) => v >= next.target)) return endHand(next);
   }
+  // Il punteggio si conta solo a fine smazzata: la partita non si chiude mai a metà.
   return hands.every((h) => h.length === 0) ? endHand(next) : next;
 }
 
@@ -265,12 +264,6 @@ function accusePoints(s: TrickState): number[] {
   const acc = new Array(s.numPlayers).fill(0);
   for (const m of s.marriages ?? []) acc[m.player] += m.points;
   return acc;
-}
-
-/** 151: punteggio attuale (partita + prese + accuse della smazzata in corso). */
-export function runningTotals(s: TrickState): number[] {
-  const acc = accusePoints(s);
-  return s.scores.map((v, p) => v + acc[p] + s.captured[p].reduce((a, c) => a + cardPoints(s.game, c), 0));
 }
 
 function isGameOver(game: TrickGame, scores: number[], target: number): boolean {
