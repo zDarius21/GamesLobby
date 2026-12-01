@@ -12,6 +12,7 @@ import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
+import { useAnimFactor } from '@/ui/animationSpeed';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 
@@ -33,14 +34,16 @@ function Play({ game }: { game: CardGameId }) {
   const abandon = useCardStore((s) => s.abandon);
   const cancel = useCardStore((s) => s.cancel);
   const state = session?.state;
+  const animF = useAnimFactor();
 
   // Mosse del computer, con una pausa per poterle seguire.
   useEffect(() => {
     if (!state || !needsAutoStep(state)) return;
-    const delay = state.phase === 'trickDone' ? 1200 : state.kind === 'scala40' ? 900 : 750;
+    // le pause seguono la velocità delle animazioni scelta nel profilo
+    const delay = (state.phase === 'trickDone' ? 1200 : state.kind === 'scala40' ? 900 : 750) * animF;
     const t = setTimeout(() => step(game), delay);
     return () => clearTimeout(t);
-  }, [state, step, game]);
+  }, [state, step, game, animF]);
 
   // Feedback aptico: scopa, fine partita.
   const lastScopa = useRef<unknown>(null);

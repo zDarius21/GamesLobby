@@ -10,11 +10,14 @@ import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
 import { ThemePreference, useTheme } from '@/ui/theme';
+import { ANIM_SPEED_LABELS, ANIM_SPEEDS, AnimSpeed, useAnimSpeedStore } from '@/ui/animationSpeed';
 
 /** Profilo dell'account (condiviso da tutti i giochi). `showBack`: aperto dalla lobby. */
 export function ProfileScreen({ showBack }: { showBack?: boolean }) {
   const { configured, user, profile, refreshProfile, signOut, loading } = useAuth();
   const { preference, setPreference, colors } = useTheme();
+  const animSpeed = useAnimSpeedStore((s) => s.speed);
+  const setAnimSpeed = useAnimSpeedStore((s) => s.setSpeed);
   const [uploading, setUploading] = useState(false);
   const [badgeCount, setBadgeCount] = useState<number | null>(null);
 
@@ -132,6 +135,18 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         ]}
         value={preference}
         onChange={setPreference}
+      />
+
+      <AppText variant="heading" className="mb-1 mt-8">
+        Velocità delle animazioni
+      </AppText>
+      <AppText variant="caption" className="mb-3 text-sm">
+        {ANIM_SPEED_LABELS[animSpeed]} · carte, scacchi e pause tra le mosse del computer (1 = più lenta, 5 = più veloce)
+      </AppText>
+      <SegmentedControl<string>
+        options={ANIM_SPEEDS.map((v) => ({ value: String(v), label: String(v) }))}
+        value={String(animSpeed)}
+        onChange={(v) => setAnimSpeed(Number(v) as AnimSpeed)}
       />
 
       <AppText variant="heading" className="mb-3 mt-8">

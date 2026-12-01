@@ -27,6 +27,7 @@ import type { FriendshipListItem } from '@/lib/database.types';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+import { animFactor } from '@/ui/animationSpeed';
 
 export default function CardRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -255,7 +256,8 @@ function RoomGame({
 
   useEffect(() => {
     if (!needsAuto(state, (s) => bots.includes(s))) return;
-    const base = state.kind === 'trick' && state.phase === 'trickDone' ? 1200 : 850;
+    // le pause seguono la velocità delle animazioni di chi fa avanzare la partita
+    const base = (state.kind === 'trick' && state.phase === 'trickDone' ? 1200 : 850) * animFactor();
     const t = setTimeout(() => {
       cardGameOp(room.id, 'step', { version: row.version }).catch(() => {});
     }, driver ? base : base + 5000);

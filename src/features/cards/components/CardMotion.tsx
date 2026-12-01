@@ -17,6 +17,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useAnimFactor } from '@/ui/animationSpeed';
 
 export type Vec = { x: number; y: number };
 
@@ -43,17 +44,21 @@ export function tiltFor(card: string, max = 7): number {
   return ((Math.abs(h) % 1000) / 1000 - 0.5) * 2 * max;
 }
 
-/** Transizione con cui le carte già presenti scorrono quando la fila cambia. */
-export const SLIDE = LinearTransition.duration(260).easing(Easing.out(Easing.cubic));
+/**
+ * Transizione con cui le carte già presenti scorrono quando la fila cambia.
+ * `f`: moltiplicatore delle durate (velocità delle animazioni scelta nel profilo), così per tutte le funzioni sotto.
+ */
+export const slide = (f = 1) => LinearTransition.duration(Math.round(260 * f)).easing(Easing.out(Easing.cubic));
 
 /**
  * Uscita a fine mano: la carta viene raccolta verso `to` (rimpicciolendosi e girandosi un po')
  * e sfuma. `delay` permette di toglierle una dopo l'altra.
  */
-export function sweepOut(to: Vec, delay = 0) {
+export function sweepOut(to: Vec, delay = 0, f = 1) {
+  const d = delay * f;
   return () => {
     'worklet';
-    const t = { duration: 460, easing: Easing.inOut(Easing.cubic) };
+    const t = { duration: 460 * f, easing: Easing.inOut(Easing.cubic) };
     const turn = to.x > 0 ? 18 : to.x < 0 ? -18 : 10;
     return {
       initialValues: {
@@ -61,12 +66,12 @@ export function sweepOut(to: Vec, delay = 0) {
         transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }],
       },
       animations: {
-        opacity: withDelay(delay + 280, withTiming(0, { duration: 180 })),
+        opacity: withDelay(d + 280 * f, withTiming(0, { duration: 180 * f })),
         transform: [
-          { translateX: withDelay(delay, withTiming(to.x, t)) },
-          { translateY: withDelay(delay, withTiming(to.y, t)) },
-          { rotate: withDelay(delay, withTiming(`${turn}deg`, t)) },
-          { scale: withDelay(delay, withTiming(0.6, t)) },
+          { translateX: withDelay(d, withTiming(to.x, t)) },
+          { translateY: withDelay(d, withTiming(to.y, t)) },
+          { rotate: withDelay(d, withTiming(`${turn}deg`, t)) },
+          { scale: withDelay(d, withTiming(0.6, t)) },
         ],
       },
     };
@@ -78,12 +83,12 @@ export function sweepOut(to: Vec, delay = 0) {
  * dal centro), poi il mazzetto scivola verso chi ha preso (`to`, misurato dal centro del gruppo) e sfuma.
  * Parte dalla posizione reale della carta, quindi non ci sono salti.
  */
-export function collectTo(to: Vec, offset: Vec, index = 0) {
+export function collectTo(to: Vec, offset: Vec, index = 0, f = 1) {
   return () => {
     'worklet';
-    const gather = { duration: 190, easing: Easing.out(Easing.quad) };
-    const fly = { duration: 460, easing: Easing.inOut(Easing.cubic) };
-    const pause = 70 + index * 25;
+    const gather = { duration: 190 * f, easing: Easing.out(Easing.quad) };
+    const fly = { duration: 460 * f, easing: Easing.inOut(Easing.cubic) };
+    const pause = (70 + index * 25) * f;
     const turn = to.x > 0 ? 22 : to.x < 0 ? -22 : 8;
     return {
       initialValues: {
@@ -110,7 +115,8 @@ export function collectTo(to: Vec, offset: Vec, index = 0) {
 
 /** Contenitore che fa uscire il contenuto con `sweepOut` quando viene rimosso. */
 export function Leave({ to, delay = 0, children, style }: { to: Vec; delay?: number; children: ReactNode; style?: ViewStyle }) {
-  const exiting = useMemo(() => sweepOut(to, delay), [to.x, to.y, delay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const f = useAnimFactor();
+  const exiting = useMemo(() => sweepOut(to, delay, f), [to.x, to.y, delay, f]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Animated.View exiting={exiting} style={style}>
       {children}
@@ -146,10 +152,13 @@ export function FlyIn({
   style?: ViewStyle;
 }) {
   const { x, y } = from;
-  const entering = useMemo(
-    () => () => {
+  const f = useAnimFactor();
+  const entering = useMemo(() => {
+    const dur = duration * f;
+    const del = delay * f;
+    return () => {
       'worklet';
-      const t = { duration, easing: Easing.out(Easing.cubic) };
+      const t = { duration: dur, easing: Easing.out(Easing.cubic) };
       // arco: la carta "si alza" appena a metà volo (scala > 1) poi si posa
       return {
         initialValues: {
@@ -162,34 +171,34 @@ export function FlyIn({
           ],
         },
         animations: {
-          opacity: withDelay(delay, withTiming(1, { duration: duration * 0.3 })),
+          opacity: withDelay(del, withTiming(1, { duration: dur * 0.3 })),
           transform: [
-            { translateX: withDelay(delay, withTiming(0, t)) },
-            { translateY: withDelay(delay, withTiming(0, t)) },
-            { rotate: withDelay(delay, withTiming('0deg', t)) },
+            { translateX: withDelay(del, withTiming(0, t)) },
+            { translateY: withDelay(del, withTiming(0, t)) },
+            { rotate: withDelay(del, withTiming('0deg', t)) },
             {
               scale: withDelay(
-                delay,
+                del,
                 withSequence(
-                  withTiming(1.05, { duration: duration * 0.55, easing: Easing.out(Easing.quad) }),
-                  withTiming(1, { duration: duration * 0.45, easing: Easing.inOut(Easing.quad) }),
+                  withTiming(1.05, { duration: dur * 0.55, easing: Easing.out(Easing.quad) }),
+                  withTiming(1, { duration: dur * 0.45, easing: Easing.inOut(Easing.quad) }),
                 ),
               ),
             },
           ],
         },
       };
-    },
-    [x, y, delay, duration, spin],
-  );
+    };
+  }, [x, y, delay, duration, spin, f]);
   const exiting = useMemo(
     () =>
-      collect ? collectTo(collect.to, collect.offset, collect.index) : exitTo ? sweepOut(exitTo, exitDelay) : undefined,
+      collect ? collectTo(collect.to, collect.offset, collect.index, f) : exitTo ? sweepOut(exitTo, exitDelay, f) : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [exitTo?.x, exitTo?.y, exitDelay, collect?.to.x, collect?.to.y, collect?.offset.x, collect?.offset.y, collect?.index],
+    [exitTo?.x, exitTo?.y, exitDelay, collect?.to.x, collect?.to.y, collect?.offset.x, collect?.offset.y, collect?.index, f],
   );
+  const layout = useMemo(() => slide(f), [f]);
   return (
-    <Animated.View entering={entering} exiting={exiting} layout={SLIDE} style={style}>
+    <Animated.View entering={entering} exiting={exiting} layout={layout} style={style}>
       {children}
     </Animated.View>
   );
@@ -207,26 +216,29 @@ export function FlipIn({
   exitTo?: Vec;
   exitDelay?: number;
 }) {
-  const entering = useMemo(
-    () => () => {
+  const f = useAnimFactor();
+  const entering = useMemo(() => {
+    const del = delay * f;
+    const turn = { duration: 360 * f, easing: Easing.out(Easing.cubic) };
+    const fade = 120 * f;
+    return () => {
       'worklet';
       return {
         initialValues: { opacity: 0, transform: [{ perspective: 600 }, { rotateY: '90deg' }, { translateY: -40 }] },
         animations: {
-          opacity: withDelay(delay, withTiming(1, { duration: 120 })),
+          opacity: withDelay(del, withTiming(1, { duration: fade })),
           transform: [
             { perspective: 600 },
-            { rotateY: withDelay(delay, withTiming('0deg', { duration: 360, easing: Easing.out(Easing.cubic) })) },
-            { translateY: withDelay(delay, withTiming(0, { duration: 360, easing: Easing.out(Easing.cubic) })) },
+            { rotateY: withDelay(del, withTiming('0deg', turn)) },
+            { translateY: withDelay(del, withTiming(0, turn)) },
           ],
         },
       };
-    },
-    [delay],
-  );
+    };
+  }, [delay, f]);
   const exiting = useMemo(
-    () => (exitTo ? sweepOut(exitTo, exitDelay) : undefined),
-    [exitTo?.x, exitTo?.y, exitDelay], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (exitTo ? sweepOut(exitTo, exitDelay, f) : undefined),
+    [exitTo?.x, exitTo?.y, exitDelay, f], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
     <Animated.View entering={entering} exiting={exiting}>
@@ -237,8 +249,10 @@ export function FlipIn({
 
 /** Contenitore per una carta in mano: scorre quando la mano cambia. */
 export function Slot({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const f = useAnimFactor();
+  const layout = useMemo(() => slide(f), [f]);
   return (
-    <Animated.View layout={SLIDE} style={style}>
+    <Animated.View layout={layout} style={style}>
       {children}
     </Animated.View>
   );
@@ -258,12 +272,13 @@ interface Ghost {
 export function useCaptureGhost(eventKey: string, payload: { to: Vec; items: ReactNode[]; spread?: number } | null) {
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const prev = useRef(eventKey);
+  const f = useAnimFactor();
   useEffect(() => {
     if (prev.current === eventKey) return;
     prev.current = eventKey;
     if (!payload) return;
     setGhost({ id: eventKey, to: payload.to, items: payload.items, spread: payload.spread ?? 56 });
-    const t = setTimeout(() => setGhost((g) => (g?.id === eventKey ? null : g)), 1150);
+    const t = setTimeout(() => setGhost((g) => (g?.id === eventKey ? null : g)), 1150 * f);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventKey]);
@@ -298,11 +313,12 @@ function GhostCard({
 }) {
   const gather = useSharedValue(0);
   const fly = useSharedValue(0);
+  const f = useAnimFactor();
   useEffect(() => {
     // 1) le carte si stringono in un mazzetto, 2) il mazzetto scivola verso chi prende
-    gather.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) });
-    fly.value = withDelay(260 + index * 25, withTiming(1, { duration: 480, easing: Easing.inOut(Easing.cubic) }));
-  }, [gather, fly, index]);
+    gather.value = withTiming(1, { duration: 240 * f, easing: Easing.out(Easing.quad) });
+    fly.value = withDelay((260 + index * 25) * f, withTiming(1, { duration: 480 * f, easing: Easing.inOut(Easing.cubic) }));
+  }, [gather, fly, index, f]);
   const offset = (index - (count - 1) / 2) * spread;
   const style = useAnimatedStyle(() => ({
     position: 'absolute',

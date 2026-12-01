@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import type { UiMove } from '../engine/game';
+import { animFactor } from '@/ui/animationSpeed';
 
 export const BOARD_LIGHT = '#ecd9b9';
 export const BOARD_DARK = '#ae8a68';
@@ -102,7 +103,7 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
       return;
     }
     anim.setValue(0);
-    Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: 180 * animFactor(), useNativeDriver: true }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ply]);
 

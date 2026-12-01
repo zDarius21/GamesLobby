@@ -78,7 +78,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
 - **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
 - **Mazzi Napoletane o Piacentine** a scelta.
-- **Statistiche** per gioco e livello (vittorie, serie, storico) e **tema chiaro/scuro**.
+- **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
+  a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline.
 
 ## Come funziona l'online

@@ -21,6 +21,7 @@ import {
 } from '../engine/trick';
 import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, Vec } from './CardMotion';
 import { ITALIAN_RATIO, PlayingCard } from './PlayingCard';
+import { useAnimFactor } from '@/ui/animationSpeed';
 
 // ---------- Elementi comuni ----------
 
@@ -88,25 +89,39 @@ function LastCaptureButton({
   footer,
 }: {
   title: string;
-  items: { card: Card; label: string; highlighted?: boolean }[];
+  /** null: nessuna presa ancora (il tasto resta al suo posto, spento). */
+  items: { card: Card; label: string; highlighted?: boolean }[] | null;
   footer?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const cardW = items.length > 5 ? 46 : 58;
+  const cardW = items && items.length > 5 ? 46 : 58;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Vedi l'ultima presa"
-        onPress={() => setOpen(true)}
-        hitSlop={8}
-        style={{ position: 'absolute', left: 0, top: 4, zIndex: 10 }}
-        className="flex-row items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 active:opacity-70"
-      >
-        <Ionicons name="eye-outline" size={16} color="#fff" />
-        <AppText className="text-xs font-semibold text-white">Ultima presa</AppText>
-      </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      {/* posizione fissa, nel margine a sinistra del tavolo: non si sposta mai */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: -8, top: 2, zIndex: 10 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Vedi l'ultima presa"
+          accessibilityState={{ disabled: !items }}
+          disabled={!items}
+          onPress={() => setOpen(true)}
+          hitSlop={8}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            borderRadius: 999,
+            backgroundColor: 'rgba(0,0,0,0.3)',
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            opacity: !items ? 0.4 : pressed ? 0.7 : 1,
+          })}
+        >
+          <Ionicons name="eye-outline" size={16} color="#fff" />
+          <AppText className="text-xs font-semibold text-white">Ultima presa</AppText>
+        </Pressable>
+      </View>
+      <Modal visible={open && !!items} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Chiudi"
@@ -119,7 +134,7 @@ function LastCaptureButton({
           >
             <AppText className="text-center text-base font-bold text-white">{title}</AppText>
             <View className="flex-row flex-wrap justify-center gap-3">
-              {items.map((it) => (
+              {(items ?? []).map((it) => (
                 <View key={it.card} className="items-center gap-1">
                   <PlayingCard card={it.card} width={cardW} highlighted={it.highlighted} />
                   <AppText className="text-xs font-semibold text-white/85" numberOfLines={1}>
@@ -263,22 +278,32 @@ export function TrickTable({
   const showDraws = drawsKey !== null && visibleDraws === drawsKey;
 
   const lastTrickWinner = state.lastTrickWinner;
-  const lastTrickView =
-    state.lastTrick && lastTrickWinner !== null ? (
-      <LastCaptureButton
-        title={lastTrickWinner === 0 ? "Ultima presa: l'hai presa tu" : `Ultima presa: l'ha presa ${names[lastTrickWinner]}`}
-        items={state.lastTrick.map((t) => ({
-          card: t.card,
-          label: t.player === 0 ? 'Tu' : names[t.player],
-          highlighted: t.player === lastTrickWinner,
-        }))}
-      />
-    ) : null;
+  const hasLastTrick = !!state.lastTrick && lastTrickWinner !== null;
+  const lastTrickView = (
+    <LastCaptureButton
+      title={
+        !hasLastTrick
+          ? ''
+          : lastTrickWinner === 0
+            ? "Ultima presa: l'hai presa tu"
+            : `Ultima presa: l'ha presa ${names[lastTrickWinner!]}`
+      }
+      items={
+        hasLastTrick
+          ? state.lastTrick!.map((t) => ({
+              card: t.card,
+              label: t.player === 0 ? 'Tu' : names[t.player],
+              highlighted: t.player === lastTrickWinner,
+            }))
+          : null
+      }
+    />
+  );
 
   return (
     <View className="flex-1 items-center">
+      {lastTrickView}
       <Felt>
-        {lastTrickView}
         {state.numPlayers === 2 ? (
           <View className="flex-1 items-center justify-between py-3">
             <View className="items-center gap-2">
@@ -529,6 +554,7 @@ export function ScopaTable({
   names?: string[];
 }) {
   const [choosing, setChoosing] = useState<{ card: Card; options: Card[][] } | null>(null);
+  const animF = useAnimFactor();
   const myTurn = state.phase === 'playing' && state.turn === 0;
   const hand = sortHand(state.hands[0]);
   const active = (p: number) => state.phase === 'playing' && state.turn === p;
@@ -568,8 +594,9 @@ export function ScopaTable({
   const newMove = track.key === moveKey ? track.newMove : lmSig !== track.sig;
   const [landed, setLanded] = useState(moveKey);
   useEffect(() => {
-    const t = setTimeout(() => setLanded(moveKey), 560);
+    const t = setTimeout(() => setLanded(moveKey), 560 * animF);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moveKey]);
   const handEnd = state.phase !== 'playing' && state.table.length === 0 && state.lastTaker !== null;
   const showing = landed !== moveKey && newMove && !!lm && (lm.take.length > 0 || handEnd) && tableBefore.length > 0;
@@ -580,21 +607,22 @@ export function ScopaTable({
 
   const lc = state.lastCapture;
   const lcWho = lc ? (lc.player === 0 ? 'Tu' : names[lc.player]) : '';
-  const lastCaptureView = lc ? (
+  const lastCaptureView = (
     <LastCaptureButton
-      title={lc.player === 0 ? "Ultima presa: l'hai fatta tu" : `Ultima presa: l'ha fatta ${lcWho}`}
-      items={[
-        { card: lc.card, label: `${lcWho} gioca`, highlighted: true },
-        ...lc.take.map((c) => ({ card: c, label: 'presa' })),
-      ]}
-      footer={lc.scopa ? 'SCOPA!' : lc.aceSweep ? "L'asso piglia tutto" : undefined}
+      title={!lc ? '' : lc.player === 0 ? "Ultima presa: l'hai fatta tu" : `Ultima presa: l'ha fatta ${lcWho}`}
+      items={
+        lc
+          ? [{ card: lc.card, label: `${lcWho} gioca`, highlighted: true }, ...lc.take.map((c) => ({ card: c, label: 'presa' }))]
+          : null
+      }
+      footer={lc?.scopa ? 'SCOPA!' : lc?.aceSweep ? "L'asso piglia tutto" : undefined}
     />
-  ) : null;
+  );
 
   return (
     <View className="flex-1 items-center">
+      {lastCaptureView}
       <Felt>
-        {lastCaptureView}
         <View className="flex-1 justify-between py-3">
           {state.numPlayers === 2 ? (
             <View className="items-center gap-2">
