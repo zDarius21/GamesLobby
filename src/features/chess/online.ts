@@ -46,6 +46,7 @@ export interface ChessInvite {
   base_ms: number;
   inc_ms: number;
   rated: boolean;
+  created_at: string;
 }
 
 export interface MyChessGame {

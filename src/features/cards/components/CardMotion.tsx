@@ -53,7 +53,7 @@ export const SLIDE = LinearTransition.duration(260).easing(Easing.out(Easing.cub
 export function sweepOut(to: Vec, delay = 0) {
   return () => {
     'worklet';
-    const t = { duration: 420, easing: Easing.in(Easing.cubic) };
+    const t = { duration: 460, easing: Easing.inOut(Easing.cubic) };
     const turn = to.x > 0 ? 18 : to.x < 0 ? -18 : 10;
     return {
       initialValues: {
@@ -61,12 +61,47 @@ export function sweepOut(to: Vec, delay = 0) {
         transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }],
       },
       animations: {
-        opacity: withDelay(delay + 200, withTiming(0, { duration: 220 })),
+        opacity: withDelay(delay + 280, withTiming(0, { duration: 180 })),
         transform: [
           { translateX: withDelay(delay, withTiming(to.x, t)) },
           { translateY: withDelay(delay, withTiming(to.y, t)) },
           { rotate: withDelay(delay, withTiming(`${turn}deg`, t)) },
           { scale: withDelay(delay, withTiming(0.6, t)) },
+        ],
+      },
+    };
+  };
+}
+
+/**
+ * Uscita di una presa: le carte si stringono verso il centro del gruppo (`offset` = distanza di questa carta
+ * dal centro), poi il mazzetto scivola verso chi ha preso (`to`, misurato dal centro del gruppo) e sfuma.
+ * Parte dalla posizione reale della carta, quindi non ci sono salti.
+ */
+export function collectTo(to: Vec, offset: Vec, index = 0) {
+  return () => {
+    'worklet';
+    const gather = { duration: 190, easing: Easing.out(Easing.quad) };
+    const fly = { duration: 460, easing: Easing.inOut(Easing.cubic) };
+    const pause = 70 + index * 25;
+    const turn = to.x > 0 ? 22 : to.x < 0 ? -22 : 8;
+    return {
+      initialValues: {
+        opacity: 1,
+        transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }],
+      },
+      animations: {
+        opacity: withDelay(gather.duration + pause + fly.duration * 0.6, withTiming(0, { duration: fly.duration * 0.4 })),
+        transform: [
+          { translateX: withSequence(withTiming(-offset.x * 0.85, gather), withDelay(pause, withTiming(to.x - offset.x, fly))) },
+          {
+            translateY: withSequence(
+              withTiming(-offset.y * 0.85 - index * 2, gather),
+              withDelay(pause, withTiming(to.y - offset.y, fly)),
+            ),
+          },
+          { rotate: withSequence(withTiming(`${(index % 3) * 3 - 3}deg`, gather), withDelay(pause, withTiming(`${turn}deg`, fly))) },
+          { scale: withSequence(withTiming(0.97, gather), withDelay(pause, withTiming(0.55, fly))) },
         ],
       },
     };
@@ -92,10 +127,11 @@ export function FlyIn({
   from,
   children,
   delay = 0,
-  duration = 380,
+  duration = 300,
   spin = true,
   exitTo,
   exitDelay = 0,
+  collect,
   style,
 }: {
   from: Vec;
@@ -105,6 +141,8 @@ export function FlyIn({
   spin?: boolean;
   exitTo?: Vec | null;
   exitDelay?: number;
+  /** Uscita come presa (vince su `exitTo`). */
+  collect?: { to: Vec; offset: Vec; index: number } | null;
   style?: ViewStyle;
 }) {
   const { x, y } = from;
@@ -115,7 +153,7 @@ export function FlyIn({
       // arco: la carta "si alza" appena a metà volo (scala > 1) poi si posa
       return {
         initialValues: {
-          opacity: 0.2,
+          opacity: 0.85,
           transform: [
             { translateX: x },
             { translateY: y },
@@ -124,7 +162,7 @@ export function FlyIn({
           ],
         },
         animations: {
-          opacity: withDelay(delay, withTiming(1, { duration: duration * 0.5 })),
+          opacity: withDelay(delay, withTiming(1, { duration: duration * 0.3 })),
           transform: [
             { translateX: withDelay(delay, withTiming(0, t)) },
             { translateY: withDelay(delay, withTiming(0, t)) },
@@ -145,8 +183,10 @@ export function FlyIn({
     [x, y, delay, duration, spin],
   );
   const exiting = useMemo(
-    () => (exitTo ? sweepOut(exitTo, exitDelay) : undefined),
-    [exitTo?.x, exitTo?.y, exitDelay], // eslint-disable-line react-hooks/exhaustive-deps
+    () =>
+      collect ? collectTo(collect.to, collect.offset, collect.index) : exitTo ? sweepOut(exitTo, exitDelay) : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exitTo?.x, exitTo?.y, exitDelay, collect?.to.x, collect?.to.y, collect?.offset.x, collect?.offset.y, collect?.index],
   );
   return (
     <Animated.View entering={entering} exiting={exiting} layout={SLIDE} style={style}>
@@ -261,7 +301,7 @@ function GhostCard({
   useEffect(() => {
     // 1) le carte si stringono in un mazzetto, 2) il mazzetto scivola verso chi prende
     gather.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.quad) });
-    fly.value = withDelay(300 + index * 25, withTiming(1, { duration: 520, easing: Easing.in(Easing.cubic) }));
+    fly.value = withDelay(260 + index * 25, withTiming(1, { duration: 480, easing: Easing.inOut(Easing.cubic) }));
   }, [gather, fly, index]);
   const offset = (index - (count - 1) / 2) * spread;
   const style = useAnimatedStyle(() => ({

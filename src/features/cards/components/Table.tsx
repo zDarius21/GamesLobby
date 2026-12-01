@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
-import { Card, CardGameId, cardName, rankOf, sortHand, suitOf } from '../engine/deck';
+import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
   canSwapSeven,
@@ -16,8 +16,8 @@ import {
   TrickState,
   trickWinner,
 } from '../engine/trick';
-import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, useCaptureGhost } from './CardMotion';
-import { ITALIAN_RATIO, PlayingCard, SuitIcon } from './PlayingCard';
+import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, Vec } from './CardMotion';
+import { ITALIAN_RATIO, PlayingCard } from './PlayingCard';
 
 // ---------- Elementi comuni ----------
 
@@ -177,7 +177,14 @@ function MyHand({
             delay={i * 70}
             style={{ marginLeft: i ? step - w : 0, marginBottom: selected === c ? 16 : 0 }}
           >
-            <PlayingCard card={c} width={w} disabled={!ok} dimmed={!ok} highlighted={selected === c} onPress={() => onPlay(c)} />
+            <PlayingCard
+              card={c}
+              width={w}
+              disabled={!ok}
+              dimmed={!ok}
+              highlighted={selected === c}
+              onPress={() => onPlay(c)}
+            />
           </FlyIn>
         );
       })}
@@ -190,6 +197,19 @@ function StatusLine({ text }: { text: string }) {
 }
 
 // ---------- Giochi a prese ----------
+
+/** Carte della presa sul tavolo a due: larghezza e passo (larghezza + spazio). */
+const TRICK_W = 66;
+const TRICK_STEP = TRICK_W + 12;
+/** Tavolo a quattro: dimensioni delle carte giocate e distanza di ogni posto dal centro della croce. */
+const CROSS_W = 52;
+const CROSS_H = Math.round(CROSS_W * ITALIAN_RATIO);
+const CROSS_OFFSET: Vec[] = [
+  { x: 0, y: CROSS_H },
+  { x: CROSS_W / 2 + 24, y: 0 },
+  { x: 0, y: -CROSS_H },
+  { x: -(CROSS_W / 2 + 24), y: 0 },
+];
 
 export function TrickTable({
   game,
@@ -236,19 +256,6 @@ export function TrickTable({
   }, [drawsKey]);
   const showDraws = drawsKey !== null && visibleDraws === drawsKey;
 
-  // Le carte della presa appena chiusa volano verso chi l'ha vinta.
-  const tricksDone = state.captured.reduce((a, c) => a + c.length, 0);
-  const trickGhost = useCaptureGhost(
-    `${state.handNo}-${tricksDone}`,
-    state.lastTrick && state.lastTrickWinner !== null && tricksDone > 0
-      ? {
-          to: seatVector(state.lastTrickWinner, state.numPlayers),
-          items: state.lastTrick.map((t) => <PlayingCard key={t.card} card={t.card} width={56} />),
-          spread: 64,
-        }
-      : null,
-  );
-
   const lastTrickWinner = state.lastTrickWinner;
   const lastTrickView =
     state.lastTrick && lastTrickWinner !== null ? (
@@ -275,9 +282,20 @@ export function TrickTable({
             <View className="w-full flex-row items-center justify-center gap-6 px-4">
               {(state.trump || state.stock.length > 0) && <StockPile stock={state.stock.length} trump={state.trump} />}
               <View className="min-h-28 flex-1 flex-row items-center justify-center gap-3">
-                {state.trick.map((t) => (
-                  <FlyIn key={t.card} from={seatVector(t.player, 2)} style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
-                    <PlayingCard card={t.card} width={66} highlighted={winner === t.player} />
+                {state.trick.map((t, i) => (
+                  // a presa chiusa le carte si raccolgono e vanno verso chi ha preso
+                  <FlyIn
+                    key={t.card}
+                    from={seatVector(t.player, 2)}
+                    collect={
+                      winner !== null
+                        ? { to: seatVector(winner, 2), offset: { x: (i - (state.trick.length - 1) / 2) * TRICK_STEP, y: 0 }, index: i }
+                        : null
+                    }
+                  >
+                    <View style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
+                      <PlayingCard card={t.card} width={TRICK_W} highlighted={winner === t.player} />
+                    </View>
                   </FlyIn>
                 ))}
               </View>
@@ -291,8 +309,7 @@ export function TrickTable({
         ) : (
           <FourSeats state={state} names={names} winner={winner} />
         )}
-        {trickGhost}
-      </Felt>
+              </Felt>
       {/* Tresette: accusi della distribuzione, visibili fino alla prima presa */}
       {(state.accusi ?? []).length > 0 && state.captured.every((c) => c.length === 0) && (
         <TresetteAccusiBanner names={names} accusi={state.accusi!} />
@@ -396,11 +413,11 @@ function StockPile({ stock, trump, small }: { stock: number; trump: Card | null;
           {stock > 1 && <PlayingCard faceDown width={w} style={{ position: 'absolute', left: 0, top: 4 }} />}
         </View>
       ) : (
-        <View
-          className="items-center justify-center rounded-xl bg-black/20"
-          style={{ width: w * 1.2, height: w * 1.4 }}
-        >
-          <SuitIcon suit={suitOf(trump)} size={small ? 28 : 38} />
+        // mazzo finito: resta la carta di briscola, un po' sbiadita, per ricordare il seme
+        <View style={{ width: w * 1.9, height: w * 1.95 }}>
+          <View style={{ position: 'absolute', left: w * 0.48, top: 2, opacity: 0.75, transform: [{ rotate: '90deg' }] }}>
+            <PlayingCard card={trump} width={w} />
+          </View>
         </View>
       )}
       <AppText className="text-xs font-semibold text-white">
@@ -416,11 +433,17 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
   const slot = (p: number) => {
     const t = played(p);
     return t ? (
-      <FlyIn key={t.card} from={seatVector(p, 4)} style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
-        <PlayingCard card={t.card} width={52} highlighted={winner === p} />
+      <FlyIn
+        key={t.card}
+        from={seatVector(p, 4)}
+        collect={winner !== null ? { to: seatVector(winner, 4), offset: CROSS_OFFSET[p], index: state.trick.indexOf(t) } : null}
+      >
+        <View style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
+          <PlayingCard card={t.card} width={CROSS_W} highlighted={winner === p} />
+        </View>
       </FlyIn>
     ) : (
-      <View style={{ width: 52, height: Math.round(52 * ITALIAN_RATIO) }} />
+      <View style={{ width: CROSS_W, height: CROSS_H }} />
     );
   };
   return (
@@ -493,37 +516,29 @@ export function ScopaTable({
     }`;
   const accusi = state.lastAccusi ?? [];
   const tableW = state.table.length > 8 ? 44 : 52;
-  // Presa: la carta giocata e quelle prese volano verso chi ha preso.
+  // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
+  // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
   const played = state.hands.reduce((a, h) => a + h.length, 0) + state.stock.length;
-  const scopaGhost = useCaptureGhost(
-    `${state.handNo}-${played}`,
-    lm && lm.take.length
-      ? {
-          to: seatVector(lm.player, state.numPlayers),
-          items: [lm.card, ...lm.take].map((c) => <PlayingCard key={c} card={c} width={50} />),
-          spread: 40,
-        }
-      : null,
-  );
-  // Fine smazzata: le carte rimaste in tavola vanno a chi ha fatto l'ultima presa.
-  const prevTable = useRef(state.table);
+  const moveKey = `${state.handNo}-${played}-${state.phase}`;
+  // Firma della mossa (online la stessa mossa può arrivare come oggetto nuovo).
+  const lmSig = lm ? `${lm.player}-${lm.card}-${lm.take.join('.')}` : '';
+  const [track, setTrack] = useState({ key: moveKey, table: state.table, before: state.table, sig: lmSig, newMove: false });
+  if (track.key !== moveKey) {
+    setTrack({ key: moveKey, table: state.table, before: track.table, sig: lmSig, newMove: lmSig !== track.sig });
+  }
+  const tableBefore = track.key === moveKey ? track.before : track.table;
+  const newMove = track.key === moveKey ? track.newMove : lmSig !== track.sig;
+  const [landed, setLanded] = useState(moveKey);
   useEffect(() => {
-    prevTable.current = state.table;
-  }, [state.table]);
-  const leftovers =
-    state.phase !== 'playing' && lm
-      ? [...prevTable.current.filter((c) => !lm.take.includes(c)), ...(lm.take.length ? [] : [lm.card])]
-      : [];
-  const sweepGhost = useCaptureGhost(
-    `${state.handNo}-${state.phase}`,
-    leftovers.length && state.lastTaker !== null
-      ? {
-          to: seatVector(state.lastTaker, state.numPlayers),
-          items: leftovers.map((c) => <PlayingCard key={c} card={c} width={tableW} />),
-          spread: tableW * 0.8,
-        }
-      : null,
-  );
+    const t = setTimeout(() => setLanded(moveKey), 560);
+    return () => clearTimeout(t);
+  }, [moveKey]);
+  const handEnd = state.phase !== 'playing' && state.table.length === 0 && state.lastTaker !== null;
+  const showing = landed !== moveKey && newMove && !!lm && (lm.take.length > 0 || handEnd) && tableBefore.length > 0;
+  const shownTable = showing ? [...tableBefore.filter((c) => c !== lm!.card), lm!.card] : state.table;
+  const takenNow = (c: Card) => showing && (lm!.take.includes(c) || (c === lm!.card && lm!.take.length > 0));
+  const exitFor = (c: Card): Vec | null =>
+    !showing ? null : takenNow(c) ? seatVector(lm!.player, state.numPlayers) : handEnd ? seatVector(state.lastTaker!, state.numPlayers) : null;
 
   const lc = state.lastCapture;
   const lcWho = lc ? (lc.player === 0 ? 'Tu' : names[lc.player]) : '';
@@ -562,27 +577,27 @@ export function ScopaTable({
           )}
 
           <View className="flex-row flex-wrap items-center justify-center gap-2 px-3">
-            {state.table.length === 0 ? (
+            {shownTable.length === 0 ? (
               <AppText className="text-sm font-semibold text-white/70">Tavola vuota</AppText>
             ) : (
-              state.table.map((c) => {
+              shownTable.map((c) => {
                 const card = (
                   <PlayingCard
                     card={c}
                     width={tableW}
-                    highlighted={!!choosing && choosing.options.some((o) => o.includes(c))}
+                    highlighted={takenNow(c) || (!!choosing && choosing.options.some((o) => o.includes(c)))}
                   />
                 );
                 // la carta appena calata vola dal posto di chi l'ha giocata; le carte nuove della
                 // distribuzione arrivano dal mazzo; le altre scorrono quando la tavola cambia
-                const tilt = { transform: [{ rotate: `${tiltFor(c, 5)}deg` }] };
                 return (
                   <FlyIn
                     key={c}
-                    from={lm && lm.card === c && lm.take.length === 0 ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
-                    style={tilt}
+                    from={lm && lm.card === c ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
+                    exitTo={exitFor(c)}
+                    exitDelay={takenNow(c) && c === lm!.card ? 40 : 0}
                   >
-                    {card}
+                    <View style={{ transform: [{ rotate: `${tiltFor(c, 5)}deg` }] }}>{card}</View>
                   </FlyIn>
                 );
               })
@@ -611,8 +626,6 @@ export function ScopaTable({
             </View>
           </View>
         </View>
-        {scopaGhost}
-        {sweepGhost}
       </Felt>
       <StatusLine text={status} />
       {choosing ? (
