@@ -1,14 +1,13 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { todayKey } from '@/features/puzzle/stats';
 import { useMarkColors } from '@/features/words/components';
 import { LetterMark, MAX_WORD_GUESSES, WORDS_TITLE } from '@/features/words/engine';
 import { ANSWERS } from '@/features/words/words';
 import { useWordStore, wordDailyDone } from '@/features/words/store';
-import { AppText, Screen } from '@/ui/components';
+import { PuzzleModeCard } from '@/features/puzzle/components';
+import { Screen } from '@/ui/components';
 import { GameHeader } from '@/ui/GameHeader';
-import { useTheme } from '@/ui/theme';
 
 /** Esempio decorativo: le lettere di "PAROLA" con i tre colori. */
 const SAMPLE: [string, LetterMark][] = [
@@ -23,7 +22,6 @@ const SAMPLE: [string, LetterMark][] = [
 export default function WordsHome() {
   const games = useWordStore((s) => s.games);
   const stats = useWordStore((s) => s.stats);
-  const { colors } = useTheme();
   const c = useMarkColors();
   const daily = games.daily?.day === todayKey() ? games.daily : undefined;
   const free = games.free;
@@ -55,54 +53,17 @@ export default function WordsHome() {
       </View>
 
       <View className="gap-3">
-        <Mode
+        <PuzzleModeCard
           icon="calendar"
           title="Parola del giorno"
           text={dailyText}
           done={wordDailyDone(daily)}
           onPress={() => open('daily')}
-          color={colors.accent}
           extra={stats.daily.currentStreak > 1 ? `Serie: ${stats.daily.currentStreak} giorni` : undefined}
         />
-        <Mode icon="infinite" title="Allenamento" text={freeText} onPress={() => open('free')} color={colors.accent} />
+        <PuzzleModeCard icon="infinite" title="Allenamento" text={freeText} onPress={() => open('free')} />
       </View>
     </Screen>
   );
 }
 
-function Mode({
-  icon,
-  title,
-  text,
-  extra,
-  done,
-  onPress,
-  color,
-}: {
-  icon: 'calendar' | 'infinite';
-  title: string;
-  text: string;
-  extra?: string;
-  done?: boolean;
-  onPress: () => void;
-  color: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      onPress={onPress}
-      className="min-h-20 flex-row items-center gap-4 rounded-3xl bg-slate-100 px-5 py-4 active:opacity-70 dark:bg-neutral-900"
-    >
-      <Ionicons name={done ? 'checkmark-circle' : icon} size={30} color={done ? '#10b981' : color} />
-      <View className="flex-1">
-        <AppText variant="heading">{title}</AppText>
-        <AppText variant="caption" className="text-sm">
-          {text}
-        </AppText>
-        {extra && <AppText className="text-sm font-semibold text-amber-600">{extra}</AppText>}
-      </View>
-      <Ionicons name="chevron-forward" size={22} color={color} />
-    </Pressable>
-  );
-}
