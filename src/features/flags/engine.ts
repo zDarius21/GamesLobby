@@ -9,6 +9,7 @@
  * - si vedono distanza e direzione dallo stato provato a quello da indovinare.
  */
 import { hashString, mulberry32 } from '@/features/game/engine/rng';
+import { dayNumber, todayKey } from '@/features/puzzle/stats';
 import { COUNTRIES, Country, GRID_COLS, GRID_ROWS } from './countries';
 
 export const MAX_GUESSES = 6;
@@ -130,11 +131,7 @@ export function colorMatches(target: Country, guess: Country): number[] {
 
 // ---------- Partita ----------
 
-/** Data locale "AAAA-MM-GG". */
-export function todayKey(d = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export { todayKey };
 
 /** Ordine fisso (mescolato una volta) degli stati per le sfide del giorno: non si ripetono per mesi. */
 const DAILY_ORDER = (() => {
@@ -149,8 +146,7 @@ const DAILY_ORDER = (() => {
 
 /** Stato della sfida del giorno (uguale per tutti nello stesso giorno). */
 export function dailyTarget(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  const days = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  const days = dayNumber(day);
   return DAILY_ORDER[((days % DAILY_ORDER.length) + DAILY_ORDER.length) % DAILY_ORDER.length];
 }
 

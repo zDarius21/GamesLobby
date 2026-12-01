@@ -37,6 +37,7 @@ Gioca contro il computer o online con gli amici.
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
 | 🏳️ **Indovina la bandiera** | – | 1 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; bandiera del giorno e allenamento |
+| 🔤 **Indovina la parola** | – | 1 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno e allenamento |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
@@ -221,6 +222,7 @@ app/                         Schermate (Expo Router)
   chess/                     Menu degli scacchi (Gioca · Online · Statistiche · Regole)
   chess-play.tsx             Scacchiera contro il computer
   flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Statistiche · Regole) e partita
+  words/ · words-play.tsx    Indovina la parola: menu (Gioca · Statistiche · Regole) e partita
   chess-room/[id].tsx        Partita a scacchi online
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
@@ -232,6 +234,8 @@ src/features/
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store
+  words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
+  puzzle/                    Parti comuni dei giochi con sfida del giorno (data, statistiche)
   game/                      Sudoku: generatore, solver "umano", regole, store
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite

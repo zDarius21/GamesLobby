@@ -11,6 +11,7 @@ import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
+import { useWordStore } from '@/features/words/store';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -23,6 +24,7 @@ export default function LobbyScreen() {
   const cardSessions = useCardStore((s) => s.sessions);
   const chessSession = useChessStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
+  const wordDaily = useWordStore((s) => s.games.daily);
 
   return (
     <Screen scroll>
@@ -63,6 +65,16 @@ export default function LobbyScreen() {
           color="#0d9488"
           inProgress={flagDaily?.day === todayKey() && flagDaily.status === 'playing' && flagDaily.guesses.length > 0}
           href="/flags"
+        />
+      </View>
+      <View className="mt-3">
+        <GameTile
+          name="Indovina la parola"
+          tagline="5 lettere e 6 tentativi, con la parola del giorno"
+          icon="alphabetical-variant"
+          color="#16a34a"
+          inProgress={wordDaily?.day === todayKey() && wordDaily.status === 'playing' && wordDaily.guesses.length > 0}
+          href="/words"
         />
       </View>
 

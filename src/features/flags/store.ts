@@ -2,26 +2,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { addPuzzleResult, emptyPuzzleStats, PuzzleStats } from '@/features/puzzle/stats';
 import { FlagGame, FlagMode, giveUpFlag, guessFlag, MAX_GUESSES, newFlagGame, todayKey } from './engine';
 
-export interface FlagStats {
-  played: number;
-  won: number;
-  currentStreak: number;
-  bestStreak: number;
-  /** Vittorie per numero di tentativi (indice 0 = al primo). */
-  distribution: number[];
-  /** Sfida del giorno: ultimo giorno giocato (per la serie di giorni consecutivi). */
-  lastDay?: string;
-}
-
-const emptyStats = (): FlagStats => ({
-  played: 0,
-  won: 0,
-  currentStreak: 0,
-  bestStreak: 0,
-  distribution: new Array(MAX_GUESSES).fill(0),
-});
+export type FlagStats = PuzzleStats;
+const emptyStats = (): FlagStats => emptyPuzzleStats(MAX_GUESSES);
 
 interface FlagStore {
   games: Partial<Record<FlagMode, FlagGame>>;
@@ -36,28 +21,7 @@ interface FlagStore {
 
 const randomSeed = () => Math.floor(Math.random() * 0xffffffff) >>> 0;
 
-/** Il giorno prima di `day` ("AAAA-MM-GG"). */
-function previousDay(day: string): string {
-  const [y, m, d] = day.split('-').map(Number);
-  return todayKey(new Date(y, m - 1, d - 1));
-}
-
-function addResult(s: FlagStats, g: FlagGame): FlagStats {
-  const next = { ...s, distribution: s.distribution.slice() };
-  next.played++;
-  // nella sfida del giorno la serie si interrompe se si salta un giorno
-  const consecutive = g.mode !== 'daily' || !s.lastDay || s.lastDay === previousDay(g.day!);
-  if (g.status === 'won') {
-    next.won++;
-    next.currentStreak = consecutive ? s.currentStreak + 1 : 1;
-    next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
-    next.distribution[g.guesses.length - 1]++;
-  } else {
-    next.currentStreak = 0;
-  }
-  if (g.mode === 'daily') next.lastDay = g.day;
-  return next;
-}
+const addResult = (s: FlagStats, g: FlagGame) => addPuzzleResult(s, g);
 
 export const useFlagStore = create<FlagStore>()(
   persist(
