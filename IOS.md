@@ -20,6 +20,7 @@ un Mac.
 5. [Strada B: TestFlight](#5-strada-b-testflight)
 6. [Pubblicare un aggiornamento](#6-pubblicare-un-aggiornamento)
 7. [Problemi comuni](#7-problemi-comuni)
+8. [Strada gratuita da Mac con Xcode](#8-strada-gratuita-da-mac-con-xcode)
 
 ---
 
@@ -41,6 +42,9 @@ richiedere da qualche ora a un paio di giorni.
   prima della compilazione. L'app funziona per circa un anno, poi va ricompilata.
 - **Strada B: TestFlight.** Per tanti tester o per chi non vuoi registrare uno per uno. Si installa dall'app
   TestFlight di Apple. Ogni versione dura 90 giorni.
+- **Strada gratuita da Mac.** Se hai un Mac e non vuoi pagare l'account sviluppatore: compili con Xcode e installi
+  via cavo sul tuo iPhone. L'app dura 7 giorni e l'accesso con Apple non funziona. Vedi la
+  [sezione 8](#8-strada-gratuita-da-mac-con-xcode).
 - **App Store.** Solo se vuoi che chiunque possa scaricarla: serve la revisione completa di Apple. Non è descritto
   qui.
 
@@ -231,3 +235,75 @@ README), come per Android.
 - Su iPad l'app funziona in modalità iPhone, ingrandita, perché in `app.json` c'è `supportsTablet: false`.
 - La barra di navigazione nascosta nei tavoli esiste solo su Android: su iPhone non ha effetto.
 - I certificati creati da EAS restano salvati sul tuo account Expo e vengono riusati per le build successive.
+
+---
+
+## 8. Strada gratuita da Mac con Xcode
+
+Per installare l'app sul tuo iPhone senza Apple Developer Program né EAS. Serve un Mac con Xcode.
+
+Limiti dell'Apple ID gratuito:
+
+- l'app **scade dopo 7 giorni**: poi non si apre più e va reinstallata (passo 8.4). Dati e accesso restano;
+- l'**accesso con Apple non funziona**: gli account gratuiti non possono firmarlo. Il pulsante compare ma dà
+  errore; Google ed email funzionano;
+- l'app usa un identificativo diverso, `com.sudokuplus.app.local`, perché `com.sudokuplus.app` è riservato al team
+  a pagamento. Può convivere con la versione installata da EAS o TestFlight.
+
+Tutto questo lo fa `app.config.js` quando è impostata la variabile `IOS_FREE_SIGNING=1`. Con
+`IOS_BUNDLE_ID=...` puoi scegliere un altro identificativo. Senza la variabile, le build EAS e Android non cambiano.
+
+### 8.1 Preparazione (una volta sola)
+
+1. Installa **Xcode** dall'App Store e **CocoaPods**: `brew install cocoapods`.
+2. Nella cartella del progetto: `npm ci`, poi `npm run fetch:piacentine` (le carte piacentine non sono nella
+   repository) e controlla che ci sia il `.env` con le chiavi di Supabase: vengono incluse nell'app.
+3. In **Xcode → Settings → Accounts** aggiungi il tuo Apple ID: compare il team "(Personal Team)".
+4. Ricava l'ID del team e l'identificativo dell'iPhone (collegato via cavo, sbloccato e con "Autorizza questo
+   computer" confermato):
+
+   ```bash
+   defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep teamID   # TEAM_ID
+   xcrun devicectl list devices                                                      # UDID dell'iPhone
+   ```
+
+5. Sull'iPhone attiva **Impostazioni → Privacy e sicurezza → Modalità sviluppatore** e riavvia.
+
+### 8.2 Genera il progetto iOS
+
+```bash
+IOS_FREE_SIGNING=1 npx expo prebuild -p ios --clean
+```
+
+Crea la cartella `ios/` (è in `.gitignore`) e installa le dipendenze native. Va rifatto quando cambiano
+`app.json`, `app.config.js` o i pacchetti nativi.
+
+### 8.3 Compila e installa
+
+```bash
+cd ios
+xcodebuild -workspace GamesLobby.xcworkspace -scheme GamesLobby -configuration Release \
+  -destination 'id=<UDID>' -derivedDataPath build \
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
+  DEVELOPMENT_TEAM=<TEAM_ID> CODE_SIGN_STYLE=Automatic build
+xcrun devicectl device install app --device <UDID> build/Build/Products/Release-iphoneos/GamesLobby.app
+xcrun devicectl device process launch --device <UDID> com.sudokuplus.app.local
+```
+
+La prima compilazione dura 10–20 minuti, le successive molto meno. Essendo una build Release, l'app funziona anche
+con il Mac spento.
+
+Se all'apertura iOS dice che lo sviluppatore non è autorizzato: **Impostazioni → Generale → VPN e gestione
+dispositivi**, tocca il tuo Apple ID e **Autorizza**.
+
+### 8.4 Rinnovare dopo 7 giorni o aggiornare
+
+Ripeti i comandi di 8.3 (prima anche 8.2 se è cambiata la configurazione). Puoi anche aprire
+`ios/GamesLobby.xcworkspace` in Xcode, scegliere il tuo iPhone in alto e premere ▶︎.
+
+| Problema | Soluzione |
+|---|---|
+| `Unable to resolve module .../piacentine/...webp` | Esegui `npm run fetch:piacentine`. |
+| Errore di firma su "Sign in with Apple" | Il progetto è stato generato senza `IOS_FREE_SIGNING=1`: rifai 8.2. |
+| "No Account for Team" | Aggiungi l'Apple ID in Xcode (8.1, punto 3). |
+| L'app non si apre più | Sono passati 7 giorni: reinstallala (8.4). |
