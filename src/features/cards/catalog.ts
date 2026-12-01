@@ -125,7 +125,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
   },
   'scopa-accusa': {
     id: 'scopa-accusa',
-    name: "Scopa d'accusa",
+    name: 'Scopa accusa',
     tagline: "Accusi da 3 punti e l'asso piglia tutto",
     players: 'Tu contro il computer · ai 21 punti',
     icon: 'bullhorn',

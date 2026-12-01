@@ -1,6 +1,6 @@
 /**
  * Scopa (2 giocatori), Scopone scientifico (4 giocatori a coppie, 10 carte a testa, tavolo vuoto)
- * e Scopa d'accusa (2 giocatori: l'asso prende tutto e si accusano le coppie di carte basse).
+ * e Scopa accusa (2 giocatori: l'asso prende tutto e si accusano le coppie di carte basse).
  * Logica pura e immutabile.
  */
 import { mulberry32 } from '@/features/game/engine/rng';
@@ -25,7 +25,7 @@ export interface ScopaMove {
 export interface ScopaLastMove extends ScopaMove {
   player: number;
   scopa: boolean;
-  /** Presa di tutta la tavola con l'asso (Scopa d'accusa). */
+  /** Presa di tutta la tavola con l'asso (Scopa accusa). */
   aceSweep?: boolean;
 }
 
@@ -35,7 +35,7 @@ export interface ScopaHandResult {
   settebello: number;
   primiera: number[];
   scope: number[];
-  /** Punti degli accusi (Scopa d'accusa). */
+  /** Punti degli accusi (Scopa accusa). */
   accusi: number[];
   /** Punti fatti nella smazzata, per squadra. */
   points: number[];
@@ -132,7 +132,7 @@ function deal(s: ScopaState): ScopaState {
   };
 }
 
-// ---------- Accusi (Scopa d'accusa) ----------
+// ---------- Accusi (Scopa accusa) ----------
 
 const LOW = [1, 2, 3];
 

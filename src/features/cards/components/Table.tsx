@@ -77,11 +77,11 @@ function BackFan({ count, width = 30 }: { count: number; width?: number }) {
 /** Tresette in due: le carte appena pescate, mostrate a tutti per qualche istante. */
 function DrawsBanner({ names, draws }: { names: string[]; draws: Play[] }) {
   return (
-    <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-black/25 px-3 py-1.5">
+    <View className="flex-row flex-wrap items-center justify-center gap-4 rounded-3xl bg-black/40 px-5 py-2.5">
       {draws.map((d) => (
-        <View key={d.card} className="flex-row items-center gap-1">
-          <AppText className="text-xs font-semibold text-white">{d.player === 0 ? 'Peschi' : `${names[d.player]} pesca`}</AppText>
-          <PlayingCard card={d.card} width={22} />
+        <View key={d.card} className="flex-row items-center gap-2">
+          <AppText className="text-base font-bold text-white">{d.player === 0 ? 'Peschi' : `${names[d.player]} pesca`}</AppText>
+          <PlayingCard card={d.card} width={36} />
         </View>
       ))}
     </View>
@@ -165,13 +165,13 @@ export function TrickTable({
   }
   else if (state.phase === 'playing') status = `Tocca a ${names[state.turn]}…`;
 
-  // Tresette in due: le carte appena pescate restano visibili per 2 secondi.
+  // Tresette in due: le carte appena pescate restano visibili per 4 secondi.
   const drawsKey = (state.lastDraws ?? []).length > 0 ? `${state.handNo}-${state.stock.length}` : null;
   const [visibleDraws, setVisibleDraws] = useState<string | null>(null);
   useEffect(() => {
     if (!drawsKey) return;
     setVisibleDraws(drawsKey);
-    const t = setTimeout(() => setVisibleDraws((k) => (k === drawsKey ? null : k)), 2000);
+    const t = setTimeout(() => setVisibleDraws((k) => (k === drawsKey ? null : k)), 4000);
     return () => clearTimeout(t);
   }, [drawsKey]);
   const showDraws = drawsKey !== null && visibleDraws === drawsKey;
@@ -234,16 +234,16 @@ const ACCUSO_LABEL: Record<TresetteAccuso['kind'], string> = { napoletana: 'napo
 /** Tresette: accusi fatti alla distribuzione. */
 function TresetteAccusiBanner({ names, accusi }: { names: string[]; accusi: TresetteAccuso[] }) {
   return (
-    <View className="mt-1 gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+    <View className="mt-1 gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
       {accusi.map((a) => (
-        <View key={a.player + a.cards.join()} className="flex-row items-center gap-1.5">
-          <AppText className="text-xs font-bold text-black">
+        <View key={a.player + a.cards.join()} className="flex-row items-center gap-2">
+          <AppText className="text-base font-bold text-black">
             {a.player === 0 ? 'Accusi' : `${names[a.player]} accusa`} {ACCUSO_LABEL[a.kind]}
           </AppText>
           {a.cards.map((c) => (
-            <PlayingCard key={c} card={c} width={18} />
+            <PlayingCard key={c} card={c} width={28} />
           ))}
-          <AppText className="text-xs font-bold text-black">+{a.points}</AppText>
+          <AppText className="text-base font-extrabold text-black">+{a.points}</AppText>
         </View>
       ))}
     </View>
@@ -283,13 +283,13 @@ function SwapBanner({ names, state }: { names: string[]; state: TrickState }) {
 /** 151: accuse Re+Cavallo appena fatte. */
 function MarriageBanner({ names, state }: { names: string[]; state: TrickState }) {
   return (
-    <View className="gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+    <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
       {(state.lastMarriages ?? []).map((m) => (
-        <View key={m.player + m.suit} className="flex-row items-center gap-1.5">
-          <AppText className="text-xs font-bold text-black">{m.player === 0 ? 'Accusi' : `${names[m.player]} accusa`}</AppText>
-          <PlayingCard card={`10${m.suit}`} width={20} />
-          <PlayingCard card={`9${m.suit}`} width={20} />
-          <AppText className="text-xs font-bold text-black">
+        <View key={m.player + m.suit} className="flex-row items-center gap-2">
+          <AppText className="text-base font-bold text-black">{m.player === 0 ? 'Accusi' : `${names[m.player]} accusa`}</AppText>
+          <PlayingCard card={`10${m.suit}`} width={28} />
+          <PlayingCard card={`9${m.suit}`} width={28} />
+          <AppText className="text-base font-extrabold text-black">
             +{m.points}
             {m.points === 40 ? ' (briscola)' : ''}
           </AppText>
@@ -301,14 +301,14 @@ function MarriageBanner({ names, state }: { names: string[]; state: TrickState }
 
 /** Mazzo da cui si pesca, con la briscola scoperta sotto (se c'è). `small`: per il tavolo a quattro. */
 function StockPile({ stock, trump, small }: { stock: number; trump: Card | null; small?: boolean }) {
-  const w = small ? 32 : 46;
+  const w = small ? 40 : 56;
   if (!trump) {
     // Tresette in due: solo il mazzo coperto
     if (stock === 0) return null;
     return (
       <View className="items-center gap-1">
-        <PlayingCard faceDown width={w} />
-        <AppText className="text-[11px] font-semibold text-white">Mazzo {stock}</AppText>
+        <PlayingCard faceDown width={56} />
+        <AppText className="text-xs font-semibold text-white">Mazzo {stock}</AppText>
       </View>
     );
   }
@@ -326,10 +326,10 @@ function StockPile({ stock, trump, small }: { stock: number; trump: Card | null;
           className="items-center justify-center rounded-xl bg-black/20"
           style={{ width: w * 1.2, height: w * 1.4 }}
         >
-          <SuitIcon suit={suitOf(trump)} size={small ? 22 : 30} />
+          <SuitIcon suit={suitOf(trump)} size={small ? 28 : 38} />
         </View>
       )}
-      <AppText className="text-[11px] font-semibold text-white">
+      <AppText className="text-xs font-semibold text-white">
         {stock > 0 ? `Mazzo ${stock}` : 'Briscola'}
       </AppText>
     </View>
@@ -506,15 +506,21 @@ export function ScopaTable({
               <AccusiBanner names={names} accusi={accusi} />
             )}
             {lm && <LastMove names={names} move={lm} />}
-            {state.stock.length > 0 && (
-              <AppText className="text-[11px] font-semibold text-white/80">Mazzo: {state.stock.length} carte</AppText>
-            )}
-            <SeatLabel
-              name={state.numPlayers === 4 ? 'Noi' : names[0]}
-              cards={state.hands[0].length}
-              active={active(0)}
-              extra={captureInfo(scopaTeam(0))}
-            />
+            <View className="flex-row items-center gap-3">
+              {/* mazzo da cui si distribuiscono le carte (Scopa e Scopa accusa) */}
+              {state.stock.length > 0 && (
+                <View className="items-center gap-0.5">
+                  <PlayingCard faceDown width={40} />
+                  <AppText className="text-xs font-semibold text-white">Mazzo {state.stock.length}</AppText>
+                </View>
+              )}
+              <SeatLabel
+                name={state.numPlayers === 4 ? 'Noi' : names[0]}
+                cards={state.hands[0].length}
+                active={active(0)}
+                extra={captureInfo(scopaTeam(0))}
+              />
+            </View>
           </View>
         </View>
         {scopaGhost}
@@ -573,16 +579,16 @@ function LastMove({ names, move }: { names: string[]; move: NonNullable<ScopaSta
   );
 }
 
-/** Accusi della distribuzione appena fatta (Scopa d'accusa). */
+/** Accusi della distribuzione appena fatta (Scopa accusa). */
 function AccusiBanner({ names, accusi }: { names: string[]; accusi: Accuso[] }) {
   return (
-    <View className="gap-1 rounded-2xl bg-amber-400/90 px-3 py-1.5">
+    <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
       {accusi.map((a, i) => (
-        <View key={i} className="flex-row items-center gap-1.5">
-          <AppText className="text-xs font-bold text-black">{a.player === 0 ? 'Tu' : names[a.player]} accusa</AppText>
-          <PlayingCard card={a.cards[0]} width={20} />
-          <PlayingCard card={a.cards[1]} width={20} />
-          <AppText className="text-xs font-bold text-black">+{ACCUSO_POINTS}</AppText>
+        <View key={i} className="flex-row items-center gap-2">
+          <AppText className="text-base font-bold text-black">{a.player === 0 ? 'Tu' : names[a.player]} accusa</AppText>
+          <PlayingCard card={a.cards[0]} width={28} />
+          <PlayingCard card={a.cards[1]} width={28} />
+          <AppText className="text-base font-extrabold text-black">+{ACCUSO_POINTS}</AppText>
         </View>
       ))}
     </View>

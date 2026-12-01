@@ -122,7 +122,7 @@ function cardValue(c: Card): number {
 function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null): number {
   const accusa = s.game === 'scopa-accusa';
   let score = 0;
-  // Nella Scopa d'accusa l'asso è prezioso: conviene non sprecarlo calandolo.
+  // Nella Scopa accusa l'asso è prezioso: conviene non sprecarlo calandolo.
   if (accusa && rankOf(m.card) === 1 && !m.take.length) score -= 2;
   let tableAfter: Card[];
   if (m.take.length) {
@@ -151,7 +151,7 @@ function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null)
     }
     score -= 9 * prob;
   }
-  // Scopa d'accusa: l'avversario con un asso può prendere tutta la tavola (se non c'è un asso).
+  // Scopa accusa: l'avversario con un asso può prendere tutta la tavola (se non c'è un asso).
   if (accusa && !tableAfter.some((c) => rankOf(c) === 1)) {
     const aces = unseen ? unseen.filter((c) => rankOf(c) === 1).length : 2;
     const u = Math.max(unseen?.length ?? 20, 1);

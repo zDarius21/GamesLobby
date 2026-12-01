@@ -20,7 +20,7 @@ import { scala40AiDraw, scala40AiPlay } from '../engine/scala40Ai';
 import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, nextScopaHand } from '../engine/scopa';
 import { chooseScopaMove } from '../engine/scopaAi';
 
-describe("scopa d'accusa", () => {
+describe('scopa accusa', () => {
   it('riconosce gli accusi', () => {
     expect(isAccuso('1D', '1C')).toBe(true);
     expect(isAccuso('2D', '3D')).toBe(true);

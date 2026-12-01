@@ -39,7 +39,7 @@ Gioca contro il computer o online con gli amici.
 | 🃏 **Briscola** | italiane | 2 | classica a 3 carte, 120 punti |
 | 👑 **151** | italiane | 2 | briscola a 5 carte con accusa Re + Cavallo (20, 40 se di briscola), si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
-| 📣 **Scopa d'accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto |
+| 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto |
 | 👥 **Scopone scientifico** | italiane | 4 a coppie | 10 carte a testa, tavola vuota |
 | 3️⃣ **Tresette** | italiane | 4 a coppie | obbligo di rispondere al seme, ai 21 |
 | ⬇️ **Tresette a perdere** | italiane | 4 | vince chi fa meno punti; l'asso di bastoni vale 11, cappotto |
