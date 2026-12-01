@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { MiniFlag } from '@/features/flags/components';
 import { COUNTRIES } from '@/features/flags/countries';
-import { MAX_GUESSES, todayKey } from '@/features/flags/engine';
+import { FLAGS_TITLE, MAX_GUESSES, todayKey } from '@/features/flags/engine';
 import { dailyDone, useFlagStore } from '@/features/flags/store';
 import { AppText, Screen } from '@/ui/components';
 import { GameHeader } from '@/ui/GameHeader';
@@ -34,7 +34,7 @@ export default function FlagsHome() {
 
   return (
     <Screen scroll>
-      <GameHeader title="Bandiere" subtitle={`Indovina lo stato dalla bandiera nascosta · ${COUNTRIES.length} stati`} />
+      <GameHeader title={FLAGS_TITLE} subtitle={`Indovina lo stato dalla bandiera nascosta · ${COUNTRIES.length} stati`} />
 
       <View className="mb-6 flex-row justify-center gap-2">
         {PREVIEW.map((c) => (

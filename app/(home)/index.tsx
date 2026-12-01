@@ -57,8 +57,8 @@ export default function LobbyScreen() {
       />
       <View className="mt-3">
         <GameTile
-          name="Bandiere"
-          tagline="Indovina lo stato dalla bandiera nascosta"
+          name="Indovina la bandiera"
+          tagline="Scopri la bandiera a poco a poco e indovina lo stato"
           icon="flag-variant"
           color="#0d9488"
           inProgress={flagDaily?.day === todayKey() && flagDaily.status === 'playing' && flagDaily.guesses.length > 0}

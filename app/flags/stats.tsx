@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { MAX_GUESSES } from '@/features/flags/engine';
+import { FLAGS_TITLE, MAX_GUESSES } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { StatTile } from '@/features/stats/StatTile';
 import { AppText, Card, Screen, SegmentedControl } from '@/ui/components';
@@ -15,7 +15,7 @@ export default function FlagsStatsScreen() {
     <Screen scroll>
       <View className="pb-4 pt-8">
         <AppText variant="title">Statistiche</AppText>
-        <AppText variant="caption">Bandiere · salvate su questo telefono</AppText>
+        <AppText variant="caption">{FLAGS_TITLE} · salvate su questo telefono</AppText>
       </View>
       <View className="mb-4">
         <SegmentedControl

@@ -1,9 +1,11 @@
 /**
- * Bandiere: indovina lo stato dalla bandiera nascosta.
+ * Indovina la bandiera: indovina lo stato dalla bandiera nascosta.
  *
- * La bandiera è coperta da una griglia di caselle. A ogni tentativo sbagliato:
- * - si scoprono le caselle in cui la bandiera provata ha lo stesso colore di quella nascosta (nello stesso punto);
- * - si scoprono anche un paio di caselle a caso, così si va sempre avanti;
+ * La bandiera è coperta da una griglia di caselle: all'inizio se ne vede solo un quadratino.
+ * A ogni tentativo sbagliato:
+ * - si scoprono alcune (poche) caselle in cui la bandiera provata ha lo stesso colore di quella nascosta,
+ *   nello stesso punto;
+ * - se ne scopre anche una a caso, così si va sempre avanti;
  * - si vedono distanza e direzione dallo stato provato a quello da indovinare.
  */
 import { hashString, mulberry32 } from '@/features/game/engine/rng';
@@ -11,8 +13,14 @@ import { COUNTRIES, Country, GRID_COLS, GRID_ROWS } from './countries';
 
 export const MAX_GUESSES = 6;
 export const CELLS = GRID_COLS * GRID_ROWS;
-/** Caselle scoperte a caso a ogni tentativo sbagliato. */
-export const RANDOM_REVEAL = 2;
+/** Nome del gioco. */
+export const FLAGS_TITLE = 'Indovina la bandiera';
+/** All'inizio si vede un quadratino di 2×2 caselle (un decimo della bandiera). */
+export const START_BLOCK = 2;
+/** A ogni tentativo sbagliato: al massimo tante caselle dello stesso colore… */
+export const COLOR_REVEAL = 3;
+/** …più tante caselle a caso. */
+export const RANDOM_REVEAL = 1;
 
 export type FlagMode = 'daily' | 'free';
 
@@ -154,7 +162,27 @@ export function newFlagGame(mode: FlagMode, seed: number, opts: { day?: string; 
     do target = COUNTRIES[Math.floor(rng() * COUNTRIES.length)].code;
     while (target === opts.avoid && COUNTRIES.length > 1);
   }
-  return { mode, day: mode === 'daily' ? (opts.day ?? todayKey()) : undefined, target, guesses: [], revealed: [], status: 'playing', seed };
+  const day = mode === 'daily' ? (opts.day ?? todayKey()) : undefined;
+  // la sfida del giorno parte uguale per tutti (stesso quadratino scoperto)
+  const s = day ? hashString(`bandiera:${day}`) : seed;
+  return { mode, day, target, guesses: [], revealed: startBlock(s), status: 'playing', seed: s };
+}
+
+/** Quadratino scoperto all'inizio, in un punto a caso. */
+function startBlock(seed: number): number[] {
+  const rng = mulberry32((seed ^ 0x51a7) >>> 0);
+  const c0 = Math.floor(rng() * (GRID_COLS - START_BLOCK + 1));
+  const r0 = Math.floor(rng() * (GRID_ROWS - START_BLOCK + 1));
+  const out: number[] = [];
+  for (let r = r0; r < r0 + START_BLOCK; r++) for (let c = c0; c < c0 + START_BLOCK; c++) out.push(r * GRID_COLS + c);
+  return out;
+}
+
+/** Prende `k` elementi a caso da `arr` (lo modifica). */
+function take(arr: number[], k: number, rng: () => number): number[] {
+  const out: number[] = [];
+  while (out.length < k && arr.length) out.push(arr.splice(Math.floor(rng() * arr.length), 1)[0]);
+  return out;
 }
 
 /** Prova uno stato. Restituisce la partita aggiornata oppure un messaggio d'errore. */
@@ -168,13 +196,14 @@ export function guessFlag(g: FlagGame, code: string): FlagGame | string {
   }
   const target = countryOf(g.target);
   const revealed = new Set(g.revealed);
-  for (const i of colorMatches(target, countryOf(code))) revealed.add(i);
-  // qualche casella a caso tra quelle ancora coperte (sempre le stesse per la stessa partita)
-  const rng = mulberry32((g.seed ^ hashString(`${g.target}:${guesses.length}`)) >>> 0);
+  // sempre le stesse caselle per la stessa partita e lo stesso tentativo
+  const rng = mulberry32((g.seed ^ hashString(`${g.target}:${code}:${guesses.length}`)) >>> 0);
+  // poche caselle dello stesso colore tra quelle ancora coperte…
+  const fresh = colorMatches(target, countryOf(code)).filter((i) => !revealed.has(i));
+  for (const i of take(fresh, COLOR_REVEAL, rng)) revealed.add(i);
+  // …e una a caso
   const covered = Array.from({ length: CELLS }, (_, i) => i).filter((i) => !revealed.has(i));
-  for (let k = 0; k < RANDOM_REVEAL && covered.length; k++) {
-    revealed.add(covered.splice(Math.floor(rng() * covered.length), 1)[0]);
-  }
+  for (const i of take(covered, RANDOM_REVEAL, rng)) revealed.add(i);
   const lost = guesses.length >= MAX_GUESSES;
   return {
     ...g,
@@ -198,6 +227,6 @@ export function shareText(g: FlagGame): string {
     const p = proximity(countryOf(code), target);
     return p >= 90 ? '🟨' : p >= 70 ? '🟧' : '⬛';
   });
-  const head = g.mode === 'daily' ? `Bandiere del ${g.day}` : 'Bandiere';
+  const head = g.mode === 'daily' ? `${FLAGS_TITLE} del ${g.day}` : FLAGS_TITLE;
   return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_GUESSES}\n${rows.join('')}`;
 }

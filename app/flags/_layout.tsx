@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import { useTheme } from '@/ui/theme';
 
-/** Menu delle Bandiere: stesse schede e stesso stile degli altri giochi. */
+/** Menu di Indovina la bandiera: stesse schede e stesso stile degli altri giochi. */
 export default function FlagsTabs() {
   const { colors } = useTheme();
   return (

@@ -1,4 +1,4 @@
-/** Bandiere: partite (del giorno e allenamento) e statistiche, salvate sul telefono. */
+/** Indovina la bandiera: partite (del giorno e allenamento) e statistiche, salvate sul telefono. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';

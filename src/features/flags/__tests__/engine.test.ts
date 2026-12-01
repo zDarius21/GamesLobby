@@ -2,6 +2,7 @@ import { COUNTRIES, FLAG_IMAGES } from '../countries';
 import {
   bearing,
   CELLS,
+  COLOR_REVEAL,
   colorMatches,
   countryOf,
   dailyTarget,
@@ -16,6 +17,7 @@ import {
   proximity,
   RANDOM_REVEAL,
   shareText,
+  START_BLOCK,
   suggest,
 } from '../engine';
 
@@ -95,13 +97,35 @@ describe('partita', () => {
     expect(g.revealed).toHaveLength(CELLS);
   });
 
-  it('tentativo sbagliato: si scoprono i colori uguali e qualche casella a caso', () => {
-    const g = guessFlag(game('fr'), 'it') as FlagGame;
+  it("all'inizio si vede solo un quadratino", () => {
+    const g = newFlagGame('free', 7);
+    expect(g.revealed).toHaveLength(START_BLOCK * START_BLOCK);
+    const cols = new Set(g.revealed.map((i) => i % 8));
+    const rows = new Set(g.revealed.map((i) => Math.floor(i / 8)));
+    expect(cols.size).toBe(START_BLOCK);
+    expect(rows.size).toBe(START_BLOCK);
+    // la sfida del giorno parte uguale per tutti
+    expect(newFlagGame('daily', 1, { day: '2026-12-01' }).revealed).toEqual(newFlagGame('daily', 2, { day: '2026-12-01' }).revealed);
+  });
+
+  it('tentativo sbagliato: si scopre poco (qualche casella dello stesso colore e una a caso)', () => {
+    const start = game('fr');
+    const g = guessFlag(start, 'it') as FlagGame;
     expect(g.status).toBe('playing');
-    const matches = colorMatches(countryOf('fr'), countryOf('it'));
-    for (const i of matches) expect(g.revealed).toContain(i);
-    expect(g.revealed.length).toBe(matches.length + RANDOM_REVEAL);
+    const before = new Set(start.revealed);
+    const added = g.revealed.filter((i) => !before.has(i));
+    const fresh = colorMatches(countryOf('fr'), countryOf('it')).filter((i) => !before.has(i));
+    expect(added).toHaveLength(Math.min(COLOR_REVEAL, fresh.length) + RANDOM_REVEAL);
+    expect(added.filter((i) => fresh.includes(i)).length).toBeGreaterThanOrEqual(Math.min(COLOR_REVEAL, fresh.length));
     expect(guessFlag(g, 'it')).toBe("L'hai già provato");
+  });
+
+  it('anche dopo 5 errori la bandiera resta in buona parte coperta', () => {
+    let g: FlagGame = game('jp');
+    for (const c of ['it', 'fr', 'de', 'es', 'pt']) g = guessFlag(g, c) as FlagGame;
+    expect(g.status).toBe('playing');
+    expect(g.revealed.length).toBeLessThanOrEqual(START_BLOCK * START_BLOCK + 5 * (COLOR_REVEAL + RANDOM_REVEAL));
+    expect(g.revealed.length).toBeLessThan(CELLS);
   });
 
   it(`dopo ${MAX_GUESSES} errori è persa`, () => {

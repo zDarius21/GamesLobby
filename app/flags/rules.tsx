@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { MAX_GUESSES, RANDOM_REVEAL } from '@/features/flags/engine';
+import { COLOR_REVEAL, FLAGS_TITLE, MAX_GUESSES, RANDOM_REVEAL, START_BLOCK } from '@/features/flags/engine';
 import { AppText, Card, Screen } from '@/ui/components';
 
 const RULES: { title: string; body: string }[] = [
@@ -9,7 +9,7 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: 'La bandiera nascosta',
-    body: `All'inizio la bandiera è coperta da caselle. A ogni tentativo sbagliato si scoprono le caselle in cui la bandiera che hai provato ha lo stesso colore di quella nascosta, nello stesso punto, e in più ${RANDOM_REVEAL} caselle a caso.`,
+    body: `All'inizio la bandiera è coperta da caselle e se ne vede solo un quadratino (${START_BLOCK}×${START_BLOCK}). A ogni tentativo sbagliato si scoprono fino a ${COLOR_REVEAL} caselle in cui la bandiera che hai provato ha lo stesso colore di quella nascosta, nello stesso punto, e in più ${RANDOM_REVEAL === 1 ? 'una casella' : `${RANDOM_REVEAL} caselle`} a caso.`,
   },
   {
     title: 'Indizi',
@@ -30,7 +30,7 @@ export default function FlagsRulesScreen() {
     <Screen scroll>
       <View className="pb-4 pt-8">
         <AppText variant="title">Regole</AppText>
-        <AppText variant="caption">Bandiere</AppText>
+        <AppText variant="caption">{FLAGS_TITLE}</AppText>
       </View>
       <View className="gap-3">
         {RULES.map((r) => (
