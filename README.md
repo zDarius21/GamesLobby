@@ -81,7 +81,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Mazzi Napoletane o Piacentine** a scelta.
 - **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
   a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
-- Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline.
+- Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
+  vince parte un urlo a sorpresa a tutto volume con vibrazioni (`expo-audio`; si spegne dal profilo).
 
 ## Come funziona l'online
 

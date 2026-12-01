@@ -28,6 +28,14 @@
       "expo-secure-store",
       "expo-apple-authentication",
       "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-web-browser",
       [
         "expo-image-picker",

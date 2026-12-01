@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
 import { BADGES } from '@/features/badges/catalog';
 import { myBadges } from '@/features/daily/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
+import { useJumpscarePrefs } from '@/features/game/jumpscare';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
 import { ThemePreference, useTheme } from '@/ui/theme';
@@ -151,6 +152,11 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
       />
 
       <AppText variant="heading" className="mb-3 mt-8">
+        Sudoku
+      </AppText>
+      <JumpscareRow />
+
+      <AppText variant="heading" className="mb-3 mt-8">
         Carte italiane
       </AppText>
       <DeckPicker />
@@ -164,6 +170,24 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         <Button title="Esci" variant="danger" icon="log-out-outline" onPress={confirmSignOut} className="mt-8" />
       )}
     </Screen>
+  );
+}
+
+/** Interruttore dell'urlo a sorpresa quando si vince a Sudoku. */
+function JumpscareRow() {
+  const enabled = useJumpscarePrefs((p) => p.enabled);
+  const setEnabled = useJumpscarePrefs((p) => p.setEnabled);
+  return (
+    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
+      <Ionicons name="volume-high-outline" size={22} color="#f59e0b" />
+      <View className="flex-1">
+        <AppText className="font-semibold">Urlo a sorpresa quando vinci</AppText>
+        <AppText variant="caption" className="text-sm">
+          A tutto volume, anche col telefono in silenzioso (iPhone)
+        </AppText>
+      </View>
+      <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel="Urlo a sorpresa quando vinci a Sudoku" />
+    </View>
   );
 }
 
