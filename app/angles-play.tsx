@@ -147,7 +147,10 @@ export default function AnglesPlayScreen() {
                 <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{g}°</Text>
                 <Ionicons name={h === 'ok' ? 'checkmark' : h === 'up' ? 'arrow-up' : 'arrow-down'} size={18} color="#fff" />
               </View>
-              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>{closeness(g, game.angle)}%</Text>
+              {/* la vicinanza serve solo per i tentativi sbagliati */}
+              {h !== 'ok' && (
+                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>{closeness(g, game.angle)}%</Text>
+              )}
             </Animated.View>
           );
         })}

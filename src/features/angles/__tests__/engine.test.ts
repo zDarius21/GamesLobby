@@ -28,8 +28,12 @@ describe("indovina l'angolo", () => {
   it('indizi: più alto, più basso, giusto entro la tolleranza', () => {
     expect(hintFor(40, 72)).toBe('up');
     expect(hintFor(100, 72)).toBe('down');
-    expect(hintFor(72 + TOLERANCE, 72)).toBe('ok');
-    expect(hintFor(72 - TOLERANCE - 1, 72)).toBe('up');
+    expect(TOLERANCE).toBe(0);
+    expect(hintFor(72, 72)).toBe('ok');
+    // bisogna essere esatti: anche 1° di differenza non basta
+    expect(hintFor(73, 72)).toBe('down');
+    expect(hintFor(71, 72)).toBe('up');
+    expect(hintFor(240, 230)).toBe('down');
     expect(closeness(72, 72)).toBe(100);
     expect(closeness(252, 72)).toBe(0);
   });
@@ -41,9 +45,11 @@ describe("indovina l'angolo", () => {
     g = guessAngle(g, 90) as AngleGame;
     expect(g.status).toBe('playing');
     expect(guessAngle(g, 90)).toBe("L'hai già provato");
-    g = guessAngle(g, 137) as AngleGame;
+    g = guessAngle(g, 136) as AngleGame;
+    expect(g.status).toBe('playing');
+    g = guessAngle(g, 135) as AngleGame;
     expect(g.status).toBe('won');
-    expect(angleShareText(g)).toContain('2/4');
+    expect(angleShareText(g)).toContain('3/4');
   });
 
   it(`persa dopo ${MAX_ANGLE_GUESSES} tentativi lontani, o arrendendosi`, () => {

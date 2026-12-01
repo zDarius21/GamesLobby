@@ -20,7 +20,7 @@ export default function AnglesHome() {
     <Screen scroll>
       <GameHeader
         title={ANGLE_TITLE}
-        subtitle={`Quanti gradi? ${MAX_ANGLE_GUESSES} tentativi, vinci se sbagli al massimo di ${TOLERANCE}°`}
+        subtitle={`Quanti gradi esattamente? ${MAX_ANGLE_GUESSES} tentativi${TOLERANCE ? `, margine ±${TOLERANCE}°` : ''}`}
       />
       <View className="mb-6 items-center">
         <AngleFigure angle={72} rotation={18} guesses={[]} size={150} showValue />

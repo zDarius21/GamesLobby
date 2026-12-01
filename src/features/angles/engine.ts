@@ -1,14 +1,14 @@
 /**
  * Indovina l'angolo: si vede un angolo disegnato (ruotato a caso) e bisogna dire quanti gradi è ampio.
- * A ogni tentativo si sa se serve un numero più alto o più basso; si vince arrivando entro TOLERANCE gradi.
+ * A ogni tentativo si sa se serve un numero più alto o più basso; si vince solo con il valore esatto.
  */
 import { hashString, mulberry32 } from '@/features/game/engine/rng';
 import { PuzzleMode, todayKey } from '@/features/puzzle/stats';
 
 export const ANGLE_TITLE = "Indovina l'angolo";
 export const MAX_ANGLE_GUESSES = 4;
-/** Si vince sbagliando al massimo di tanti gradi. */
-export const TOLERANCE = 2;
+/** Si vince sbagliando al massimo di tanti gradi (0 = bisogna dire il valore esatto). */
+export const TOLERANCE = 0;
 export const MIN_ANGLE = 5;
 export const MAX_ANGLE = 355;
 

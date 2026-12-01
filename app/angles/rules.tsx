@@ -4,7 +4,7 @@ import { PuzzleRulesScreen } from '@/features/puzzle/components';
 const RULES = [
   {
     title: 'Scopo',
-    body: `Indovinare l'ampiezza in gradi dell'angolo disegnato (da ${MIN_ANGLE}° a ${MAX_ANGLE}°, anche più di un angolo piatto) in al massimo ${MAX_ANGLE_GUESSES} tentativi. Si vince sbagliando al massimo di ${TOLERANCE}°.`,
+    body: `Indovinare l'ampiezza in gradi dell'angolo disegnato (da ${MIN_ANGLE}° a ${MAX_ANGLE}°, anche più di un angolo piatto) in al massimo ${MAX_ANGLE_GUESSES} tentativi. ${TOLERANCE ? `Si vince sbagliando al massimo di ${TOLERANCE}°.` : 'Bisogna dire il valore esatto: anche 1° di differenza non basta.'}`,
   },
   {
     title: 'Il disegno',
