@@ -62,6 +62,8 @@ export interface ScopaState {
   dealer: number;
   lastTaker: number | null;
   lastMove: ScopaLastMove | null;
+  /** Ultima presa della smazzata (per poterla rivedere), null se ancora nessuna. */
+  lastCapture?: ScopaLastMove | null;
   phase: 'playing' | 'handOver' | 'gameOver';
   handNo: number;
   scores: number[];
@@ -127,6 +129,7 @@ function deal(s: ScopaState): ScopaState {
     turn: first,
     lastTaker: null,
     lastMove: null,
+    lastCapture: null,
     phase: 'playing',
     handNo,
   };
@@ -231,6 +234,7 @@ export function applyScopaMove(s: ScopaState, player: number, move: ScopaMove): 
     scope,
     lastTaker,
     lastMove: { ...move, player, scopa: isScopa, aceSweep },
+    lastCapture: move.take.length ? { ...move, player, scopa: isScopa, aceSweep } : s.lastCapture ?? null,
     turn: (player + 1) % s.numPlayers,
   };
 

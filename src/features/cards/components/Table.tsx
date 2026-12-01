@@ -1,5 +1,6 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand, suitOf } from '../engine/deck';
@@ -71,6 +72,65 @@ function BackFan({ count, width = 30 }: { count: number; width?: number }) {
         </FlyIn>
       ))}
     </View>
+  );
+}
+
+/**
+ * Tasto in alto a sinistra sul tavolo per rivedere l'ultima presa: apre una finestra con le carte
+ * (evidenziata quella di chi ha preso / la carta giocata). Si chiude toccando ovunque.
+ */
+function LastCaptureButton({
+  title,
+  items,
+  footer,
+}: {
+  title: string;
+  items: { card: Card; label: string; highlighted?: boolean }[];
+  footer?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const cardW = items.length > 5 ? 46 : 58;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Vedi l'ultima presa"
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        style={{ position: 'absolute', left: 0, top: 4, zIndex: 10 }}
+        className="flex-row items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 active:opacity-70"
+      >
+        <Ionicons name="eye-outline" size={16} color="#fff" />
+        <AppText className="text-xs font-semibold text-white">Ultima presa</AppText>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Chiudi"
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        >
+          <View
+            className="items-center gap-3 rounded-3xl px-5 py-4"
+            style={{ backgroundColor: '#065f46', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
+          >
+            <AppText className="text-center text-base font-bold text-white">{title}</AppText>
+            <View className="flex-row flex-wrap justify-center gap-3">
+              {items.map((it) => (
+                <View key={it.card} className="items-center gap-1">
+                  <PlayingCard card={it.card} width={cardW} highlighted={it.highlighted} />
+                  <AppText className="text-xs font-semibold text-white/85" numberOfLines={1}>
+                    {it.label}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+            {footer && <AppText className="text-sm font-extrabold text-amber-300">{footer}</AppText>}
+            <AppText className="text-[11px] text-white/60">Tocca per chiudere</AppText>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -189,9 +249,23 @@ export function TrickTable({
       : null,
   );
 
+  const lastTrickWinner = state.lastTrickWinner;
+  const lastTrickView =
+    state.lastTrick && lastTrickWinner !== null ? (
+      <LastCaptureButton
+        title={lastTrickWinner === 0 ? "Ultima presa: l'hai presa tu" : `Ultima presa: l'ha presa ${names[lastTrickWinner]}`}
+        items={state.lastTrick.map((t) => ({
+          card: t.card,
+          label: t.player === 0 ? 'Tu' : names[t.player],
+          highlighted: t.player === lastTrickWinner,
+        }))}
+      />
+    ) : null;
+
   return (
     <View className="flex-1 items-center">
       <Felt>
+        {lastTrickView}
         {state.numPlayers === 2 ? (
           <View className="flex-1 items-center justify-between py-3">
             <View className="items-center gap-2">
@@ -451,9 +525,23 @@ export function ScopaTable({
       : null,
   );
 
+  const lc = state.lastCapture;
+  const lcWho = lc ? (lc.player === 0 ? 'Tu' : names[lc.player]) : '';
+  const lastCaptureView = lc ? (
+    <LastCaptureButton
+      title={lc.player === 0 ? "Ultima presa: l'hai fatta tu" : `Ultima presa: l'ha fatta ${lcWho}`}
+      items={[
+        { card: lc.card, label: `${lcWho} gioca`, highlighted: true },
+        ...lc.take.map((c) => ({ card: c, label: 'presa' })),
+      ]}
+      footer={lc.scopa ? 'SCOPA!' : lc.aceSweep ? "L'asso piglia tutto" : undefined}
+    />
+  ) : null;
+
   return (
     <View className="flex-1 items-center">
       <Felt>
+        {lastCaptureView}
         <View className="flex-1 justify-between py-3">
           {state.numPlayers === 2 ? (
             <View className="items-center gap-2">

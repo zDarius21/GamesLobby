@@ -70,6 +70,7 @@ export function viewFor(state: CardState, seat: number): CardState {
         dealer: P(s.dealer),
         lastTaker: s.lastTaker === null ? null : P(s.lastTaker),
         lastMove: s.lastMove && { ...s.lastMove, player: P(s.lastMove.player) },
+        lastCapture: s.lastCapture && { ...s.lastCapture, player: P(s.lastCapture.player) },
         scores: rotTeams(s.scores),
         lastHand: h && {
           ...h,

@@ -1293,6 +1293,7 @@ function deal3(s) {
     turn: first,
     lastTaker: null,
     lastMove: null,
+    lastCapture: null,
     phase: "playing",
     handNo
   };
@@ -1376,6 +1377,7 @@ function applyScopaMove(s, player, move) {
     scope,
     lastTaker,
     lastMove: { ...move, player, scopa: isScopa, aceSweep },
+    lastCapture: move.take.length ? { ...move, player, scopa: isScopa, aceSweep } : s.lastCapture ?? null,
     turn: (player + 1) % s.numPlayers
   };
   if (hands.every((h) => h.length === 0)) {
@@ -2274,6 +2276,7 @@ function viewFor(state, seat) {
         dealer: P(s.dealer),
         lastTaker: s.lastTaker === null ? null : P(s.lastTaker),
         lastMove: s.lastMove && { ...s.lastMove, player: P(s.lastMove.player) },
+        lastCapture: s.lastCapture && { ...s.lastCapture, player: P(s.lastCapture.player) },
         scores: rotTeams(s.scores),
         lastHand: h && {
           ...h,

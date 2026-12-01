@@ -332,3 +332,23 @@ describe('Tresette in 2: carte pescate mostrate', () => {
     expect(v.hands[1]).not.toContain(oppDraw); // la mano resta coperta, la carta nota è in `shown`
   });
 });
+
+describe('Scopa: ultima presa', () => {
+  it("ricorda l'ultima presa anche quando dopo si cala una carta", () => {
+    let s = createScopaGame('scopa', 4);
+    const rng = mulberry32(4);
+    let lastSeen: unknown = null;
+    for (let k = 0; k < 40 && s.phase === 'playing'; k++) {
+      const m = chooseScopaMove(s, s.turn, 'medium', rng);
+      const player = s.turn;
+      s = applyScopaMove(s, player, m);
+      if (m.take.length) {
+        expect(s.lastCapture).toMatchObject({ card: m.card, take: m.take, player });
+        lastSeen = s.lastCapture;
+      } else if (s.phase === 'playing' && s.handNo === 1) {
+        expect(s.lastCapture ?? null).toEqual(lastSeen);
+      }
+    }
+    expect(lastSeen).not.toBeNull();
+  });
+});
