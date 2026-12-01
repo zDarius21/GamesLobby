@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import type { CardGameId } from '@/features/cards/engine/deck';
 import { isCardGameId } from '@/features/cards/catalog';
 import { CardGameContext } from '@/features/cards/GameContext';
+import { hasOnline } from '@/features/cards/engine/auto';
 import { useTheme } from '@/ui/theme';
 
 /** Menu di un gioco di carte: stesse schede e stesso stile del menu del Sudoku. */
@@ -37,6 +38,8 @@ export default function CardGameTabs() {
       <Tabs.Screen
         name="online"
         options={{
+          // il Blackjack si gioca solo contro il banco
+          href: hasOnline(game) ? undefined : null,
           title: 'Online',
           tabBarIcon: ({ color, size }) => <Ionicons name="people-outline" color={color as string} size={size} />,
         }}

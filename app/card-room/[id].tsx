@@ -327,9 +327,9 @@ function RoomGame({
         <ScopaTable game={room.game} state={state} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
       ) : state.kind === 'scala40' ? (
         <Scala40Table state={state} names={names} onMove={move} />
-      ) : (
+      ) : state.kind === 'poker' ? (
         <PokerTable state={state} names={names} onMove={move} />
-      )}
+      ) : null /* il Blackjack non si gioca online */}
 
       {state.phase === 'handOver' && (
         <HandOverModal

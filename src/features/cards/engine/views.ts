@@ -127,6 +127,15 @@ export function viewFor(state: CardState, seat: number): CardState {
         seed: 0,
       };
     }
+    case 'blackjack': {
+      // Solo contro il banco: si nascondono il sabot e la carta coperta.
+      return {
+        ...state,
+        shoe: hide(state.shoe),
+        dealer: state.holeHidden ? state.dealer.map((c, i) => (i === 1 ? HIDDEN : c)) : state.dealer,
+        seed: 0,
+      };
+    }
   }
 }
 

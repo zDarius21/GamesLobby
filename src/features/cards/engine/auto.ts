@@ -3,6 +3,7 @@
  * sia dal server (partite online). Nessuna dipendenza da React Native.
  */
 import type { Rng } from '@/features/game/engine/rng';
+import { BjAction, blackjackAct, blackjackOutcome, BlackjackState, createBlackjackGame, dealerStep } from './blackjack';
 import type { AiLevel, Card, CardGameId } from './deck';
 import type { FCard } from './french';
 import { createPokerGame, nextPokerHand, PokerAction, pokerAct, pokerOutcome, PokerState } from './poker';
@@ -37,7 +38,7 @@ import {
 } from './trick';
 import { chooseTrickCard } from './trickAi';
 
-export type CardState = TrickState | ScopaState | Scala40State | PokerState;
+export type CardState = TrickState | ScopaState | Scala40State | PokerState | BlackjackState;
 export type Outcome = 'won' | 'lost' | 'draw';
 
 /** Mossa di un giocatore, indipendente dal posto a tavola. */
@@ -52,7 +53,8 @@ export type CardMove =
   | { kind: 'attach'; card: FCard; meldId: number }
   | { kind: 'discard'; card: FCard }
   | { kind: 'undoDraw' }
-  | { kind: 'poker'; action: PokerAction };
+  | { kind: 'poker'; action: PokerAction }
+  | { kind: 'blackjack'; action: BjAction };
 
 /** Numero di giocatori predefinito per gioco. */
 export const PLAYERS: Record<CardGameId, number> = {
@@ -65,7 +67,11 @@ export const PLAYERS: Record<CardGameId, number> = {
   'tresette-perdere': 4,
   scala40: 2,
   texas: 4,
+  blackjack: 1,
 };
+
+/** Giochi che si possono fare online (il Blackjack è solo contro il banco). */
+export const hasOnline = (game: CardGameId) => game !== 'blackjack';
 
 /** Numeri di giocatori possibili per gioco (il primo è quello predefinito). */
 export function playerOptions(game: CardGameId): number[] {
@@ -80,8 +86,11 @@ export function playerOptions(game: CardGameId): number[] {
   }
 }
 
-export function createCardState(game: CardGameId, seed: number, players?: number): CardState {
+/** `level`: per il Blackjack sceglie le regole del tavolo (per gli altri giochi conta solo per il computer). */
+export function createCardState(game: CardGameId, seed: number, players?: number, level?: AiLevel): CardState {
   switch (game) {
+    case 'blackjack':
+      return createBlackjackGame(seed, level);
     case 'scopa':
     case 'scopone':
     case 'scopa-accusa':
@@ -105,6 +114,8 @@ export function outcomeFor(state: CardState): Outcome {
       return scala40Outcome(state);
     case 'poker':
       return pokerOutcome(state);
+    case 'blackjack':
+      return blackjackOutcome(state);
   }
 }
 
@@ -119,12 +130,15 @@ export function currentActor(state: CardState): number {
       return state.phase === 'draw' || state.phase === 'play' ? state.turn : -1;
     case 'poker':
       return state.phase === 'betting' ? state.turn : -1;
+    case 'blackjack':
+      return state.phase === 'betting' || state.phase === 'insurance' || state.phase === 'playing' ? 0 : -1;
   }
 }
 
 /** Serve un passo automatico? (presa da chiudere, o turno di un giocatore automatico). */
 export function needsAuto(state: CardState, isBot: (seat: number) => boolean): boolean {
   if (state.kind === 'trick' && state.phase === 'trickDone') return true;
+  if (state.kind === 'blackjack') return state.phase === 'dealer'; // il banco pesca da solo
   const a = currentActor(state);
   return a >= 0 && isBot(a);
 }
@@ -151,6 +165,8 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
       } catch {
         return pokerAct(state, state.turn, { type: 'call' });
       }
+    case 'blackjack':
+      return dealerStep(state);
   }
 }
 
@@ -183,6 +199,9 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
     case 'poker':
       if (m.kind !== 'poker') break;
       return pokerAct(state, seat, m.action);
+    case 'blackjack':
+      if (m.kind !== 'blackjack') break;
+      return blackjackAct(state, m.action);
   }
   throw new Error('Mossa non valida per questo gioco');
 }
@@ -197,5 +216,7 @@ export function nextHandOf(state: CardState): CardState {
       return nextScala40Hand(state);
     case 'poker':
       return nextPokerHand(state);
+    case 'blackjack':
+      return state; // le mani si susseguono puntando di nuovo
   }
 }

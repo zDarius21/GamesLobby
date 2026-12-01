@@ -7,6 +7,8 @@ import { GameOverModal, HandOverModal } from '@/features/cards/components/Result
 import { PokerTable } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
+import { BlackjackTable } from '@/features/cards/components/BlackjackTable';
+import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
@@ -65,9 +67,23 @@ function Play({ game }: { game: CardGameId }) {
   const goBack = () =>
     router.canGoBack() ? router.back() : router.replace({ pathname: '/cards/[game]', params: { game } });
 
+  // Blackjack: tra una mano e l'altra si può lasciare il tavolo con le fiches che si hanno.
+  const cashOut =
+    state.kind === 'blackjack' && state.phase === 'betting'
+      ? [
+          {
+            text: `Lascia il tavolo con ${state.chips} fiches`,
+            onPress: () => {
+              humanMove(game, { kind: 'blackjack', action: { type: 'cashOut' } });
+            },
+          },
+        ]
+      : [];
+
   const menu = () =>
     Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
       { text: 'Continua a giocare', style: 'cancel' },
+      ...cashOut,
       {
         text: 'Abbandona (conta come persa)',
         style: 'destructive',
@@ -90,7 +106,9 @@ function Play({ game }: { game: CardGameId }) {
 
   const subtitle =
     AI_LEVEL_LABELS[session.level] +
-    (state.kind === 'poker'
+    (state.kind === 'blackjack'
+      ? ` · mano ${state.handNo} · obiettivo ${state.target}`
+      : state.kind === 'poker'
       ? ` · mano ${state.handNo}`
       : state.kind === 'scala40'
         ? ` · smazzata ${state.handNo} · si perde a ${state.target}`
@@ -105,7 +123,16 @@ function Play({ game }: { game: CardGameId }) {
       onBack={goBack}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
-      scores={showScores ? state.scores.map((v, i) => ({ label: names[i], value: v })) : undefined}
+      scores={
+        state.kind === 'blackjack'
+          ? [
+              { label: 'Fiches', value: state.chips },
+              { label: 'Sul tavolo', value: onTable(state) },
+            ]
+          : showScores
+            ? state.scores.map((v, i) => ({ label: names[i], value: v }))
+            : undefined
+      }
     >
       {state.kind === 'trick' ? (
         <TrickTable
@@ -118,6 +145,8 @@ function Play({ game }: { game: CardGameId }) {
         <ScopaTable game={game} state={state} onMove={(m) => playHumanScopa(game, m)} />
       ) : state.kind === 'scala40' ? (
         <Scala40Table state={state} onMove={(m) => humanMove(game, m)} />
+      ) : state.kind === 'blackjack' ? (
+        <BlackjackTable state={state} onAct={(a) => humanMove(game, { kind: 'blackjack', action: a })} />
       ) : (
         <PokerTable state={state} onMove={(m) => humanMove(game, m)} />
       )}

@@ -316,6 +316,58 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
     ],
   },
+  blackjack: {
+    id: 'blackjack',
+    name: 'Blackjack',
+    tagline: 'Batti il banco senza superare 21',
+    players: 'Tu contro il banco · 1000 fiches, obiettivo 2500',
+    icon: 'cards-playing-spade-multiple',
+    deck: 'francesi',
+    color: '#0f766e',
+    levels: {
+      easy: 'Ti suggerisce la mossa migliore · 6 mazzi, il banco sta su tutti i 17',
+      medium: 'Nessun aiuto · 6 mazzi, il banco sta su tutti i 17',
+      hard: 'Nessun aiuto · 8 mazzi, il banco chiede sul 17 soft',
+    },
+    rules: [
+      {
+        title: 'Scopo',
+        body: 'Fare un punteggio più alto del banco senza superare 21. Parti con 1000 fiches: la partita finisce quando arrivi a 2500, quando resti senza fiches o quando lasci il tavolo (vinci se ne hai più di 1000).',
+      },
+      {
+        title: 'Valori',
+        body: "Le carte dal 2 al 10 valgono il loro numero, J, Q e K valgono 10, l'asso vale 11 oppure 1 se con 11 si supera 21. Una mano con un asso contato 11 si dice \"soft\". Asso più una carta da 10 come prime due carte è un blackjack.",
+      },
+      {
+        title: 'La mano',
+        body: 'Punti (da 10 a 500, a multipli di 10) e ricevi due carte scoperte; il banco ne ha una scoperta e una coperta. Puoi chiedere carta, stare, raddoppiare (una sola carta in più e puntata doppia), dividere una coppia o arrenderti. Poi il banco scopre la carta e pesca finché ha meno di 17.',
+      },
+      {
+        title: 'Pagamenti',
+        body: "Il blackjack paga 3 a 2, le altre vincite 1 a 1; a pari punteggio la puntata ti viene restituita. Se superi 21 perdi subito, anche se poi sballa il banco.",
+      },
+      {
+        title: 'Banco',
+        body: "Il banco sta su tutti i 17 (al livello Difficile chiede carta sul 17 soft). Se ha scoperto un asso o un 10 controlla subito la carta coperta: se ha blackjack la mano finisce e perdi solo la puntata iniziale.",
+      },
+      {
+        title: 'Assicurazione',
+        body: "Quando il banco mostra un asso puoi assicurarti con metà della puntata: se il banco ha blackjack l'assicurazione paga 2 a 1. Secondo la strategia di base non conviene.",
+      },
+      {
+        title: 'Dividere e raddoppiare',
+        body: "Due carte dello stesso valore (anche J e K) si possono dividere in due mani, fino a 4 mani, con una puntata uguale per ognuna. Gli assi divisi ricevono una sola carta e non si dividono ancora; 21 dopo una divisione non è blackjack. Si può raddoppiare su qualsiasi coppia di carte, anche dopo aver diviso.",
+      },
+      {
+        title: 'Resa',
+        body: 'Sulle prime due carte, prima di qualsiasi altra mossa e dopo il controllo del banco, puoi arrenderti: recuperi metà della puntata.',
+      },
+      {
+        title: 'Sabot',
+        body: 'Si gioca con 6 mazzi (8 al livello Difficile) mescolati insieme; quando ne resta un quarto il sabot viene rimescolato.',
+      },
+    ],
+  },
 };
 
 export const CARD_GAME_IDS = Object.keys(CARD_GAMES) as CardGameId[];
@@ -331,6 +383,7 @@ function defaultPlayers(id: CardGameId): number {
 
 /** Nomi dei posti a tavola (0 = tu). */
 export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[] {
+  if (id === 'blackjack') return ['Tu', 'Banco'];
   if (players === 2) return ['Tu', 'Computer'];
   if (id === 'texas') return ['Tu', 'Anna', 'Bruno', 'Carla'];
   if (id === 'tresette-perdere') return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
@@ -339,6 +392,7 @@ export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[
 
 /** Nomi delle squadre/giocatori nel punteggio. */
 export function teamNames(id: CardGameId, players = defaultPlayers(id)): string[] {
+  if (id === 'blackjack') return ['Fiches'];
   if (players === 2) return ['Tu', 'Computer'];
   if (id === 'tresette-perdere' || id === 'texas') return seatNames(id, players);
   return ['Noi', 'Loro'];

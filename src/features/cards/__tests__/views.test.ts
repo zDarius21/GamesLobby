@@ -1,9 +1,10 @@
 import { mulberry32 } from '@/features/game/engine/rng';
-import { autoStep, createCardState, needsAuto, PLAYERS } from '../engine/auto';
+import { autoStep, createCardState, hasOnline, needsAuto, PLAYERS } from '../engine/auto';
 import { CardGameId } from '../engine/deck';
 import { HIDDEN, viewFor } from '../engine/views';
 
-const GAMES = Object.keys(PLAYERS) as CardGameId[];
+// il Blackjack non si gioca online (ha un suo test più sotto)
+const GAMES = (Object.keys(PLAYERS) as CardGameId[]).filter(hasOnline);
 
 describe('viste online', () => {
   it.each(GAMES)('%s: ognuno vede solo le sue carte ed è sempre il posto 0', (game) => {
@@ -13,6 +14,7 @@ describe('viste online', () => {
       for (let seat = 0; seat < s.numPlayers; seat++) {
         const v = viewFor(s, seat);
         const json = JSON.stringify(v);
+        if (v.kind === 'blackjack' || s.kind === 'blackjack') continue;
         if (v.kind === 'poker') {
           expect(v.players[0].hole).toEqual(s.kind === 'poker' ? s.players[seat].hole : []);
           if (s.kind === 'poker' && s.phase === 'betting') {

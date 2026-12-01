@@ -5,7 +5,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, isCardGameId } from '@/features/cards/catalog';
-import { playerOptions } from '@/features/cards/engine/auto';
+import { hasOnline, playerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import {
   CardInvite,
@@ -31,6 +31,7 @@ export default function CardOnlineScreen() {
 function Online({ game }: { game: CardGameId }) {
   const info = CARD_GAMES[game];
   const { user, profile, configured } = useAuth();
+  const onlineOk = hasOnline(game);
   const { colors } = useTheme();
   const [level, setLevel] = useState<AiLevel>('medium');
   const options = playerOptions(game);
@@ -70,6 +71,17 @@ function Online({ game }: { game: CardGameId }) {
   }, [user, refresh]);
 
   const open = (id: string) => router.push({ pathname: '/card-room/[id]', params: { id } });
+
+  if (!onlineOk) {
+    return (
+      <Screen scroll>
+        <View className="pb-4 pt-8">
+          <AppText variant="title">Online</AppText>
+          <AppText variant="muted">{info.name} si gioca contro il banco, senza partite online.</AppText>
+        </View>
+      </Screen>
+    );
+  }
 
   if (!configured || !user) {
     return (

@@ -48,7 +48,8 @@ export type CardGameId =
   | 'tresette'
   | 'tresette-perdere'
   | 'scala40'
-  | 'texas';
+  | 'texas'
+  | 'blackjack';
 
 export function pick<T>(arr: T[], rng: Rng): T {
   return arr[Math.floor(rng() * arr.length)];

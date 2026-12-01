@@ -153,7 +153,7 @@ export const useCardStore = create<CardStore>()(
           set((st) => ({
             sessions: {
               ...st.sessions,
-              [game]: { game, level, state: createCardState(game, randomSeed(), players), startedAt: Date.now(), recorded: false },
+              [game]: { game, level, state: createCardState(game, randomSeed(), players, level), startedAt: Date.now(), recorded: false },
             },
           })),
         abandon: (game) => {

@@ -176,6 +176,8 @@ function Breakdown({ state, names }: { state: CardState; names?: string[] }) {
       return <Scala40Breakdown s={state} names={names} />;
     case 'poker':
       return <PokerBreakdown s={state} names={names} />;
+    case 'blackjack':
+      return null;
   }
 }
 
@@ -242,6 +244,8 @@ export function GameOverModal({
       ? `${state.scores[0]} a ${state.scores[1]}`
       : state.kind === 'poker'
         ? `${info.name} · ${state.handNo} mani`
+        : state.kind === 'blackjack'
+          ? `${state.chips} fiches (${state.chips >= 1000 ? '+' : ''}${state.chips - 1000}) · ${state.handNo} mani`
         : `${info.name} · ${state.handNo} ${state.handNo === 1 ? 'smazzata' : 'smazzate'}`;
   return (
     <Sheet>
@@ -250,7 +254,7 @@ export function GameOverModal({
         <AppText variant="title">{title}</AppText>
         <AppText variant="muted">{subtitle}</AppText>
       </View>
-      {state.lastHand && <Breakdown state={state} names={names} />}
+      {state.kind !== 'blackjack' && state.lastHand && <Breakdown state={state} names={names} />}
       <View className="gap-2">
         {!online && <Button title="Nuova partita" icon="refresh" onPress={onNewGame} />}
         <Button title="Torna al menu" variant="secondary" onPress={onMenu} />
