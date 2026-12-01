@@ -12,6 +12,7 @@ import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
+import { goalLabel, matchScores } from '@/features/cards/engine/auto';
 import { useAnimFactor } from '@/ui/animationSpeed';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -107,7 +108,9 @@ function Play({ game }: { game: CardGameId }) {
     ]);
 
   const names = teamNames(game, state.numPlayers);
-  const showScores = !(state.kind === 'trick' && state.game === 'briscola');
+  // Briscola: secca senza punteggio in alto; al meglio di più smazzate si vedono le smazzate vinte.
+  const match = goalLabel(state);
+  const showScores = !(state.kind === 'trick' && state.game === 'briscola') || !!match;
 
   const subtitle =
     AI_LEVEL_LABELS[session.level] +
@@ -117,9 +120,11 @@ function Play({ game }: { game: CardGameId }) {
       ? ` · mano ${state.handNo}`
       : state.kind === 'scala40'
         ? ` · smazzata ${state.handNo} · si perde a ${state.target}`
-        : showScores
-          ? ` · smazzata ${state.handNo} · ai ${state.target}`
-          : '');
+        : match
+          ? ` · smazzata ${state.handNo} · ${match}`
+          : showScores
+            ? ` · smazzata ${state.handNo} · ai ${state.target}`
+            : '');
 
   return (
     <TableShell
@@ -136,7 +141,7 @@ function Play({ game }: { game: CardGameId }) {
               { label: 'Sul tavolo', value: onTable(state) },
             ]
           : showScores
-            ? state.scores.map((v, i) => ({ label: names[i], value: v }))
+            ? matchScores(state).map((v, i) => ({ label: names[i], value: v }))
             : undefined
       }
     >

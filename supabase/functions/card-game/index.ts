@@ -1596,9 +1596,29 @@ function trickPlayerOptions(game) {
   if (game === "centocinquantuno") return [2];
   return [4, 2];
 }
-function createTrickGame(game, seed, players) {
+function trickGoalOptions(game) {
+  if (game === "briscola") {
+    return [
+      { value: 1, label: "Secca" },
+      { value: 2, label: "2 su 3" },
+      { value: 3, label: "3 su 5" }
+    ];
+  }
+  if (game === "tresette" || game === "tresette-perdere") {
+    return [
+      { value: 21, label: "Ai 21" },
+      { value: 31, label: "Ai 31" }
+    ];
+  }
+  return [];
+}
+var isBriscolaMatch = (s) => s.game === "briscola" && (s.matchWins ?? 1) > 1;
+function createTrickGame(game, seed, players, goal) {
   const options = trickPlayerOptions(game);
   const numPlayers = players && options.includes(players) ? players : options[0];
+  const goals = trickGoalOptions(game).map((g) => g.value);
+  const chosen = goal !== void 0 && goals.includes(goal) ? goal : goals[0];
+  const teams = numTeams({ game, numPlayers });
   const base = {
     kind: "trick",
     game,
@@ -1615,10 +1635,11 @@ function createTrickGame(game, seed, players) {
     phase: "playing",
     dealer: Math.floor(mulberry32(seed)() * numPlayers),
     handNo: 0,
-    scores: new Array(numTeams({ game, numPlayers })).fill(0),
-    target: game === "briscola" ? 61 : game === "centocinquantuno" ? 151 : 21,
+    scores: new Array(teams).fill(0),
+    target: game === "briscola" ? 61 : game === "centocinquantuno" ? 151 : chosen ?? 21,
     lastHand: null,
-    seed
+    seed,
+    ...game === "briscola" && chosen > 1 ? { matchWins: chosen, handWins: new Array(teams).fill(0) } : {}
   };
   return deal4(base);
 }
@@ -1827,16 +1848,26 @@ function endHand3(s) {
     }
   }
   const scores = s.game === "briscola" ? points : s.scores.map((v, i) => v + points[i]);
+  let handWins = s.handWins;
+  if (isBriscolaMatch(s)) {
+    const half = raw.reduce((a, b) => a + b, 0) / 2;
+    const w = points.findIndex((p) => p > half);
+    handWins = (s.handWins ?? points.map(() => 0)).map((v, i) => i === w ? v + 1 : v);
+  }
   const lastHand = { points, raw, lastTrickTeam, cappotto, accuse };
-  return { ...s, scores, lastHand, phase: isGameOver(s.game, scores, s.target) ? "gameOver" : "handOver" };
+  const next = { ...s, scores, handWins, lastHand };
+  return { ...next, phase: isGameOver(next) ? "gameOver" : "handOver" };
 }
 function accusePoints(s) {
   const acc = new Array(s.numPlayers).fill(0);
   for (const m of s.marriages ?? []) acc[m.player] += m.points;
   return acc;
 }
-function isGameOver(game, scores, target) {
-  if (game === "briscola") return true;
+function isGameOver(s) {
+  const { game, scores, target } = s;
+  if (game === "briscola") {
+    return isBriscolaMatch(s) ? Math.max(...s.handWins ?? [0]) >= s.matchWins : true;
+  }
   const max = Math.max(...scores);
   if (max < target) return false;
   if (game === "tresette" || game === "centocinquantuno") return scores[0] !== scores[1];
@@ -2120,7 +2151,7 @@ function perdereAi(s, p, legal, level) {
 }
 
 // src/features/cards/engine/auto.ts
-function createCardState(game, seed, players, level) {
+function createCardState(game, seed, players, level, goal) {
   switch (game) {
     case "blackjack":
       return createBlackjackGame(seed, level);
@@ -2133,7 +2164,7 @@ function createCardState(game, seed, players, level) {
     case "texas":
       return createPokerGame(seed);
     default:
-      return createTrickGame(game, seed, players);
+      return createTrickGame(game, seed, players, goal);
   }
 }
 function currentActor(state) {
@@ -2256,6 +2287,7 @@ function viewFor(state, seat) {
         turn: P(s.turn),
         dealer: P(s.dealer),
         scores: rotScore(s.scores),
+        handWins: s.handWins && rotScore(s.handWins),
         lastHand: s.lastHand && {
           ...s.lastHand,
           points: rotScore(s.lastHand.points),
@@ -2396,7 +2428,7 @@ Deno.serve(async (req) => {
       const taken = new Set(players.map((p) => p.seat));
       const bots = Array.from({ length: n }, (_, i) => i).filter((s) => !taken.has(s));
       const seed = Math.floor(Math.random() * 4294967295) >>> 0;
-      const row = { state: createCardState(room.game, seed, room.seats), version: 1, bots, ready: [] };
+      const row = { state: createCardState(room.game, seed, room.seats, void 0, room.goal ?? void 0), version: 1, bots, ready: [] };
       const { error } = await db.from("card_games").insert({ room_id: roomId, ...row });
       if (error) return json({ error: "room_already_started" }, 409);
       await db.from("card_rooms").update({ status: "playing", started_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);

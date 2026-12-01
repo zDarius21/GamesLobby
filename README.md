@@ -37,13 +37,13 @@ Gioca contro il computer o online con gli amici.
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
-| 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti; in quattro si gioca col compagno di fronte |
+| 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
 | 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto, ai 21 |
 | 👥 **Scopone scientifico** | italiane | 4 a coppie | 10 carte a testa, tavola vuota |
-| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco), ai 21; in due si pesca dal mazzo e la carta pescata si mostra |
-| ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti; l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
+| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco), ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
+| ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali |
 | 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco | blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
@@ -132,7 +132,8 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
 2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
    Se aggiorni un progetto già configurato, esegui solo i file nuovi: per esempio
    `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte,
-   `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online.
+   `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online, `20261203000001_card_goal.sql` per
+   scegliere la lunghezza della partita (Briscola 2 su 3, Tresette ai 31) nelle stanze di carte.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.

@@ -14,6 +14,7 @@ import {
   needsAuto,
   nextHandOf,
   Outcome,
+  matchScores,
   outcomeFor,
 } from './engine/auto';
 import { teamNames } from './catalog';
@@ -63,7 +64,7 @@ interface CardStore {
   /** Partite online già registrate (id stanza). */
   recordedRooms: string[];
   /** `players`: per i giochi che si possono fare in 2 o in 4. */
-  newGame: (game: CardGameId, level: AiLevel, players?: number) => void;
+  newGame: (game: CardGameId, level: AiLevel, players?: number, goal?: number) => void;
   /** Abbandona la partita in corso: conta come persa. */
   abandon: (game: CardGameId) => void;
   /** Annulla la partita in corso senza conteggiarla. */
@@ -125,7 +126,7 @@ export const useCardStore = create<CardStore>()(
             game,
             level: session.level,
             outcome: outcomeFor(state),
-            scores: state.scores,
+            scores: matchScores(state),
             endedAt: Date.now(),
             names: teamNames(game, state.numPlayers),
           });
@@ -149,11 +150,11 @@ export const useCardStore = create<CardStore>()(
         stats: {},
         history: [],
         recordedRooms: [],
-        newGame: (game, level, players) =>
+        newGame: (game, level, players, goal) =>
           set((st) => ({
             sessions: {
               ...st.sessions,
-              [game]: { game, level, state: createCardState(game, randomSeed(), players, level), startedAt: Date.now(), recorded: false },
+              [game]: { game, level, state: createCardState(game, randomSeed(), players, level, goal), startedAt: Date.now(), recorded: false },
             },
           })),
         abandon: (game) => {
@@ -163,7 +164,7 @@ export const useCardStore = create<CardStore>()(
               game,
               level: session.level,
               outcome: 'lost',
-              scores: session.state.scores,
+              scores: matchScores(session.state),
               endedAt: Date.now(),
               names: teamNames(game, session.state.numPlayers),
             });

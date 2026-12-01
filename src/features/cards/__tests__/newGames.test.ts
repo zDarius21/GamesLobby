@@ -9,6 +9,7 @@ import {
   playCard,
   resolveTrick,
   swapSeven,
+  trickOutcome,
   TrickState,
 } from '../engine/trick';
 import { chooseTrickCard } from '../engine/trickAi';
@@ -350,5 +351,63 @@ describe('Scopa: ultima presa', () => {
       }
     }
     expect(lastSeen).not.toBeNull();
+  });
+});
+
+describe('lunghezza della partita', () => {
+  /** Gioca fino a fine partita (più smazzate) con il livello medio. */
+  const playMatch = (s: TrickState, seed: number) => {
+    const rng = mulberry32(seed);
+    let guard = 0;
+    while (s.phase !== 'gameOver' && guard++ < 20000) {
+      if (s.phase === 'handOver') s = nextHand(s);
+      else if (s.phase === 'trickDone') s = resolveTrick(s);
+      else s = playCard(s, s.turn, chooseTrickCard(s, s.turn, 'medium', rng));
+    }
+    return s;
+  };
+
+  it('Briscola secca: una smazzata, come prima', () => {
+    const s = createTrickGame('briscola', 5, 2);
+    expect(s.matchWins).toBeUndefined();
+    expect(playMatch(s, 5).handNo).toBe(1);
+  });
+
+  it('Briscola 2 su 3 e 3 su 5: finisce quando qualcuno vince abbastanza smazzate', () => {
+    for (const [goal, players] of [
+      [2, 2],
+      [3, 2],
+      [2, 4],
+    ] as const) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const start = createTrickGame('briscola', seed, players, goal);
+        expect(start.matchWins).toBe(goal);
+        expect(start.handWins).toEqual([0, 0]);
+        const s = playMatch(start, seed);
+        expect(s.phase).toBe('gameOver');
+        const wins = s.handWins!;
+        expect(Math.max(...wins)).toBe(goal);
+        expect(Math.min(...wins)).toBeLessThan(goal);
+        expect(s.handNo).toBeGreaterThanOrEqual(goal);
+        expect(trickOutcome(s)).toBe(wins[0] === goal ? 'won' : 'lost');
+      }
+    }
+  });
+
+  it('Briscola a più smazzate: un 60 a 60 non conta', () => {
+    const s = createTrickGame('briscola', 1, 2, 2);
+    const done = playMatch({ ...s, handWins: [1, 1] }, 1);
+    expect(Math.max(...done.handWins!)).toBe(2);
+  });
+
+  it('Tresette e Tresette a perdere ai 31', () => {
+    for (const game of ['tresette', 'tresette-perdere'] as const) {
+      expect(createTrickGame(game, 1).target).toBe(21);
+      expect(createTrickGame(game, 1, undefined, 50).target).toBe(21); // valore non previsto: predefinito
+      const s = playMatch(createTrickGame(game, 2, 2, 31), 2);
+      expect(s.target).toBe(31);
+      expect(s.phase).toBe('gameOver');
+      expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(31);
+    }
   });
 });

@@ -53,6 +53,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         body: 'Vince la presa la briscola più alta; se non ci sono briscole, la carta più alta del seme giocato per primo. Ordine: Asso, Tre, Re, Cavallo, Fante, 7, 6, 5, 4, 2.',
       },
       { title: 'Punti', body: 'Asso 11, Tre 10, Re 4, Cavallo 3, Fante 2. Le altre carte (lisci) valgono 0.' },
+      {
+        title: 'Partita',
+        body: 'Si sceglie prima di iniziare: secca (una smazzata), 2 su 3 o 3 su 5. Nelle partite lunghe vince chi si aggiudica per primo 2 (o 3) smazzate; una smazzata finita 60 a 60 non conta.',
+      },
     ],
   },
   centocinquantuno: {
@@ -183,10 +187,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     id: 'tresette',
     name: 'Tresette',
     tagline: 'Il gioco di coppia più ragionato',
-    players: 'Tu e il tuo compagno contro due avversari · ai 21',
+    players: 'Tu e il tuo compagno contro due avversari',
     playersBy: {
-      4: 'Tu e il tuo compagno contro due avversari · ai 21',
-      2: 'Tu contro il computer, pescando dal mazzo · ai 21',
+      4: 'Tu e il tuo compagno contro due avversari',
+      2: 'Tu contro il computer, pescando dal mazzo',
     },
     icon: 'numeric-3-box-multiple',
     deck: 'italiane',
@@ -215,7 +219,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         title: 'Ammonto (in due)',
         body: "Se nelle 10 carte ricevute hai al massimo 1 punto e ⅓ (contando Assi, Due, Tre e figure), prima di giocare la tua prima carta puoi ammontare: le carte si rimischiano e si ridanno. Il mazziere e i punteggi restano gli stessi. Il computer fa lo stesso quando ha una mano scarsa.",
       },
-      { title: 'Fine partita', body: 'Vince la prima coppia (in due, il primo giocatore) che arriva a 21 punti.' },
+      {
+        title: 'Fine partita',
+        body: 'Si gioca ai 21 o ai 31, a scelta prima di iniziare: vince la prima coppia (in due, il primo giocatore) che arriva al punteggio a fine smazzata.',
+      },
     ],
   },
   'tresette-perdere': {
@@ -249,7 +256,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         title: 'Cappotto',
         body: 'Chi riesce a prendere tutte le carte che valgono punti non prende nulla, e gli altri prendono 21 punti ciascuno.',
       },
-      { title: 'Fine partita', body: 'Quando qualcuno arriva a 21 punti la partita finisce: vince chi ne ha di meno.' },
+      {
+        title: 'Fine partita',
+        body: 'Si gioca ai 21 o ai 31, a scelta prima di iniziare: quando a fine smazzata qualcuno arriva al punteggio la partita finisce e vince chi ne ha di meno.',
+      },
     ],
   },
   scala40: {
@@ -400,4 +410,12 @@ export function teamNames(id: CardGameId, players = defaultPlayers(id)): string[
   if (players === 2) return ['Tu', 'Computer'];
   if (id === 'tresette-perdere' || id === 'texas') return seatNames(id, players);
   return ['Noi', 'Loro'];
+}
+
+/** Descrizione della lunghezza di partita scelta (vedi `goalOptions`). */
+export function goalCaption(game: CardGameId, goal?: number): string {
+  if (game === 'briscola') return !goal || goal <= 1 ? 'partita secca' : `vince chi fa prima ${goal} smazzate su ${goal * 2 - 1}`;
+  if (game === 'tresette') return `vince chi arriva a ${goal ?? 21}`;
+  if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
+  return '';
 }

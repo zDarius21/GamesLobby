@@ -9,7 +9,7 @@ import { PokerTable, usePokerRevealDone } from '@/features/cards/components/Poke
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
-import { applyMove, CardMove, CardState, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
+import { applyMove, CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
 import { HIDDEN, rotateForSeat } from '@/features/cards/engine/views';
 import { useRematch } from '@/features/multiplayer/useRematch';
@@ -295,7 +295,7 @@ function RoomGame({
     if (state.phase === 'gameOver' && !recorded.current) {
       recorded.current = true;
       const scoreNames = state.scores.length === n ? names : ['Noi', 'Loro'];
-      recordOnline(room.id, room.game, outcomeFor(state), state.scores, scoreNames);
+      recordOnline(room.id, room.game, outcomeFor(state), matchScores(state), scoreNames);
     }
   }, [state, n, names, recordOnline, room.id, room.game]);
 
@@ -348,12 +348,12 @@ function RoomGame({
   return (
     <TableShell
       title={`${info.name} online`}
-      subtitle={`Codice ${room.code} · ${state.kind === 'poker' ? 'mano' : 'smazzata'} ${state.handNo}`}
+      subtitle={`Codice ${room.code} · ${state.kind === 'poker' ? 'mano' : 'smazzata'} ${state.handNo}${goalLabel(state) ? ` · ${goalLabel(state)}` : ''}`}
       onBack={onBack}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
       theme={state.kind === 'poker' ? 'casino' : 'felt'}
-      scores={state.scores.map((v, i) => ({ label: scoreNames[i], value: v }))}
+      scores={matchScores(state).map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
       {shown.kind === 'trick' ? (
         <TrickTable

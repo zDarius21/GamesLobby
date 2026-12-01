@@ -65,6 +65,10 @@ export interface TrickState {
   target: number;
   lastHand: TrickHandResult | null;
   seed: number;
+  /** Briscola: smazzate da vincere per aggiudicarsi la partita (1 = secca, 2 = 2 su 3, 3 = 3 su 5). */
+  matchWins?: number;
+  /** Briscola a più smazzate: smazzate vinte da ciascuno (o da ciascuna coppia). */
+  handWins?: number[];
   /** 151: accuse fatte in questa smazzata. */
   marriages?: Marriage[];
   /** 151: accuse dell'ultima presa (da mostrare). */
@@ -125,11 +129,38 @@ export function trickPlayerOptions(game: TrickGame): number[] {
   return [4, 2];
 }
 
+/**
+ * Lunghezza della partita a scelta (il primo è il valore predefinito):
+ * Briscola secca o al meglio di più smazzate, Tresette e Tresette a perdere ai 21 o ai 31.
+ */
+export function trickGoalOptions(game: TrickGame): { value: number; label: string }[] {
+  if (game === 'briscola') {
+    return [
+      { value: 1, label: 'Secca' },
+      { value: 2, label: '2 su 3' },
+      { value: 3, label: '3 su 5' },
+    ];
+  }
+  if (game === 'tresette' || game === 'tresette-perdere') {
+    return [
+      { value: 21, label: 'Ai 21' },
+      { value: 31, label: 'Ai 31' },
+    ];
+  }
+  return [];
+}
+
+/** Briscola giocata al meglio di più smazzate? */
+export const isBriscolaMatch = (s: Pick<TrickState, 'game' | 'matchWins'>) => s.game === 'briscola' && (s.matchWins ?? 1) > 1;
+
 // ---------- Creazione e smazzata ----------
 
-export function createTrickGame(game: TrickGame, seed: number, players?: number): TrickState {
+export function createTrickGame(game: TrickGame, seed: number, players?: number, goal?: number): TrickState {
   const options = trickPlayerOptions(game);
   const numPlayers = players && options.includes(players) ? players : options[0];
+  const goals = trickGoalOptions(game).map((g) => g.value);
+  const chosen = goal !== undefined && goals.includes(goal) ? goal : goals[0];
+  const teams = numTeams({ game, numPlayers });
   const base: TrickState = {
     kind: 'trick',
     game,
@@ -146,10 +177,11 @@ export function createTrickGame(game: TrickGame, seed: number, players?: number)
     phase: 'playing',
     dealer: Math.floor(mulberry32(seed)() * numPlayers),
     handNo: 0,
-    scores: new Array(numTeams({ game, numPlayers })).fill(0),
-    target: game === 'briscola' ? 61 : game === 'centocinquantuno' ? 151 : 21,
+    scores: new Array(teams).fill(0),
+    target: game === 'briscola' ? 61 : game === 'centocinquantuno' ? 151 : (chosen ?? 21),
     lastHand: null,
     seed,
+    ...(game === 'briscola' && chosen > 1 ? { matchWins: chosen, handWins: new Array(teams).fill(0) } : {}),
   };
   return deal(base);
 }
@@ -426,8 +458,16 @@ function endHand(s: TrickState): TrickState {
     }
   }
   const scores = s.game === 'briscola' ? points : s.scores.map((v, i) => v + points[i]);
+  // Briscola al meglio di più smazzate: la smazzata la vince chi supera la metà dei punti (a 60 pari non conta).
+  let handWins = s.handWins;
+  if (isBriscolaMatch(s)) {
+    const half = raw.reduce((a, b) => a + b, 0) / 2;
+    const w = points.findIndex((p) => p > half);
+    handWins = (s.handWins ?? points.map(() => 0)).map((v, i) => (i === w ? v + 1 : v));
+  }
   const lastHand: TrickHandResult = { points, raw, lastTrickTeam, cappotto, accuse };
-  return { ...s, scores, lastHand, phase: isGameOver(s.game, scores, s.target) ? 'gameOver' : 'handOver' };
+  const next: TrickState = { ...s, scores, handWins, lastHand };
+  return { ...next, phase: isGameOver(next) ? 'gameOver' : 'handOver' };
 }
 
 function accusePoints(s: TrickState): number[] {
@@ -436,8 +476,12 @@ function accusePoints(s: TrickState): number[] {
   return acc;
 }
 
-function isGameOver(game: TrickGame, scores: number[], target: number): boolean {
-  if (game === 'briscola') return true; // una smazzata
+function isGameOver(s: TrickState): boolean {
+  const { game, scores, target } = s;
+  if (game === 'briscola') {
+    // secca: una smazzata; altrimenti finché qualcuno non ne ha vinte abbastanza
+    return isBriscolaMatch(s) ? Math.max(...(s.handWins ?? [0])) >= s.matchWins! : true;
+  }
   const max = Math.max(...scores);
   if (max < target) return false;
   if (game === 'tresette' || game === 'centocinquantuno') return scores[0] !== scores[1]; // in parità si continua
@@ -451,6 +495,7 @@ export function nextHand(s: TrickState): TrickState {
 
 /** Risultato per il giocatore umano (posto 0). */
 export function trickOutcome(s: TrickState): 'won' | 'lost' | 'draw' {
+  if (isBriscolaMatch(s)) return (s.handWins?.[0] ?? 0) >= s.matchWins! ? 'won' : 'lost';
   if (s.game === 'briscola') return s.scores[0] > 60 ? 'won' : s.scores[0] === 60 ? 'draw' : 'lost';
   if (s.game === 'tresette' || s.game === 'centocinquantuno') return s.scores[0] > s.scores[1] ? 'won' : 'lost';
   const min = Math.min(...s.scores);

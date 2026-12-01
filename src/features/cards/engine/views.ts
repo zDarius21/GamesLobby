@@ -36,6 +36,7 @@ export function viewFor(state: CardState, seat: number): CardState {
         turn: P(s.turn),
         dealer: P(s.dealer),
         scores: rotScore(s.scores),
+        handWins: s.handWins && rotScore(s.handWins),
         lastHand: s.lastHand && {
           ...s.lastHand,
           points: rotScore(s.lastHand.points),

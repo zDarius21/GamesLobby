@@ -34,6 +34,8 @@ import {
   sevenOfTrump,
   strength,
   swapSeven,
+  isBriscolaMatch,
+  trickGoalOptions,
   trickOutcome,
   trickPlayerOptions,
   TrickState,
@@ -90,8 +92,39 @@ export function playerOptions(game: CardGameId): number[] {
   }
 }
 
-/** `level`: per il Blackjack sceglie le regole del tavolo (per gli altri giochi conta solo per il computer). */
-export function createCardState(game: CardGameId, seed: number, players?: number, level?: AiLevel): CardState {
+/** Lunghezze di partita a scelta per gioco (vuoto se non si sceglie; il primo è quello predefinito). */
+export function goalOptions(game: CardGameId): { value: number; label: string }[] {
+  switch (game) {
+    case 'briscola':
+    case 'tresette':
+    case 'tresette-perdere':
+      return trickGoalOptions(game);
+    default:
+      return [];
+  }
+}
+
+/** Lunghezza scelta per una partita (da mostrare), o null. */
+export function goalLabel(state: CardState): string | null {
+  if (state.kind !== 'trick') return null;
+  if (state.game === 'briscola') return isBriscolaMatch(state) ? `${state.matchWins} su ${state.matchWins! * 2 - 1}` : null;
+  return null;
+}
+
+/**
+ * Punteggio della partita da mostrare e registrare: nella Briscola a più smazzate le smazzate vinte,
+ * altrimenti i punti.
+ */
+export function matchScores(state: CardState): number[] {
+  if (state.kind === 'trick' && isBriscolaMatch(state)) return state.handWins ?? state.scores.map(() => 0);
+  return state.scores;
+}
+
+/**
+ * `level`: per il Blackjack sceglie le regole del tavolo (per gli altri giochi conta solo per il computer).
+ * `goal`: lunghezza della partita (vedi `goalOptions`).
+ */
+export function createCardState(game: CardGameId, seed: number, players?: number, level?: AiLevel, goal?: number): CardState {
   switch (game) {
     case 'blackjack':
       return createBlackjackGame(seed, level);
@@ -104,7 +137,7 @@ export function createCardState(game: CardGameId, seed: number, players?: number
     case 'texas':
       return createPokerGame(seed);
     default:
-      return createTrickGame(game, seed, players);
+      return createTrickGame(game, seed, players, goal);
   }
 }
 

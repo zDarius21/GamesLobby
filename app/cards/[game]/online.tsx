@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCardGameId } from '@/features/cards/GameContext';
-import { CARD_GAMES, isCardGameId } from '@/features/cards/catalog';
-import { hasOnline, playerOptions } from '@/features/cards/engine/auto';
+import { CARD_GAMES, goalCaption, isCardGameId } from '@/features/cards/catalog';
+import { goalOptions, hasOnline, playerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import {
   CardInvite,
@@ -36,6 +36,8 @@ function Online({ game }: { game: CardGameId }) {
   const [level, setLevel] = useState<AiLevel>('medium');
   const options = playerOptions(game);
   const [seats, setSeats] = useState(options[0]);
+  const goals = goalOptions(game);
+  const [goal, setGoal] = useState(goals[0]?.value);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [invites, setInvites] = useState<CardInvite[]>([]);
@@ -102,7 +104,7 @@ function Online({ game }: { game: CardGameId }) {
   const create = async () => {
     setBusy('create');
     try {
-      open(await createCardRoom(game, level, options.length > 1 ? seats : undefined));
+      open(await createCardRoom(game, level, options.length > 1 ? seats : undefined, goals.length > 0 ? goal : undefined));
     } catch (e) {
       Alert.alert('Impossibile creare la stanza', cardErrorMessage(e));
     } finally {
@@ -217,6 +219,18 @@ function Online({ game }: { game: CardGameId }) {
               }))}
               value={String(seats)}
               onChange={(v) => setSeats(Number(v))}
+            />
+          </>
+        )}
+        {goals.length > 0 && (
+          <>
+            <AppText variant="caption" className="text-sm">
+              Partita · {goalCaption(game, goal)}
+            </AppText>
+            <SegmentedControl
+              options={goals.map((g) => ({ value: String(g.value), label: g.label }))}
+              value={String(goal)}
+              onChange={(v) => setGoal(Number(v))}
             />
           </>
         )}

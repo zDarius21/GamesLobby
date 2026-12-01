@@ -75,7 +75,17 @@ function TrickBreakdown({ s, names: seat }: { s: TrickState; names?: string[] })
   const h = s.lastHand!;
   const names = headsFor(s.game, s.numPlayers, s.scores.length, seat);
   if (s.game === 'briscola') {
-    return <ScoreTable heads={names} rows={[{ label: 'Punti', values: h.points.map(String), bold: true }]} />;
+    return (
+      <ScoreTable
+        heads={names}
+        rows={[
+          { label: 'Punti', values: h.points.map(String), bold: !s.handWins },
+          ...(s.handWins && s.matchWins
+            ? [{ label: `Smazzate vinte (a ${s.matchWins})`, values: s.handWins.map(String), bold: true }]
+            : []),
+        ]}
+      />
+    );
   }
   if (s.game === 'centocinquantuno') {
     return (
@@ -244,7 +254,9 @@ export function GameOverModal({
   const icon = outcome === 'won' ? 'trophy' : outcome === 'draw' ? 'remove-circle-outline' : 'sad-outline';
   const subtitle =
     state.kind === 'trick' && state.game === 'briscola'
-      ? `${state.scores[0]} a ${state.scores[1]}`
+      ? state.handWins && (state.matchWins ?? 1) > 1
+        ? `Smazzate vinte ${state.handWins[0]} a ${state.handWins[1]}`
+        : `${state.scores[0]} a ${state.scores[1]}`
       : state.kind === 'poker'
         ? `${info.name} · ${state.handNo} mani`
         : state.kind === 'blackjack'
