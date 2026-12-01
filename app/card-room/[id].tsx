@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAMES } from '@/features/cards/catalog';
 import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
-import { PokerTable } from '@/features/cards/components/PokerTable';
+import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
@@ -245,6 +245,8 @@ function RoomGame({
   const ready = row.meta.ready.includes(seat);
   const recordOnline = useCardStore((s) => s.recordOnline);
   const [busy, setBusy] = useState(false);
+  // poker: il riepilogo della mano aspetta che si siano girate le carte
+  const revealDone = usePokerRevealDone(state);
   // La carta giocata si vede subito sul tavolo, senza aspettare il server; la versione del server la sostituisce.
   const [optimistic, setOptimistic] = useState<{ version: number; state: CardState } | null>(null);
   const shown = optimistic && optimistic.version === row.version ? optimistic.state : state;
@@ -328,6 +330,7 @@ function RoomGame({
       onBack={onBack}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
+      theme={state.kind === 'poker' ? 'casino' : 'felt'}
       scores={state.scores.map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
       {shown.kind === 'trick' ? (
@@ -347,7 +350,7 @@ function RoomGame({
         <PokerTable state={state} names={names} onMove={move} />
       ) : null /* il Blackjack non si gioca online */}
 
-      {state.phase === 'handOver' && (
+      {state.phase === 'handOver' && revealDone && (
         <HandOverModal
           state={state}
           names={names}
@@ -355,7 +358,7 @@ function RoomGame({
           onNext={() => cardGameOp(room.id, 'ready').catch((e) => Alert.alert('Errore', cardErrorMessage(e)))}
         />
       )}
-      {state.phase === 'gameOver' && (
+      {state.phase === 'gameOver' && revealDone && (
         <GameOverModal state={state} info={info} names={names} online onNewGame={onBack} onMenu={onBack} />
       )}
     </TableShell>

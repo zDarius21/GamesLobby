@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Alert, View } from 'react-native';
 import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
 import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
-import { PokerTable } from '@/features/cards/components/PokerTable';
+import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { BlackjackTable } from '@/features/cards/components/BlackjackTable';
@@ -35,6 +35,8 @@ function Play({ game }: { game: CardGameId }) {
   const cancel = useCardStore((s) => s.cancel);
   const state = session?.state;
   const animF = useAnimFactor();
+  // poker: il riepilogo della mano aspetta che si siano girate le carte
+  const revealDone = usePokerRevealDone(state);
 
   // Mosse del computer, con una pausa per poterle seguire.
   useEffect(() => {
@@ -126,6 +128,7 @@ function Play({ game }: { game: CardGameId }) {
       onBack={goBack}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
+      theme={state.kind === 'poker' ? 'casino' : 'felt'}
       scores={
         state.kind === 'blackjack'
           ? [
@@ -155,8 +158,8 @@ function Play({ game }: { game: CardGameId }) {
         <PokerTable state={state} onMove={(m) => humanMove(game, m)} />
       )}
 
-      {state.phase === 'handOver' && <HandOverModal state={state} onNext={() => nextHand(game)} />}
-      {state.phase === 'gameOver' && (
+      {state.phase === 'handOver' && revealDone && <HandOverModal state={state} onNext={() => nextHand(game)} />}
+      {state.phase === 'gameOver' && revealDone && (
         <GameOverModal state={state} info={info} onNewGame={() => newGame(game, session.level)} onMenu={goBack} />
       )}
     </TableShell>

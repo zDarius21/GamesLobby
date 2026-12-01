@@ -17,6 +17,7 @@ export function TableShell({
   onMenu,
   menuDisabled,
   scores,
+  theme = 'felt',
   children,
 }: {
   title: string;
@@ -26,10 +27,13 @@ export function TableShell({
   menuDisabled?: boolean;
   /** Punteggi da mostrare in alto (il primo è il tuo). */
   scores?: { label: string; value: number | string }[];
+  /** `casino`: sala scura con moquette, per i giochi con un tavolo disegnato (poker). */
+  theme?: 'felt' | 'casino';
   children: ReactNode;
 }) {
+  const bg = THEMES[theme];
   return (
-    <View style={{ flex: 1, backgroundColor: '#065f46' }}>
+    <View style={{ flex: 1, backgroundColor: bg.base }}>
       <StatusBar hidden />
       <NavigationBar hidden />
       {/* luce al centro del tavolo, per dare profondità al panno */}
@@ -42,7 +46,7 @@ export function TableShell({
           top: '12%',
           bottom: '12%',
           borderRadius: 9999,
-          backgroundColor: '#047857',
+          backgroundColor: bg.glow,
           opacity: 0.55,
         }}
       />
@@ -83,6 +87,11 @@ export function TableShell({
     </View>
   );
 }
+
+const THEMES = {
+  felt: { base: '#065f46', glow: '#047857' },
+  casino: { base: '#2a1012', glow: '#4a1c1f' },
+} as const;
 
 function RoundButton({
   icon,
