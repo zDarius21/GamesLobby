@@ -83,7 +83,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
   a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
-  vince parte un urlo a sorpresa a tutto volume con vibrazioni (`expo-audio`; si spegne dal profilo).
+  vince una voce urla "Bravo Luca, wow!" a tutto volume, con vibrazioni; quando si perde in Gara online piange un
+  neonato (`expo-audio`; si spengono dal profilo).
 - **Rigioca online** (Sudoku e carte): a fine partita chi preme *Rigioca* crea una nuova stanza con le stesse
   impostazioni; gli altri vedono "@nome vuole rigiocare" e con un tocco entrano (nelle carte allo stesso posto, così
   le coppie restano uguali). Negli scacchi c'è la rivincita a colori invertiti.

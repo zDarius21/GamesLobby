@@ -173,7 +173,7 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
   );
 }
 
-/** Interruttore dell'urlo a sorpresa quando si vince a Sudoku. */
+/** Interruttore dei suoni del Sudoku: voce che esulta quando vinci, neonato che piange quando perdi (Gara online). */
 function JumpscareRow() {
   const enabled = useJumpscarePrefs((p) => p.enabled);
   const setEnabled = useJumpscarePrefs((p) => p.setEnabled);
@@ -181,12 +181,13 @@ function JumpscareRow() {
     <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
       <Ionicons name="volume-high-outline" size={22} color="#f59e0b" />
       <View className="flex-1">
-        <AppText className="font-semibold">Urlo a sorpresa quando vinci</AppText>
+        <AppText className="font-semibold">Suoni quando vinci o perdi</AppText>
         <AppText variant="caption" className="text-sm">
-          A tutto volume, anche col telefono in silenzioso (iPhone)
+          «Bravo Luca!» se vinci, un neonato che piange se perdi in Gara. A tutto volume, anche col telefono in
+          silenzioso (iPhone)
         </AppText>
       </View>
-      <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel="Urlo a sorpresa quando vinci a Sudoku" />
+      <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel="Suoni quando vinci o perdi a Sudoku" />
     </View>
   );
 }

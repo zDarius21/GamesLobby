@@ -1,5 +1,8 @@
 /**
- * Sorpresa quando si vince a Sudoku: un urlo a tutto volume con vibrazioni forti.
+ * Sorpresa quando si vince a Sudoku: una voce che urla "Bravo Luca, wow!" a tutto volume, con vibrazioni forti.
+ * Il suono è generato con la sintesi vocale di Windows (voce Cosimo) e poi saturato per sembrare urlato.
+ * Quando si perde (Gara online) invece piange un neonato (suono sintetico).
+ * L'interruttore nel profilo li accende e spegne entrambi.
  * Si può spegnere dal profilo. Il volume è quello massimo del lettore: il volume del telefono
  * resta quello scelto dall'utente (un'app non può alzarlo da sola).
  */
@@ -25,12 +28,13 @@ export const useJumpscarePrefs = create<JumpscarePrefs>()(
 );
 
 let player: AudioPlayer | null = null;
+let cryPlayer: AudioPlayer | null = null;
 
 /** Prepara il suono in anticipo, così alla vittoria parte senza ritardi. */
 export function warmJumpscare() {
   if (player || !useJumpscarePrefs.getState().enabled) return;
   try {
-    player = createAudioPlayer(require('../../../assets/sounds/jumpscare.wav'));
+    player = createAudioPlayer(require('../../../assets/sounds/bravo-luca.wav'));
     player.volume = 1;
   } catch {
     player = null;
@@ -56,4 +60,19 @@ export function playJumpscare() {
   setTimeout(heavy, 120);
   setTimeout(heavy, 240);
   setTimeout(heavy, 420);
+}
+
+/** Quando si perde: un neonato che piange. */
+export function playCry() {
+  if (!useJumpscarePrefs.getState().enabled) return;
+  setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' }).catch(() => {});
+  try {
+    if (!cryPlayer) cryPlayer = createAudioPlayer(require('../../../assets/sounds/pianto.wav'));
+    cryPlayer.volume = 1;
+    cryPlayer.seekTo(0).catch(() => {});
+    cryPlayer.play();
+  } catch {
+    // niente suono
+  }
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
 }
