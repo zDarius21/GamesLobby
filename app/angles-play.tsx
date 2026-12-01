@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, Share, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { AngleFigure, DegreePad, hintColor } from '@/features/angles/components';
 import { angleShareText, closeness, hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
@@ -10,6 +10,8 @@ import { useAngleStore } from '@/features/angles/store';
 import { PuzzleMode } from '@/features/puzzle/stats';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
+import { Toast } from '@/ui/KeyButton';
+import { useTheme } from '@/ui/theme';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 
@@ -22,9 +24,11 @@ export default function AnglesPlayScreen() {
   const guess = useAngleStore((s) => s.guess);
   const giveUp = useAngleStore((s) => s.giveUp);
   const f = useAnimFactor();
+  const { isDark } = useTheme();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const [value, setValue] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const [figureBox, setFigureBox] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
     if (mode === 'daily') openDaily();
@@ -43,7 +47,12 @@ export default function AnglesPlayScreen() {
 
   const onKey = (k: string) => {
     if (!playing) return;
-    if (k === '<') return setValue((v) => v.slice(0, -1));
+    if (k === '<<') return setValue('');
+    if (k === '<') {
+      setValue((v) => v.slice(0, -1));
+      safe(Haptics.selectionAsync());
+      return;
+    }
     if (k === '>') {
       if (!value) return;
       const err = guess(mode, Number(value));
@@ -63,6 +72,7 @@ export default function AnglesPlayScreen() {
       return;
     }
     setValue(next);
+    safe(Haptics.selectionAsync());
   };
 
   const confirmGiveUp = () =>
@@ -71,11 +81,13 @@ export default function AnglesPlayScreen() {
       { text: 'Mi arrendo', style: 'destructive', onPress: () => giveUp(mode) },
     ]);
 
-  const avail = Math.min(screenW, 520) - 32;
-  const figure = Math.min(avail, screenH * 0.36, 320);
+  const padW = Math.min(screenW - 32, 420);
+  const keyH = Math.round(Math.max(44, Math.min(56, (screenH - 600) / 4 + 46)));
+  // il disegno riempie lo spazio libero (quadrato)
+  const figure = Math.max(120, Math.min(figureBox.w, figureBox.h, 340));
 
   return (
-    <Screen scroll edges={['top', 'bottom', 'left', 'right']}>
+    <Screen edges={['top', 'bottom', 'left', 'right']}>
       <View className="h-14 flex-row items-center">
         <IconButton
           icon="chevron-back"
@@ -100,21 +112,26 @@ export default function AnglesPlayScreen() {
         )}
       </View>
 
-      <View className="items-center py-2">
-        <AngleFigure angle={game.angle} rotation={game.rotation} guesses={game.guesses} size={figure} showValue={!playing} />
+      <View
+        className="flex-1 items-center justify-center py-1"
+        onLayout={(e) => setFigureBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height - 8 })}
+      >
+        {figureBox.h > 0 && (
+          <AngleFigure angle={game.angle} rotation={game.rotation} guesses={game.guesses} size={figure} showValue={!playing} />
+        )}
       </View>
 
       {/* tentativi */}
-      <View className="mb-3 flex-row justify-center gap-2">
+      <View className="my-2 flex-row justify-center gap-2">
         {Array.from({ length: MAX_ANGLE_GUESSES }, (_, i) => {
           const g = game.guesses[i];
           if (g === undefined) {
             return (
               <View
                 key={i}
-                className="h-16 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-neutral-700"
+                className="h-14 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-neutral-700"
               >
-                <AppText variant="caption">{i + 1}</AppText>
+                <Text style={{ color: isDark ? '#737373' : '#94a3b8', fontWeight: '700' }}>{i + 1}</Text>
               </View>
             );
           }
@@ -123,32 +140,28 @@ export default function AnglesPlayScreen() {
             <Animated.View
               key={i}
               entering={FadeIn.duration(250 * f)}
-              className="h-16 flex-1 items-center justify-center rounded-2xl"
+              className="h-14 flex-1 items-center justify-center rounded-2xl"
               style={{ backgroundColor: hintColor(h) }}
             >
               <View className="flex-row items-center gap-1">
-                <AppText className="text-lg font-extrabold text-white">{g}°</AppText>
+                <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{g}°</Text>
                 <Ionicons name={h === 'ok' ? 'checkmark' : h === 'up' ? 'arrow-up' : 'arrow-down'} size={18} color="#fff" />
               </View>
-              <AppText className="text-xs font-semibold text-white/90">{closeness(g, game.angle)}%</AppText>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>{closeness(g, game.angle)}%</Text>
             </Animated.View>
           );
         })}
       </View>
 
       {playing ? (
-        <View className="items-center gap-3">
-          <View className="h-14 min-w-40 flex-row items-center justify-center rounded-2xl border-2 border-indigo-500 px-6 dark:border-sky-400">
-            <AppText className="text-3xl font-extrabold tabular-nums">{value || ' '}</AppText>
-            <AppText className="text-3xl font-extrabold text-slate-400">°</AppText>
+        <View className="items-center gap-2 pb-2">
+          <View className="h-8 items-center justify-center">
+            <Toast message={message} tone="error" />
           </View>
-          <View className="h-6 justify-center">
-            {message && <AppText className="text-sm font-semibold text-red-600 dark:text-red-400">{message}</AppText>}
-          </View>
-          <DegreePad width={Math.min(avail, 340)} onKey={onKey} canSend={value.length > 0} />
+          <DegreePad width={padW} value={value} onKey={onKey} canSend={value.length > 0} keyHeight={keyH} />
         </View>
       ) : (
-        <View className="items-center gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
+        <View className="mb-2 items-center gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
           <AppText variant="heading" className="text-center">
             {game.status === 'won'
               ? `Bravo! Era ${game.angle}°, indovinato in ${game.guesses.length} ${game.guesses.length === 1 ? 'tentativo' : 'tentativi'}`

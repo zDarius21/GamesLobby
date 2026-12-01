@@ -6,6 +6,7 @@ import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/comp
 import { countryOf, findCountry, FlagMode, MAX_GUESSES, shareText, suggest } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
+import { Toast } from '@/ui/KeyButton';
 import { useTheme } from '@/ui/theme';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -118,7 +119,11 @@ export default function FlagsPlayScreen() {
               <AppText variant="caption">Prova</AppText>
             </Pressable>
           ))}
-          {error && <AppText className="text-center text-sm font-semibold text-red-600 dark:text-red-400">{error}</AppText>}
+          {error && (
+            <View className="items-center">
+              <Toast message={error} tone="error" />
+            </View>
+          )}
         </View>
       ) : (
         <View className="mb-4 items-center gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">

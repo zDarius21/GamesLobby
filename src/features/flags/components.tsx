@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { AppText } from '@/ui/components';
 import { useAnimFactor } from '@/ui/animationSpeed';
@@ -89,9 +89,15 @@ export function GuessRow({ code, target }: { code: string; target: string }) {
       }`}
     >
       <MiniFlag code={code} width={40} height={28} />
-      <AppText className={`flex-1 font-semibold ${right ? 'text-white' : ''}`} numberOfLines={1}>
-        {guess.name}
-      </AppText>
+      {right ? (
+        <Text style={{ flex: 1, color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={1}>
+          {guess.name}
+        </Text>
+      ) : (
+        <AppText className="flex-1 font-semibold" numberOfLines={1}>
+          {guess.name}
+        </AppText>
+      )}
       {right ? (
         <Ionicons name="checkmark-circle" size={24} color="#fff" />
       ) : (

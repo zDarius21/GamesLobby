@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { KeyButton } from '@/ui/KeyButton';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { useTheme } from '@/ui/theme';
@@ -142,44 +143,90 @@ export function AngleFigure({
   );
 }
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0', '>'];
+const ROWS = [
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+  ['<', '0', '>'],
+];
 
-/** Tastierino per scrivere i gradi. `>` = invio, `<` = cancella. */
-export function DegreePad({ width, onKey, canSend }: { width: number; onKey: (k: string) => void; canSend: boolean }) {
+/**
+ * Tastierino per scrivere i gradi, largo quanto lo schermo, con il valore scritto sopra.
+ * `>` = invio, `<` = cancella (tenendolo premuto si cancella tutto).
+ */
+export function DegreePad({
+  width,
+  value,
+  onKey,
+  canSend,
+  keyHeight = 56,
+}: {
+  width: number;
+  value: string;
+  onKey: (k: string) => void;
+  canSend: boolean;
+  keyHeight?: number;
+}) {
   const { colors, isDark } = useTheme();
   const gap = 8;
   const w = (width - 2 * gap) / 3;
+  const base = isDark ? '#404040' : '#e2e8f0';
+  const text = isDark ? '#fafafa' : '#0f172a';
   return (
-    <View style={{ width, flexDirection: 'row', flexWrap: 'wrap', gap }}>
-      {KEYS.map((k) => {
-        const send = k === '>';
-        return (
-          <Pressable
-            key={k}
-            accessibilityRole="button"
-            accessibilityLabel={k === '<' ? 'Cancella' : send ? 'Invia' : k}
-            onPress={() => onKey(k)}
-            disabled={send && !canSend}
-            style={({ pressed }) => ({
-              width: w,
-              height: 50,
-              borderRadius: 14,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: send ? colors.accent : isDark ? '#262626' : '#e2e8f0',
-              opacity: pressed ? 0.7 : send && !canSend ? 0.4 : 1,
-            })}
-          >
-            {k === '<' ? (
-              <Ionicons name="backspace-outline" size={24} color={colors.text} />
-            ) : send ? (
-              <Ionicons name="checkmark" size={26} color="#fff" />
+    <View style={{ width, gap }}>
+      {/* valore scritto */}
+      <View
+        style={{
+          height: 58,
+          borderRadius: 16,
+          borderWidth: 2,
+          borderColor: colors.accent,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: isDark ? '#171717' : '#ffffff',
+        }}
+      >
+        <Text style={{ fontSize: 32, fontWeight: '800', color: value ? text : isDark ? '#525252' : '#94a3b8', fontVariant: ['tabular-nums'] }}>
+          {value || '0'}
+        </Text>
+        <Text style={{ fontSize: 32, fontWeight: '800', color: isDark ? '#737373' : '#94a3b8' }}>°</Text>
+      </View>
+      {ROWS.map((row) => (
+        <View key={row.join('')} style={{ flexDirection: 'row', gap }}>
+          {row.map((k) =>
+            k === '<' ? (
+              <KeyButton
+                key={k}
+                width={w}
+                height={keyHeight}
+                bg={base}
+                fg={text}
+                onPress={() => onKey('<')}
+                onLongPress={() => onKey('<<')}
+                label="Cancella"
+              >
+                <Ionicons name="backspace-outline" size={26} color={text} />
+              </KeyButton>
+            ) : k === '>' ? (
+              <KeyButton
+                key={k}
+                width={w}
+                height={keyHeight}
+                bg={canSend ? colors.accent : base}
+                fg="#fff"
+                onPress={() => onKey('>')}
+                disabled={!canSend}
+                label="Invia"
+              >
+                <Ionicons name="checkmark" size={30} color={canSend ? '#fff' : isDark ? '#737373' : '#94a3b8'} />
+              </KeyButton>
             ) : (
-              <Text style={{ fontSize: 22, fontWeight: '700', color: colors.text }}>{k}</Text>
-            )}
-          </Pressable>
-        );
-      })}
+              <KeyButton key={k} width={w} height={keyHeight} bg={base} fg={text} text={k} fontSize={26} onPress={() => onKey(k)} label={k} />
+            ),
+          )}
+        </View>
+      ))}
     </View>
   );
 }

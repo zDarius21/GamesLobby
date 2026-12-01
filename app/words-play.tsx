@@ -8,6 +8,7 @@ import { keyboardMarks, MAX_WORD_GUESSES, WORD_LENGTH, wordShareText } from '@/f
 import { useWordStore } from '@/features/words/store';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
+import { Toast } from '@/ui/KeyButton';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 /** Tempo perché l'ultima riga finisca di girarsi (a velocità normale). */
@@ -153,12 +154,8 @@ export default function WordsPlayScreen() {
         )}
       </View>
 
-      <View className="h-7 items-center justify-center">
-        {message && (
-          <View className="rounded-full bg-slate-900 px-3 py-1 dark:bg-neutral-100">
-            <AppText className="text-sm font-semibold text-white dark:text-black">{message}</AppText>
-          </View>
-        )}
+      <View className="h-9 items-center justify-center">
+        <Toast message={message} />
       </View>
 
       <View className="flex-1 items-center justify-center" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>

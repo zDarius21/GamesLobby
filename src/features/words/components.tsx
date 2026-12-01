@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { KeyButton } from '@/ui/KeyButton';
 import Animated, {
   Easing,
   interpolateColor,
@@ -155,54 +156,6 @@ export function WordBoard({
 
 const ROWS = ['qwertyuiop', 'asdfghjkl', '>zxcvbnm<'];
 
-/** Un tasto: si abbassa un attimo quando lo premi. */
-function Key({
-  k,
-  width,
-  height,
-  bg,
-  fg,
-  onKey,
-  onLongPress,
-  label,
-  children,
-}: {
-  k: string;
-  width: number;
-  height: number;
-  bg: string;
-  fg: string;
-  onKey: (k: string) => void;
-  onLongPress?: () => void;
-  label: string;
-  children?: React.ReactNode;
-}) {
-  const s = useSharedValue(1);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => onKey(k)}
-      onLongPress={onLongPress}
-      onPressIn={() => (s.value = withTiming(0.9, { duration: 60 }))}
-      onPressOut={() => (s.value = withTiming(1, { duration: 120 }))}
-      hitSlop={{ top: 3, bottom: 3 }}
-    >
-      <Animated.View
-        style={[
-          { width, height, borderRadius: 9, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' },
-          style,
-        ]}
-      >
-        {children ?? (
-          <Text style={{ color: fg, fontWeight: '800', fontSize: Math.min(20, width * 0.55) }}>{k.toUpperCase()}</Text>
-        )}
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 /**
  * Tastiera del gioco, larga quanto lo schermo: i tasti prendono il colore delle lettere già provate
  * (verde, arancione, grigio scuro). `>` = invio, `<` = cancella (tenendolo premuto si cancella tutto).
@@ -225,6 +178,7 @@ export function WordKeyboard({
   const keyH = Math.round(Math.min(58, Math.max(46, unit * 1.4)));
   const wide = unit * 1.5 + gap / 2;
   const base = isDark ? '#525252' : '#d4d4d8';
+  const absentKey = isDark ? { bg: '#18181b', fg: 'rgba(255,255,255,0.35)' } : { bg: '#334155', fg: 'rgba(255,255,255,0.6)' };
   return (
     <View style={{ gap: 8, alignItems: 'center' }}>
       {ROWS.map((row) => (
@@ -232,37 +186,48 @@ export function WordKeyboard({
           {row.split('').map((k) => {
             if (k === '>') {
               return (
-                <Key
+                <KeyButton
                   key={k}
-                  k={k}
                   width={wide}
                   height={keyH}
                   bg={canSend ? colors.accent : base}
                   fg="#fff"
-                  onKey={onKey}
+                  onPress={() => onKey(k)}
                   label="Invio"
                 >
                   <Ionicons name="return-down-back" size={24} color={canSend ? '#fff' : c.text} />
-                </Key>
+                </KeyButton>
               );
             }
             if (k === '<') {
               return (
-                <Key key={k} k={k} width={wide} height={keyH} bg={base} fg={c.text} onKey={onKey} onLongPress={() => onKey('<<')} label="Cancella">
+                <KeyButton
+                  key={k}
+                  width={wide}
+                  height={keyH}
+                  bg={base}
+                  fg={c.text}
+                  onPress={() => onKey(k)}
+                  onLongPress={() => onKey('<<')}
+                  label="Cancella"
+                >
                   <Ionicons name="backspace-outline" size={24} color={c.text} />
-                </Key>
+                </KeyButton>
               );
             }
             const m = marks[k];
+            // le lettere che non ci sono: tasto molto scuro e lettera spenta, così saltano all'occhio quelle ancora buone
+            const bg = m === 'absent' ? absentKey.bg : m ? c[m] : base;
+            const fg = m === 'absent' ? absentKey.fg : m ? '#fff' : c.text;
             return (
-              <Key
+              <KeyButton
                 key={k}
-                k={k}
                 width={unit}
                 height={keyH}
-                bg={m ? c[m] : base}
-                fg={m ? '#fff' : c.text}
-                onKey={onKey}
+                bg={bg}
+                fg={fg}
+                text={k.toUpperCase()}
+                onPress={() => onKey(k)}
                 label={`${k.toUpperCase()}${m === 'right' ? ', al posto giusto' : m === 'present' ? ', presente' : m === 'absent' ? ', assente' : ''}`}
               />
             );
