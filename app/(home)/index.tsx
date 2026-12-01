@@ -12,6 +12,7 @@ import { useGameStore } from '@/features/game/store/gameStore';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useWordStore } from '@/features/words/store';
+import { useAngleStore } from '@/features/angles/store';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -25,6 +26,7 @@ export default function LobbyScreen() {
   const chessSession = useChessStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
+  const angleDaily = useAngleStore((s) => s.games.daily);
 
   return (
     <Screen scroll>
@@ -75,6 +77,16 @@ export default function LobbyScreen() {
           color="#16a34a"
           inProgress={wordDaily?.day === todayKey() && wordDaily.status === 'playing' && wordDaily.guesses.length > 0}
           href="/words"
+        />
+      </View>
+      <View className="mt-3">
+        <GameTile
+          name="Indovina l'angolo"
+          tagline="Quanti gradi? 4 tentativi, con l'angolo del giorno"
+          icon="angle-acute"
+          color="#7c3aed"
+          inProgress={angleDaily?.day === todayKey() && angleDaily.status === 'playing' && angleDaily.guesses.length > 0}
+          href="/angles"
         />
       </View>
 

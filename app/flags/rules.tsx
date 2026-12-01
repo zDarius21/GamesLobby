@@ -1,6 +1,5 @@
-import { View } from 'react-native';
 import { COLOR_REVEAL, FLAGS_TITLE, MAX_GUESSES, RANDOM_REVEAL, START_BLOCK } from '@/features/flags/engine';
-import { AppText, Card, Screen } from '@/ui/components';
+import { PuzzleRulesScreen } from '@/features/puzzle/components';
 
 const RULES: { title: string; body: string }[] = [
   {
@@ -27,22 +26,10 @@ const RULES: { title: string; body: string }[] = [
 
 export default function FlagsRulesScreen() {
   return (
-    <Screen scroll>
-      <View className="pb-4 pt-8">
-        <AppText variant="title">Regole</AppText>
-        <AppText variant="caption">{FLAGS_TITLE}</AppText>
-      </View>
-      <View className="gap-3">
-        {RULES.map((r) => (
-          <Card key={r.title} className="gap-1">
-            <AppText variant="heading">{r.title}</AppText>
-            <AppText>{r.body}</AppText>
-          </Card>
-        ))}
-        <AppText variant="caption" className="mt-2 text-center">
-          Immagini delle bandiere: flagcdn.com (pubblico dominio). Coordinate: Google, countries.csv (CC BY 4.0).
-        </AppText>
-      </View>
-    </Screen>
+    <PuzzleRulesScreen
+      title={FLAGS_TITLE}
+      rules={RULES}
+      credits="Immagini delle bandiere: flagcdn.com (pubblico dominio). Coordinate: Google, countries.csv (CC BY 4.0)."
+    />
   );
 }

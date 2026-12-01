@@ -1,6 +1,5 @@
-import { View } from 'react-native';
 import { MAX_WORD_GUESSES, WORD_LENGTH, WORDS_TITLE } from '@/features/words/engine';
-import { AppText, Card, Screen } from '@/ui/components';
+import { PuzzleRulesScreen } from '@/features/puzzle/components';
 
 const RULES: { title: string; body: string }[] = [
   {
@@ -27,22 +26,10 @@ const RULES: { title: string; body: string }[] = [
 
 export default function WordsRulesScreen() {
   return (
-    <Screen scroll>
-      <View className="pb-4 pt-8">
-        <AppText variant="title">Regole</AppText>
-        <AppText variant="caption">{WORDS_TITLE}</AppText>
-      </View>
-      <View className="gap-3">
-        {RULES.map((r) => (
-          <Card key={r.title} className="gap-1">
-            <AppText variant="heading">{r.title}</AppText>
-            <AppText>{r.body}</AppText>
-          </Card>
-        ))}
-        <AppText variant="caption" className="mt-2 text-center">
-          Parole: paroleitaliane di napolux (MIT); parole più comuni secondo FrequencyWords di hermitdave (CC BY-SA 4.0).
-        </AppText>
-      </View>
-    </Screen>
+    <PuzzleRulesScreen
+      title={WORDS_TITLE}
+      rules={RULES}
+      credits="Parole: paroleitaliane di napolux (MIT); parole più comuni secondo FrequencyWords di hermitdave (CC BY-SA 4.0)."
+    />
   );
 }
