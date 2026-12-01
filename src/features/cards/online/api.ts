@@ -78,6 +78,8 @@ export const dismissCardInvite = (room: string) => rpc<void>('dismiss_card_invit
 export const getCardRoom = (room: string) => rpc<CardRoom>('get_card_room', { p_room: room });
 export const myCardInvites = () => rpc<CardInvite[]>('my_card_invites');
 export const myCardRooms = () => rpc<MyCardRoom[]>('my_card_rooms');
+/** Rigioca: crea la nuova stanza (stesso gioco, livello e posti) o entra in quella già proposta. */
+export const rematchCardRoom = (room: string) => rpc<string>('rematch_card_room', { p_room: room });
 
 /** Chiama l'arbitro della partita sul server. */
 export async function cardGameOp(

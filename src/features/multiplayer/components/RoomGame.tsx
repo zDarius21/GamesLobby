@@ -8,7 +8,9 @@ import { stringToGrid } from '@/features/game/engine/types';
 import { formatTime } from '@/lib/format';
 import { AppText, Button, IconName } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
-import { mpErrorMessage, surrender } from '../api';
+import { router } from 'expo-router';
+import { mpErrorMessage, rematchRoom, surrender } from '../api';
+import { useRematch } from '../useRematch';
 import { contributions, fillPercent, raceRanking } from '../logic';
 import type { Player, RoomState } from '../types';
 import { useRoomBoard } from '../useRoomBoard';
@@ -60,6 +62,27 @@ export function RoomGame({ state, me, onExit }: { state: RoomState; me: string; 
   }, [finished, checkBadges]);
   const isRace = room.mode === 'race';
   const meOut = !!myPlayer?.out_at;
+
+  // Rigioca: chi preme per primo crea la nuova stanza, gli altri la vedono in tempo reale e ci entrano.
+  const rematch = useRematch('rooms', room.id, finished);
+  const [rematching, setRematching] = useState(false);
+  const rematchBy = rematch.id && rematch.by !== me ? players.find((p) => p.user_id === rematch.by)?.username : null;
+  const rematchTitle = rematchBy ? 'Rigioca anche tu' : rematch.id ? 'Torna alla nuova partita' : 'Rigioca';
+  const rematchNote = rematchBy ? `@${rematchBy} vuole rigiocare` : undefined;
+  const doRematch = async () => {
+    if (rematching) return;
+    setRematching(true);
+    try {
+      const next = await rematchRoom(room.id);
+      // prima si chiude il riquadro, poi si cambia stanza (su Android un Modal aperto può dare problemi)
+      setDismissed(true);
+      setTimeout(() => router.replace({ pathname: '/room/[id]', params: { id: next } }), 50);
+    } catch (e) {
+      Alert.alert('Errore', mpErrorMessage(e));
+    } finally {
+      setRematching(false);
+    }
+  };
 
   const confirmSurrender = () => {
     const others = players.filter((p) => p.user_id !== me && !p.out_at && !p.finished_at);
@@ -124,8 +147,15 @@ export function RoomGame({ state, me, onExit }: { state: RoomState; me: string; 
         <NumberPadView counts={b.counts} noteMode={b.noteMode} onDigit={b.input} />
       </View>
 
+      {finished && dismissed && (
+        <View className="pt-2">
+          <Button title={rematchTitle} icon="refresh" onPress={doRematch} loading={rematching} />
+        </View>
+      )}
+
       {finished && !dismissed && (
         <ResultModal state={state} me={me} elapsed={elapsed} counts={coopCounts} onClose={() => setDismissed(true)}
+          rematch={{ title: rematchTitle, note: rematchNote, onPress: doRematch, loading: rematching }}
           onExit={() => {
             // Prima si chiude il riquadro, poi si naviga: su Android navigare con un Modal aperto può chiudere l'app.
             setDismissed(true);
@@ -170,6 +200,7 @@ function ResultModal({
   counts,
   onClose,
   onExit,
+  rematch,
 }: {
   state: RoomState;
   me: string;
@@ -177,6 +208,7 @@ function ResultModal({
   counts: Record<string, number>;
   onClose: () => void;
   onExit: () => void;
+  rematch: { title: string; note?: string; onPress: () => void; loading?: boolean };
 }) {
   const { room, players } = state;
   const { colors } = useTheme();
@@ -237,7 +269,9 @@ function ResultModal({
             ))}
           </View>
           <View className="w-full gap-2">
-            <Button title="Torna all'Online" onPress={onExit} />
+            {rematch.note && <AppText className="text-center font-semibold">{rematch.note}</AppText>}
+            <Button title={rematch.title} icon="refresh" onPress={rematch.onPress} loading={rematch.loading} />
+            <Button title="Torna all'Online" variant="secondary" onPress={onExit} />
             <Button title="Guarda la griglia" variant="secondary" onPress={onClose} />
           </View>
         </View>

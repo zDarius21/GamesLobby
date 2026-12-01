@@ -226,6 +226,7 @@ export function GameOverModal({
   onMenu,
   names,
   online,
+  rematch,
 }: {
   state: CardState;
   info: CardGameInfo;
@@ -234,6 +235,8 @@ export function GameOverModal({
   names?: string[];
   /** Online: niente "Nuova partita". */
   online?: boolean;
+  /** Online: "Rigioca" con gli stessi giocatori (`note`: chi l'ha già proposto). */
+  rematch?: { title: string; onPress: () => void; loading?: boolean; note?: string };
 }) {
   const { colors } = useTheme();
   const outcome = outcomeOf(state);
@@ -256,7 +259,11 @@ export function GameOverModal({
       </View>
       {state.kind !== 'blackjack' && state.lastHand && <Breakdown state={state} names={names} />}
       <View className="gap-2">
+        {rematch?.note && <AppText className="text-center font-semibold">{rematch.note}</AppText>}
         {!online && <Button title="Nuova partita" icon="refresh" onPress={onNewGame} />}
+        {online && rematch && (
+          <Button title={rematch.title} icon="refresh" onPress={rematch.onPress} loading={rematch.loading} />
+        )}
         <Button title="Torna al menu" variant="secondary" onPress={onMenu} />
       </View>
     </Sheet>

@@ -12,9 +12,11 @@ import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { applyMove, CardMove, CardState, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
 import { HIDDEN, rotateForSeat } from '@/features/cards/engine/views';
+import { useRematch } from '@/features/multiplayer/useRematch';
 import {
   CardRoom,
   cardErrorMessage,
+  rematchCardRoom,
   cardGameOp,
   chooseCardSeat,
   inviteToCardRoom,
@@ -247,6 +249,26 @@ function RoomGame({
   const [busy, setBusy] = useState(false);
   // poker: il riepilogo della mano aspetta che si siano girate le carte
   const revealDone = usePokerRevealDone(state);
+
+  // Rigioca: la nuova stanza (creata da chi preme per primo) arriva in tempo reale agli altri.
+  const rematch = useRematch('card_rooms', room.id, state.phase === 'gameOver');
+  const [rematching, setRematching] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const rematchBy = rematch.id && rematch.by !== userId ? room.players.find((p) => p.user_id === rematch.by)?.username : null;
+  const doRematch = async () => {
+    if (rematching) return;
+    setRematching(true);
+    try {
+      const next = await rematchCardRoom(room.id);
+      // prima si chiude il riquadro, poi si cambia schermata (su Android un Modal aperto può dare problemi)
+      setLeaving(true);
+      setTimeout(() => router.replace({ pathname: '/card-room/[id]', params: { id: next } }), 50);
+    } catch (e) {
+      Alert.alert('Errore', cardErrorMessage(e));
+    } finally {
+      setRematching(false);
+    }
+  };
   // La carta giocata si vede subito sul tavolo, senza aspettare il server; la versione del server la sostituisce.
   const [optimistic, setOptimistic] = useState<{ version: number; state: CardState } | null>(null);
   const shown = optimistic && optimistic.version === row.version ? optimistic.state : state;
@@ -358,8 +380,21 @@ function RoomGame({
           onNext={() => cardGameOp(room.id, 'ready').catch((e) => Alert.alert('Errore', cardErrorMessage(e)))}
         />
       )}
-      {state.phase === 'gameOver' && revealDone && (
-        <GameOverModal state={state} info={info} names={names} online onNewGame={onBack} onMenu={onBack} />
+      {state.phase === 'gameOver' && revealDone && !leaving && (
+        <GameOverModal
+          state={state}
+          info={info}
+          names={names}
+          online
+          onNewGame={onBack}
+          onMenu={onBack}
+          rematch={{
+            title: rematchBy ? 'Rigioca anche tu' : rematch.id ? 'Torna alla nuova partita' : 'Rigioca',
+            note: rematchBy ? `@${rematchBy} vuole rigiocare` : undefined,
+            onPress: doRematch,
+            loading: rematching,
+          }}
+        />
       )}
     </TableShell>
   );

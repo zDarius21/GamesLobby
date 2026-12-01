@@ -28,6 +28,9 @@ const MESSAGES: Record<string, string> = {
   daily_not_started: 'Sfida non avviata',
   given_cell: 'Questa cella fa parte del puzzle',
   no_puzzles: 'Puzzle non disponibili: esegui le migrazioni SQL',
+  room_not_finished: 'La partita non è ancora finita',
+  'rematch_room': "Per rigiocare serve l'ultima migrazione del database (20261202000001_rematch.sql)",
+  'rematch_card_room': "Per rigiocare serve l'ultima migrazione del database (20261202000001_rematch.sql)",
 };
 
 /** Messaggio leggibile per gli errori delle funzioni del server. */
@@ -38,6 +41,9 @@ export function mpErrorMessage(e: unknown): string {
   if (/could not find the function/i.test(msg)) return 'Funzioni online mancanti: esegui le migrazioni della Fase 2';
   return msg;
 }
+
+/** Rigioca: crea la nuova stanza o entra in quella già proposta da un altro giocatore. */
+export const rematchRoom = (room: string) => rpc<string>('rematch_room', { p_room: room });
 
 export async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await (client().rpc as any)(fn, args);

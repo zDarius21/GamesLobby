@@ -83,6 +83,9 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
   vince parte un urlo a sorpresa a tutto volume con vibrazioni (`expo-audio`; si spegne dal profilo).
+- **Rigioca online** (Sudoku e carte): a fine partita chi preme *Rigioca* crea una nuova stanza con le stesse
+  impostazioni; gli altri vedono "@nome vuole rigiocare" e con un tocco entrano (nelle carte allo stesso posto, così
+  le coppie restano uguali). Negli scacchi c'è la rivincita a colori invertiti.
 
 ## Come funziona l'online
 
@@ -128,7 +131,8 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
 1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito).
 2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
    Se aggiorni un progetto già configurato, esegui solo i file nuovi: per esempio
-   `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte.
+   `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte,
+   `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
