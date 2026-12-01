@@ -42,7 +42,7 @@ function Play({ game }: { game: CardGameId }) {
   useEffect(() => {
     if (!state || !needsAutoStep(state)) return;
     // le pause seguono la velocità delle animazioni scelta nel profilo
-    const delay = (state.phase === 'trickDone' ? 1200 : state.kind === 'scala40' ? 900 : 750) * animF;
+    const delay = (state.phase === 'trickDone' ? 750 : state.kind === 'scala40' ? 900 : 750) * animF;
     const t = setTimeout(() => step(game), delay);
     return () => clearTimeout(t);
   }, [state, step, game, animF]);

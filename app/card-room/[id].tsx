@@ -259,7 +259,7 @@ function RoomGame({
   useEffect(() => {
     if (!needsAuto(state, (s) => bots.includes(s))) return;
     // le pause seguono la velocità delle animazioni di chi fa avanzare la partita
-    const base = (state.kind === 'trick' && state.phase === 'trickDone' ? 1200 : 850) * animFactor();
+    const base = (state.kind === 'trick' && state.phase === 'trickDone' ? 750 : 850) * animFactor();
     const t = setTimeout(() => {
       cardGameOp(room.id, 'step', { version: row.version }).catch(() => {});
     }, driver ? base : base + 5000);
