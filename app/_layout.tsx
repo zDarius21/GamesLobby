@@ -45,6 +45,8 @@ function RootNavigator() {
         <Stack.Screen name="sudoku" />
         <Stack.Screen name="cards/[game]" />
         <Stack.Screen name="chess" />
+        <Stack.Screen name="flags" />
+        <Stack.Screen name="flags-play" />
         <Stack.Screen name="chess-play" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chess-room/[id]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="play/[game]" options={{ gestureEnabled: false }} />

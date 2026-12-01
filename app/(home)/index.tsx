@@ -9,6 +9,8 @@ import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { useGameStore } from '@/features/game/store/gameStore';
+import { todayKey } from '@/features/flags/engine';
+import { useFlagStore } from '@/features/flags/store';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -20,6 +22,7 @@ export default function LobbyScreen() {
   const sudokuSession = useGameStore((s) => s.session);
   const cardSessions = useCardStore((s) => s.sessions);
   const chessSession = useChessStore((s) => s.session);
+  const flagDaily = useFlagStore((s) => s.games.daily);
 
   return (
     <Screen scroll>
@@ -52,6 +55,16 @@ export default function LobbyScreen() {
         inProgress={sudokuSession?.status === 'in_progress'}
         href="/sudoku"
       />
+      <View className="mt-3">
+        <GameTile
+          name="Bandiere"
+          tagline="Indovina lo stato dalla bandiera nascosta"
+          icon="flag-variant"
+          color="#0d9488"
+          inProgress={flagDaily?.day === todayKey() && flagDaily.status === 'playing' && flagDaily.guesses.length > 0}
+          href="/flags"
+        />
+      </View>
 
       <AppText variant="heading" className="mb-3 mt-8">
         Strategia
