@@ -54,15 +54,25 @@ export function markGuess(guess: string, answer: string): LetterMark[] {
 
 /** Stato migliore di ogni lettera già provata (per colorare la tastiera). */
 export function keyboardMarks(guesses: string[], answer: string): Record<string, LetterMark> {
+  return keyboardMarksFrom(guesses, guesses.map((g) => markGuess(g, answer)));
+}
+
+/** Come `keyboardMarks`, partendo dagli esiti già calcolati (online: li calcola il server). */
+export function keyboardMarksFrom(guesses: string[], marks: LetterMark[][]): Record<string, LetterMark> {
   const rank: Record<LetterMark, number> = { absent: 0, present: 1, right: 2 };
   const out: Record<string, LetterMark> = {};
-  for (const g of guesses) {
-    markGuess(g, answer).forEach((m, i) => {
+  guesses.forEach((g, r) =>
+    (marks[r] ?? []).forEach((m, i) => {
       const k = g[i];
       if (!out[k] || rank[m] > rank[out[k]]) out[k] = m;
-    });
-  }
+    }),
+  );
   return out;
+}
+
+/** Esiti del server ("rpa..") → esiti delle lettere. */
+export function parseMarks(s: string): LetterMark[] {
+  return s.split('').map((ch) => (ch === 'r' ? 'right' : ch === 'p' ? 'present' : 'absent'));
 }
 
 /** Ordine fisso (mescolato una volta) delle soluzioni per le sfide del giorno: non si ripetono per anni. */

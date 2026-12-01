@@ -90,6 +90,7 @@ function Tile({
 export function WordBoard({
   guesses,
   answer,
+  marks: givenMarks,
   current,
   tile,
   revealLast,
@@ -97,7 +98,9 @@ export function WordBoard({
   showCurrent,
 }: {
   guesses: string[];
-  answer: string;
+  /** Soluzione, per colorare le lettere; online invece si passano gli esiti già calcolati (`marks`). */
+  answer?: string;
+  marks?: LetterMark[][];
   current: string;
   tile: number;
   revealLast: boolean;
@@ -124,7 +127,7 @@ export function WordBoard({
   for (let r = 0; r < MAX_WORD_GUESSES; r++) {
     const g = guesses[r];
     if (g) {
-      const marks = markGuess(g, answer);
+      const marks = givenMarks?.[r] ?? (answer ? markGuess(g, answer) : []);
       const reveal = revealLast && r === guesses.length - 1;
       rows.push(
         <View key={r} style={{ flexDirection: 'row', gap }}>

@@ -24,6 +24,13 @@ export default function FlagsTabs() {
         }}
       />
       <Tabs.Screen
+        name="online"
+        options={{
+          title: 'Online',
+          tabBarIcon: ({ color, size }) => <Ionicons name="people-outline" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
         name="stats"
         options={{
           title: 'Statistiche',
