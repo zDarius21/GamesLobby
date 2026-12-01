@@ -22,10 +22,11 @@ export default function WordsPlayScreen() {
   const guess = useWordStore((s) => s.guess);
   const giveUp = useWordStore((s) => s.giveUp);
   const f = useAnimFactor();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
   const [current, setCurrent] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
+  const [boardH, setBoardH] = useState(0);
   // la riga appena provata si gira; tastiera e risultato si aggiornano a rivelazione finita
   const [revealing, setRevealing] = useState(false);
   const shownGuesses = useRef<number | null>(null);
@@ -54,7 +55,7 @@ export default function WordsPlayScreen() {
   const n = game?.guesses.length ?? 0;
   useEffect(() => {
     if (shownGuesses.current === null) {
-      shownGuesses.current = n; // apertura: niente animazione per le righe già giocate
+      shownGuesses.current = n;
       return;
     }
     if (n > shownGuesses.current) {
@@ -75,7 +76,15 @@ export default function WordsPlayScreen() {
 
   const onKey = (k: string) => {
     if (!playing || revealing) return;
-    if (k === '<') return setCurrent((c) => c.slice(0, -1));
+    if (k === '<<') {
+      setCurrent('');
+      return;
+    }
+    if (k === '<') {
+      setCurrent((c) => c.slice(0, -1));
+      safe(Haptics.selectionAsync());
+      return;
+    }
     if (k === '>') {
       if (current.length < WORD_LENGTH) {
         setMessage('Mancano delle lettere');
@@ -109,9 +118,13 @@ export default function WordsPlayScreen() {
       { text: 'Mi arrendo', style: 'destructive', onPress: () => giveUp(mode) },
     ]);
 
-  // caselle grandi quanto permette lo schermo (lasciando posto a tastiera o risultato)
-  const avail = Math.min(screenW, 520) - 32;
-  const tile = Math.floor(Math.min((avail - 4 * 8) / WORD_LENGTH, (screenH - 420) / MAX_WORD_GUESSES - 7, 64));
+  // la tastiera è larga quanto lo schermo (meno i margini); le caselle riempiono lo spazio sopra
+  const kbWidth = Math.min(screenW - 16, 560);
+  const boardW = Math.min(screenW, 520) - 32;
+  const gap = 6;
+  const tile = Math.floor(
+    Math.max(30, Math.min((boardW - 4 * gap) / WORD_LENGTH, boardH ? (boardH - 5 * gap) / MAX_WORD_GUESSES : 56, 66)),
+  );
   const done = !playing && settled;
 
   return (
@@ -148,12 +161,12 @@ export default function WordsPlayScreen() {
         )}
       </View>
 
-      <View className="flex-1 items-center justify-center">
+      <View className="flex-1 items-center justify-center" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
         <WordBoard
           guesses={game.guesses}
           answer={game.answer}
           current={current}
-          tile={Math.max(36, tile)}
+          tile={tile}
           revealLast={revealing}
           shake={shake}
           showCurrent={playing}
@@ -161,7 +174,7 @@ export default function WordsPlayScreen() {
       </View>
 
       {done ? (
-        <View className="mb-2 items-center gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
+        <View className="mb-2 mt-2 items-center gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
           <AppText variant="heading" className="text-center">
             {game.status === 'won'
               ? `Bravo! Indovinata in ${game.guesses.length} ${game.guesses.length === 1 ? 'tentativo' : 'tentativi'}`
@@ -187,8 +200,9 @@ export default function WordsPlayScreen() {
           </View>
         </View>
       ) : (
-        <View className="pb-2">
-          <WordKeyboard width={avail} marks={marks} onKey={onKey} />
+        // la tastiera esce dai margini dello schermo per essere più larga
+        <View className="-mx-2 items-center pb-2 pt-3">
+          <WordKeyboard width={kbWidth} marks={marks} onKey={onKey} canSend={playing && settled && current.length === WORD_LENGTH} />
         </View>
       )}
     </Screen>

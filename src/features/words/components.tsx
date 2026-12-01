@@ -155,52 +155,116 @@ export function WordBoard({
 
 const ROWS = ['qwertyuiop', 'asdfghjkl', '>zxcvbnm<'];
 
-/** Tastiera: i tasti si colorano con le lettere già provate. `>` = invio, `<` = cancella. */
+/** Un tasto: si abbassa un attimo quando lo premi. */
+function Key({
+  k,
+  width,
+  height,
+  bg,
+  fg,
+  onKey,
+  onLongPress,
+  label,
+  children,
+}: {
+  k: string;
+  width: number;
+  height: number;
+  bg: string;
+  fg: string;
+  onKey: (k: string) => void;
+  onLongPress?: () => void;
+  label: string;
+  children?: React.ReactNode;
+}) {
+  const s = useSharedValue(1);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => onKey(k)}
+      onLongPress={onLongPress}
+      onPressIn={() => (s.value = withTiming(0.9, { duration: 60 }))}
+      onPressOut={() => (s.value = withTiming(1, { duration: 120 }))}
+      hitSlop={{ top: 3, bottom: 3 }}
+    >
+      <Animated.View
+        style={[
+          { width, height, borderRadius: 9, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' },
+          style,
+        ]}
+      >
+        {children ?? (
+          <Text style={{ color: fg, fontWeight: '800', fontSize: Math.min(20, width * 0.55) }}>{k.toUpperCase()}</Text>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Tastiera del gioco, larga quanto lo schermo: i tasti prendono il colore delle lettere già provate
+ * (verde, arancione, grigio scuro). `>` = invio, `<` = cancella (tenendolo premuto si cancella tutto).
+ */
 export function WordKeyboard({
   width,
   marks,
   onKey,
+  canSend,
 }: {
   width: number;
   marks: Record<string, LetterMark>;
   onKey: (k: string) => void;
+  canSend: boolean;
 }) {
   const c = useMarkColors();
-  const gap = 5;
-  const keyW = (width - 9 * gap) / 10;
-  const keyH = Math.min(56, Math.max(44, keyW * 1.45));
+  const { isDark, colors } = useTheme();
+  const gap = 6;
+  const unit = (width - 9 * gap) / 10;
+  const keyH = Math.round(Math.min(58, Math.max(46, unit * 1.4)));
+  const wide = unit * 1.5 + gap / 2;
+  const base = isDark ? '#525252' : '#d4d4d8';
   return (
-    <View style={{ gap: 7, alignItems: 'center' }}>
+    <View style={{ gap: 8, alignItems: 'center' }}>
       {ROWS.map((row) => (
         <View key={row} style={{ flexDirection: 'row', gap }}>
           {row.split('').map((k) => {
-            const special = k === '>' || k === '<';
+            if (k === '>') {
+              return (
+                <Key
+                  key={k}
+                  k={k}
+                  width={wide}
+                  height={keyH}
+                  bg={canSend ? colors.accent : base}
+                  fg="#fff"
+                  onKey={onKey}
+                  label="Invio"
+                >
+                  <Ionicons name="return-down-back" size={24} color={canSend ? '#fff' : c.text} />
+                </Key>
+              );
+            }
+            if (k === '<') {
+              return (
+                <Key key={k} k={k} width={wide} height={keyH} bg={base} fg={c.text} onKey={onKey} onLongPress={() => onKey('<<')} label="Cancella">
+                  <Ionicons name="backspace-outline" size={24} color={c.text} />
+                </Key>
+              );
+            }
             const m = marks[k];
-            const bg = m ? c[m] : c.key;
             return (
-              <Pressable
+              <Key
                 key={k}
-                accessibilityRole="button"
-                accessibilityLabel={k === '>' ? 'Invio' : k === '<' ? 'Cancella' : k.toUpperCase()}
-                onPress={() => onKey(k)}
-                style={({ pressed }) => ({
-                  width: special ? keyW * 1.5 + gap / 2 : keyW,
-                  height: keyH,
-                  borderRadius: 8,
-                  backgroundColor: bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                {k === '<' ? (
-                  <Ionicons name="backspace-outline" size={22} color={c.text} />
-                ) : k === '>' ? (
-                  <Text style={{ color: c.text, fontWeight: '800', fontSize: 12 }}>INVIO</Text>
-                ) : (
-                  <Text style={{ color: m ? '#fff' : c.text, fontWeight: '800', fontSize: 17 }}>{k.toUpperCase()}</Text>
-                )}
-              </Pressable>
+                k={k}
+                width={unit}
+                height={keyH}
+                bg={m ? c[m] : base}
+                fg={m ? '#fff' : c.text}
+                onKey={onKey}
+                label={`${k.toUpperCase()}${m === 'right' ? ', al posto giusto' : m === 'present' ? ', presente' : m === 'absent' ? ', assente' : ''}`}
+              />
             );
           })}
         </View>
