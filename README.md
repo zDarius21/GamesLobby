@@ -59,7 +59,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   materiale insufficiente), scacchiera a tocco o trascinamento, notazione italiana, suggerimenti e mosse annullabili
   contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
   d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
-  Elo e classifica.
+  Elo e classifica. Tre stili di pezzi (Classici, Moderni, Antichi) e tre scacchiere (Legno, Torneo, Ghiaccio),
+  da scegliere nel menu degli scacchi o nel profilo.
 - **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile.
   - Nei giochi a prese e nella Scopa il Difficile **simula la smazzata**: immagina più volte le carte che non vede
     (rispettando le carte uscite, i semi che un giocatore ha dimostrato di non avere, le accuse e le carte pescate

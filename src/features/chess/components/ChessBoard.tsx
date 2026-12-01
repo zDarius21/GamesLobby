@@ -1,45 +1,14 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import type { UiMove } from '../engine/game';
 import { animFactor } from '@/ui/animationSpeed';
+import { BOARD_COLORS, useChessPrefs } from '../prefs';
+import { ChessPiece } from './ChessPiece';
 
-export const BOARD_LIGHT = '#ecd9b9';
-export const BOARD_DARK = '#ae8a68';
-
-const ICONS = {
-  K: 'chess-king',
-  Q: 'chess-queen',
-  R: 'chess-rook',
-  B: 'chess-bishop',
-  N: 'chess-knight',
-  P: 'chess-pawn',
-} as const;
+export { ChessPiece };
 
 const safe = (p: Promise<void>) => p.catch(() => {});
-
-/** Pezzo: glifo pieno con un bordo scuro (bianco) o chiaro (nero) per staccarlo dalle case. */
-export const ChessPiece = memo(function ChessPiece({ code, size }: { code: string; size: number }) {
-  const white = code[0] === 'w';
-  const name = ICONS[code[1] as keyof typeof ICONS];
-  return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <MaterialCommunityIcons
-        name={name}
-        size={size * 1.1}
-        color={white ? '#3f3f46' : 'rgba(255,255,255,0.28)'}
-        style={{ position: 'absolute' }}
-      />
-      <MaterialCommunityIcons
-        name={name}
-        size={size}
-        color={white ? '#ffffff' : '#1c1917'}
-        style={{ textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 2, textShadowOffset: { width: 0, height: 1 } }}
-      />
-    </View>
-  );
-});
 
 export interface ChessBoardProps {
   /** 64 case da a1 a h8: "wK", "bp"... o null. */
@@ -66,6 +35,8 @@ function useKeyedState<T>(key: string, initial: T): [T, (v: T) => void] {
 
 export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare, ply, hint, onMove }: ChessBoardProps) {
   const sq = size / 8;
+  const theme = useChessPrefs((p) => p.board);
+  const { light: BOARD_LIGHT, dark: BOARD_DARK } = BOARD_COLORS[theme] ?? BOARD_COLORS.legno;
   // Selezione, promozione e trascinamento si azzerano a ogni nuova posizione.
   const posKey = `${ply}:${moves.length}`;
   const [selected, setSelected] = useKeyedState<number | null>(posKey, null);

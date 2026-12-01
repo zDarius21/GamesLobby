@@ -7,6 +7,7 @@ import { myBadges } from '@/features/daily/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
 import { ThemePreference, useTheme } from '@/ui/theme';
@@ -153,6 +154,11 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         Carte italiane
       </AppText>
       <DeckPicker />
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Scacchi
+      </AppText>
+      <ChessStylePicker />
 
       {user && (
         <Button title="Esci" variant="danger" icon="log-out-outline" onPress={confirmSignOut} className="mt-8" />

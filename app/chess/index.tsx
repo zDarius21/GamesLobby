@@ -8,6 +8,7 @@ import { ChessColorChoice, isChessInProgress, useChessStore } from '@/features/c
 import { AI_LEVEL_LABELS, AI_LEVELS } from '@/features/cards/engine/deck';
 import { AppText, Button, Card, Screen, SegmentedControl } from '@/ui/components';
 import { GameHeader } from '@/ui/GameHeader';
+import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useTheme } from '@/ui/theme';
 
 const DOTS: Record<ChessLevel, number> = { easy: 1, medium: 2, hard: 3 };
@@ -129,6 +130,11 @@ export default function ChessHome() {
           </Pressable>
         ))}
       </View>
+
+      <AppText variant="heading" className="mb-2 mt-8">
+        Aspetto
+      </AppText>
+      <ChessStylePicker />
     </Screen>
   );
 }
