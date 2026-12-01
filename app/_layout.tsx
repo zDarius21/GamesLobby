@@ -37,7 +37,7 @@ function RootNavigator() {
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" />
+        <Stack.Screen name="(home)" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="sudoku" />
         <Stack.Screen name="cards/[game]" />

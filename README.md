@@ -53,7 +53,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 
 ## Cosa c'è dentro
 
-- **Lobby** da cui scegliere il gioco; ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
+- **Lobby** con il menu in basso *Giochi · Amici*: dalla scheda Amici si cercano gli altri giocatori per username,
+  si mandano e accettano le richieste. Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
 - **Scacchi**: motore scritto da zero (arrocco, en passant, promozione, stallo, triplice ripetizione, 50 mosse,
   materiale insufficiente), scacchiera a tocco o trascinamento, notazione italiana, suggerimenti e mosse annullabili
   contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
@@ -179,7 +180,8 @@ Su iPhone non si installa un file come l'APK: serve un account Apple Developer e
 
 ```
 app/                         Schermate (Expo Router)
-  index.tsx                  Lobby
+  (home)/                    Lobby con il menu in basso: Giochi · Amici
+  friends.tsx                Amici aperti dalla scheda Online dei giochi
   sudoku/                    Menu del Sudoku (Gioca · Online · Statistiche · Profilo)
   cards/[game]/              Menu di ogni gioco di carte (Gioca · Online · Statistiche · Regole)
   chess/                     Menu degli scacchi (Gioca · Online · Statistiche · Regole)
