@@ -38,6 +38,13 @@
       ],
       "expo-web-browser",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#5b45e9"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "GamesLobby usa le tue foto per impostare l'immagine del profilo."

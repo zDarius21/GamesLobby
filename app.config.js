@@ -1,7 +1,7 @@
 // Estende app.json: aggiunge il plugin con le correzioni per la build Android su Windows.
 //
 // IOS_FREE_SIGNING=1 (build locale con Xcode e Apple ID gratuito, vedi IOS.md):
-// - toglie l'accesso con Apple, che gli account gratuiti non possono firmare;
+// - toglie l'accesso con Apple e le notifiche push, che gli account gratuiti non possono firmare;
 // - usa un bundle id diverso (IOS_BUNDLE_ID, se impostato), perché com.sudokuplus.app
 //   appartiene al team a pagamento.
 const fs = require('fs');
@@ -20,18 +20,29 @@ const withoutAppleSignIn = (config) =>
       for (const dir of fs.readdirSync(root)) {
         const file = path.join(root, dir, `${dir}.entitlements`);
         if (!fs.existsSync(file)) continue;
-        const text = fs.readFileSync(file, 'utf8').replace(
-          /\s*<key>com\.apple\.developer\.applesignin<\/key>\s*<array>[\s\S]*?<\/array>/,
-          '',
-        );
+        const text = fs
+          .readFileSync(file, 'utf8')
+          .replace(/\s*<key>com\.apple\.developer\.applesignin<\/key>\s*<array>[\s\S]*?<\/array>/, '')
+          // neanche le notifiche push si possono firmare con un account gratuito
+          .replace(/\s*<key>aps-environment<\/key>\s*<string>[^<]*<\/string>/, '');
         fs.writeFileSync(file, text);
       }
       return cfg;
     },
   ]);
 
+// Notifiche push: progetto EAS (projectId) e, su Android, Firebase. Se mancano l'app si compila lo stesso,
+// solo senza notifiche (vedi README, "Notifiche push").
+const easProjectId = process.env.EAS_PROJECT_ID || undefined;
+const googleServices = fs.existsSync(path.join(__dirname, 'google-services.json')) ? './google-services.json' : undefined;
+
 module.exports = ({ config }) => ({
   ...config,
+  extra: {
+    ...config.extra,
+    ...(easProjectId ? { eas: { ...config.extra?.eas, projectId: easProjectId } } : {}),
+  },
+  android: googleServices ? { ...config.android, googleServicesFile: googleServices } : config.android,
   ios: freeSigning
     ? {
         ...config.ios,

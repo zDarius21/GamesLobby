@@ -2,6 +2,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ProfileRow } from '@/lib/database.types';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { unregisterPush } from '@/features/notifications/push';
 import { fetchProfile } from './profileApi';
 
 interface AuthCtx {
@@ -63,6 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       refreshProfile: () => loadProfile(session?.user.id),
       signOut: async () => {
+        // prima di uscire: questo telefono non deve più ricevere le notifiche dell'account
+        await unregisterPush();
         await supabase?.auth.signOut();
         setProfile(null);
       },

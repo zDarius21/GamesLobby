@@ -134,6 +134,7 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
    `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte,
    `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online, `20261203000001_card_goal.sql` per
    scegliere la lunghezza della partita (Briscola 2 su 3, Tresette ai 31) nelle stanze di carte.
+   `20261204000001_invite_push.sql` aggiunge le notifiche push per gli inviti a carte e scacchi.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -154,6 +155,29 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
 1. Supabase → **Authentication → Providers → Apple**: abilita.
 2. In **Client IDs** inserisci l'identificativo dell'app, `com.gameslobby.app`.
 3. Per l'accesso nativo dell'app non servono chiave segreta né *Services ID*. Dettagli in [IOS.md](IOS.md).
+</details>
+
+<details>
+<summary>Notifiche push (inviti a giocare e richieste di amicizia)</summary>
+
+Il database manda le notifiche al servizio push di Expo (estensione `pg_net`, già attivata dalla migrazione
+`20261118000003_push.sql`); l'app registra il telefono appena accedi. Senza questi passaggi tutto funziona,
+solo senza notifiche.
+
+1. **Progetto EAS** (gratuito): `npx eas-cli login`, poi `npx eas-cli init` (oppure crea il progetto su
+   [expo.dev](https://expo.dev)). Copia il *Project ID* e aggiungi al `.env` la riga `EAS_PROJECT_ID=<id>`.
+2. **Android, Firebase**: su [console.firebase.google.com](https://console.firebase.google.com) crea un progetto,
+   aggiungi un'app Android con pacchetto `com.gameslobby.app` e scarica `google-services.json` nella cartella
+   principale del progetto (viene usato da solo se c'è).
+3. **Android, chiave FCM**: in Firebase → *Impostazioni progetto → Account di servizio → Genera nuova chiave
+   privata*; caricala su expo.dev → progetto → *Credentials → Android → FCM V1 service account key*.
+   Questa chiave è segreta: non metterla nel progetto.
+4. **iPhone**: servono l'Apple Developer Program a pagamento e una build con EAS (la chiave APNs la crea EAS).
+   Con la build gratuita (`IOS_FREE_SIGNING=1`) le notifiche sono disattivate.
+5. Ricompila l'app. Al primo accesso chiede il permesso per le notifiche.
+
+Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte o
+degli scacchi (con l'invito da accettare), oppure gli amici.
 </details>
 
 > Dopo ogni modifica ai motori dei giochi rigenera le funzioni con `npm run build:edge` e ripubblicale

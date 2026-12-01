@@ -6,6 +6,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { usePushNotifications } from '@/features/notifications/push';
 import { startAutoSync } from '@/features/sync/syncQueue';
 import { ThemeProvider, useTheme } from '@/ui/theme';
 
@@ -13,6 +14,8 @@ function RootNavigator() {
   const { colors, isDark } = useTheme();
   const { session, profile } = useAuth();
   const segments = useSegments();
+  // notifiche push: inviti a giocare e richieste di amicizia
+  usePushNotifications(session?.user.id);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});

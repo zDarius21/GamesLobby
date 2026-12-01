@@ -8,6 +8,8 @@ expo-env.d.ts
 *.p12
 *.key
 *.mobileprovision
+# chiave segreta di Firebase per le notifiche push: va solo su expo.dev
+*firebase-adminsdk*.json
 *.orig.*
 .env
 .env.local
