@@ -117,7 +117,7 @@ export function Scala40Table({
           </View>
           <View className="flex-row">
             {state.hands[1].slice(0, 8).map((_, i) => (
-              <PlayingCard key={i} faceDown width={18} style={{ marginLeft: i ? -12 : 0 }} />
+              <PlayingCard key={i} faceDown plainBack width={18} style={{ marginLeft: i ? -12 : 0 }} />
             ))}
           </View>
         </View>
@@ -179,7 +179,7 @@ export function Scala40Table({
             onPress={() => draw('stock')}
             className="items-center gap-1 active:opacity-70"
           >
-            <PlayingCard faceDown width={44} />
+            <PlayingCard faceDown plainBack width={44} />
             <AppText className="text-[11px] font-semibold text-white">Mazzo {state.stock.length}</AppText>
           </Pressable>
           <Pressable

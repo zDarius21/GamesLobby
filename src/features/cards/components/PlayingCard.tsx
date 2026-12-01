@@ -2,7 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ComponentProps } from 'react';
 import { Image, Pressable, View, ViewStyle } from 'react-native';
 import { useCardPrefs } from '../prefs';
-import { DECK_IMAGES } from './deckImages';
+import { DECK_BACKS, DECK_IMAGES } from './deckImages';
 import { Card, cardName, Suit } from '../engine/deck';
 
 type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -40,8 +40,11 @@ export function PlayingCard({
   highlighted,
   style,
   ratio = ITALIAN_RATIO,
+  plainBack,
 }: {
   ratio?: number;
+  /** Retro disegnato dall'app anche se il mazzo italiano scelto ha il suo (carte francesi, Scala 40). */
+  plainBack?: boolean;
   card?: Card;
   width?: number;
   faceDown?: boolean;
@@ -56,6 +59,18 @@ export function PlayingCard({
   const radius = Math.max(4, width * 0.1);
   const box: ViewStyle = { width, height, borderRadius: radius };
 
+  const back = plainBack ? undefined : DECK_BACKS[deck];
+  if ((faceDown || !card) && back) {
+    // retro del mazzo (es. napoletane)
+    return (
+      <View
+        style={[box, { borderWidth: 1, borderColor: '#94a3b8' }, style]}
+        className="overflow-hidden bg-white"
+      >
+        <Image source={back} style={{ width: '100%', height: '100%' }} resizeMode="stretch" />
+      </View>
+    );
+  }
   if (faceDown || !card) {
     return (
       <View

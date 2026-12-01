@@ -38,7 +38,7 @@ export function FrenchCard({
   dimmed?: boolean;
   style?: ViewStyle;
 }) {
-  if (faceDown || !card) return <PlayingCard faceDown width={width} style={style} ratio={CARD_RATIO} />;
+  if (faceDown || !card) return <PlayingCard faceDown plainBack width={width} style={style} ratio={CARD_RATIO} />;
   const height = Math.round(width * CARD_RATIO);
   const suit = fSuit(card);
   const color = COLORS[suit];

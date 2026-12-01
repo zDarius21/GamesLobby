@@ -275,8 +275,9 @@ tra livelli del computer, compreso il finale donna contro re portato al matto.
 ## Crediti e licenze
 
 - **Codice**: licenza [MIT](LICENSE).
-- **Carte Napoletane**: mazzo di Luigi Pignalosa, Napoli 1875 (British Museum 1875,1211.172‑211), foto su
-  Wikimedia Commons in pubblico dominio; ritagli dal progetto *combocard-game*.
+- **Carte Napoletane**: fronte ritagliato dalla scansione "Carte napoletane al completo" (Wikimedia Commons,
+  utente Florixc) e retro "Carte Napoletane retro" (Trocche100), entrambe dichiarate di pubblico dominio. Riproducono
+  un mazzo moderno in commercio: vanno bene per uso personale, da rivedere prima di pubblicare su uno store.
 - **Carte Piacentine**: **non incluse nella repository**. La scansione di origine (Wikimedia Commons,
   *Carte_piacentine_al_completo.jpg*) riproduce un mazzo moderno il cui disegno potrebbe appartenere all'editore;
   `npm run fetch:piacentine` le scarica per uso personale.

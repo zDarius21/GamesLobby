@@ -1,10 +1,12 @@
 # Crediti delle carte italiane
 
 ## Napoletane (`napoletane/`)
-Mazzo napoletano stampato a Napoli nel 1875 da Luigi Pignalosa (litografia colorata a mano), British Museum
-n. 1875,1211.172-211. Foto dei fogli su Wikimedia Commons ("Print, playing-card (BM 1875,1211.172-211).jpg"
-e varianti _1, _2, _3), dichiarate di pubblico dominio. Ritagli presi dal progetto combocard-game
-(org-gregoriolagamba-labs). Il sito del British Museum indica per le sue foto CC BY-NC-SA 4.0.
+Fronte: ritagliate dalla scansione "Carte_napoletane_al_completo.jpg" (Wikimedia Commons, utente Florixc),
+dichiarata di pubblico dominio da chi l'ha caricata; ogni carta è portata alle proporzioni dell'app (330×600).
+Retro (`retro.jpg`): "Carte_Napoletane_retro.jpg" (Wikimedia Commons, utente Trocche100 di it.wikipedia),
+dichiarata di pubblico dominio, adattata alle stesse proporzioni.
+ATTENZIONE: come per le piacentine, le scansioni riproducono un mazzo moderno in commercio, il cui disegno
+può appartenere all'editore. Va bene per uso personale; da rivedere prima di pubblicare l'app su uno store.
 
 ## Piacentine (`piacentine/`)
 Ritagliate dalla scansione "Carte_piacentine_al_completo.jpg" (Wikimedia Commons, utente Florixc, 2009),
