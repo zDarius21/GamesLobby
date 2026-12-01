@@ -1,7 +1,18 @@
 /** Giocatori automatici per Briscola, 151, Tresette e Tresette a perdere. */
 import { Rng } from '@/features/game/engine/rng';
 import { AiLevel, Card, makeCard, pick, SUITS, suitOf } from './deck';
-import { cardPoints, legalMoves, playCard, Play, resolveTrick, strength, teamOf, TrickState, trickWinner } from './trick';
+import {
+  cardPoints,
+  hasTrump,
+  legalMoves,
+  playCard,
+  Play,
+  resolveTrick,
+  strength,
+  teamOf,
+  TrickState,
+  trickWinner,
+} from './trick';
 
 export function chooseTrickCard(s: TrickState, player: number, level: AiLevel, rng: Rng): Card {
   const legal = legalMoves(s, player);
@@ -67,6 +78,16 @@ function briscolaAi(s: TrickState, p: number, hand: Card[], level: AiLevel): Car
     pts(c) + (isTrump(c) ? 5 + strength('briscola', c) : 0) + (keepsMarriage(c) ? (isTrump(c) ? 30 : 15) : 0);
 
   if (s.trick.length === 0) return by(hand, cost);
+
+  // Briscola in quattro: se la presa è già del compagno non la supero; se gioco per ultimo
+  // gli "carico" la carta che vale di più (senza sprecare briscole).
+  if (teamOf(s, trickWinner(s, s.trick)) === teamOf(s, p) && s.trick.length > 0) {
+    if (s.trick.length === s.numPlayers - 1) {
+      const plain = hand.filter((c) => !isTrump(c));
+      if (plain.length) return maxBy(plain, (c) => pts(c) * 10 - strength('briscola', c));
+    }
+    return by(hand, cost);
+  }
 
   const tablePts = s.trick.reduce((a, t) => a + pts(t.card), 0);
   const winners = hand.filter((c) => beats(s, s.trick, p, c));
@@ -162,7 +183,7 @@ function briscolaEndgame(s: TrickState, p: number): Card {
  * A Briscola/151 a mazzo finito le carte sono tutte note: ricerca esatta.
  */
 function searchCard(s: TrickState, p: number, legal: Card[], rng: Rng): Card {
-  if (s.numPlayers === 2 && s.stock.length === 0) return briscolaEndgame(s, p);
+  if (hasTrump(s.game) && s.numPlayers === 2 && s.stock.length === 0) return briscolaEndgame(s, p);
   // tante simulazioni quante ne stanno in circa un quarto di secondo (minimo 24)
   const maxSamples = s.numPlayers === 2 ? 120 : 60;
   const deadline = Date.now() + 250;
@@ -192,7 +213,10 @@ function rollout(s: TrickState): TrickState {
 /** Quanto rende la smazzata finita per il giocatore p (più alto = meglio). */
 function handValue(s: TrickState, p: number): number {
   const h = s.lastHand!;
-  if (s.game === 'briscola' || s.game === 'centocinquantuno') return h.points[p] - h.points[1 - p];
+  if (s.game === 'briscola' || s.game === 'centocinquantuno') {
+    const t = teamOf(s, p);
+    return h.points[t] - h.points[1 - t];
+  }
   if (s.game === 'tresette') {
     const t = teamOf(s, p);
     const v = (team: number) => h.raw[team] + (h.lastTrickTeam === team ? 3 : 0) + (h.accuse?.[team] ?? 0) * 3;
@@ -212,7 +236,13 @@ function determinize(s: TrickState, p: number, rng: Rng): TrickState {
   for (const su of SUITS) for (let r = 1; r <= 10; r++) if (!seen.has(makeCard(r, su))) pool.push(makeCard(r, su));
 
   // carte sicuramente in mano a qualcuno: le accuse del 151 non ancora giocate
+  // e, nel Tresette in due, le carte pescate (mostrate a tutti)
   const forced = new Map<number, Card[]>();
+  (s.shown ?? []).forEach((cards, q) => {
+    if (q === p) return;
+    const known = cards.filter((c) => pool.includes(c));
+    if (known.length) forced.set(q, known);
+  });
   for (const m of s.marriages ?? []) {
     if (m.player === p) continue;
     for (const c of [`10${m.suit}`, `9${m.suit}`]) {

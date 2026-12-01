@@ -52,6 +52,7 @@ export interface CardViewRow {
 const EXTRA: Record<string, string> = {
   seat_taken: 'Posto già occupato',
   invalid_seat: 'Posto non valido',
+  invalid_seats: "Numero di giocatori non valido per questo gioco (hai eseguito l'ultima migrazione del database?)",
   conflict: 'Mossa arrivata in ritardo, riprova',
   unknown_op: 'Operazione non valida',
 };
@@ -65,8 +66,9 @@ export function cardErrorMessage(e: unknown): string {
   return mpErrorMessage(e);
 }
 
-export const createCardRoom = (game: CardGameId, level: AiLevel) =>
-  rpc<string>('create_card_room', { p_game: game, p_level: level });
+/** `seats`: solo per i giochi che si possono fare in 2 o in 4 (serve la migrazione 20261201000001). */
+export const createCardRoom = (game: CardGameId, level: AiLevel, seats?: number) =>
+  rpc<string>('create_card_room', seats ? { p_game: game, p_level: level, p_seats: seats } : { p_game: game, p_level: level });
 export const joinCardRoom = (code: string) => rpc<string>('join_card_room', { p_code: code });
 export const leaveCardRoom = (room: string) => rpc<void>('leave_card_room', { p_room: room });
 export const chooseCardSeat = (room: string, seat: number) => rpc<void>('choose_card_seat', { p_room: room, p_seat: seat });

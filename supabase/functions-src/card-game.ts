@@ -16,7 +16,6 @@ import {
   createCardState,
   needsAuto,
   nextHandOf,
-  PLAYERS,
 } from '../../src/features/cards/engine/auto';
 import type { AiLevel, CardGameId } from '../../src/features/cards/engine/deck';
 import { viewFor } from '../../src/features/cards/engine/views';
@@ -84,11 +83,11 @@ Deno.serve(async (req: Request) => {
     if (op === 'start') {
       if (room.host_id !== user.id) return json({ error: 'not_host' }, 403);
       if (room.status !== 'lobby') return json({ error: 'room_already_started' }, 409);
-      const n = PLAYERS[room.game];
+      const n = room.seats;
       const taken = new Set(players.map((p) => p.seat));
       const bots = Array.from({ length: n }, (_, i) => i).filter((s) => !taken.has(s));
       const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-      const row: GameRow = { state: createCardState(room.game, seed), version: 1, bots, ready: [] };
+      const row: GameRow = { state: createCardState(room.game, seed, room.seats), version: 1, bots, ready: [] };
       const { error } = await db.from('card_games').insert({ room_id: roomId, ...row });
       if (error) return json({ error: 'room_already_started' }, 409);
       await db.from('card_rooms').update({ status: 'playing', started_at: new Date().toISOString() }).eq('id', roomId);
@@ -163,7 +162,7 @@ Deno.serve(async (req: Request) => {
 });
 
 async function writeViews(db: any, room: Room, players: Player[], row: GameRow) {
-  const n = PLAYERS[room.game];
+  const n = row.state.numPlayers;
   let botNo = 0;
   const names = Array.from({ length: n }, (_, s) => {
     const p = players.find((x) => x.seat === s && !x.left_at);

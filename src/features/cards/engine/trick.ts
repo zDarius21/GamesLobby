@@ -75,6 +75,10 @@ export interface TrickState {
   accusi?: TresetteAccuso[];
   /** Semi che ogni giocatore ha dimostrato di non avere (non ha risposto quando era obbligato). */
   voids?: Suit[][];
+  /** Tresette in due: carte appena pescate, mostrate a tutti (da far vedere sul tavolo). */
+  lastDraws?: Play[] | null;
+  /** Tresette in due: carte pescate (quindi note a tutti) ancora in mano a ciascun giocatore. */
+  shown?: Card[][];
 }
 
 // ---------- Valori delle carte ----------
@@ -99,17 +103,29 @@ export function cardPoints(game: TrickGame, c: Card): number {
   return (hasTrump(game) ? BRISCOLA_POINTS : TRESETTE_THIRDS)[rankOf(c)];
 }
 
+/** Si gioca a coppie (0 e 2 contro 1 e 3): Tresette e Briscola in quattro. */
+export const playsInTeams = (s: Pick<TrickState, 'game' | 'numPlayers'>) =>
+  s.numPlayers === 4 && (s.game === 'tresette' || s.game === 'briscola');
+
 export function numTeams(s: Pick<TrickState, 'game' | 'numPlayers'>): number {
-  return s.game === 'tresette' ? 2 : s.numPlayers;
+  return playsInTeams(s) ? 2 : s.numPlayers;
 }
-export function teamOf(s: Pick<TrickState, 'game'>, player: number): number {
-  return s.game === 'tresette' ? player % 2 : player;
+export function teamOf(s: Pick<TrickState, 'game' | 'numPlayers'>, player: number): number {
+  return playsInTeams(s) ? player % 2 : player;
+}
+
+/** Numeri di giocatori possibili (il primo è quello predefinito). */
+export function trickPlayerOptions(game: TrickGame): number[] {
+  if (game === 'briscola') return [2, 4];
+  if (game === 'centocinquantuno') return [2];
+  return [4, 2];
 }
 
 // ---------- Creazione e smazzata ----------
 
-export function createTrickGame(game: TrickGame, seed: number): TrickState {
-  const numPlayers = hasTrump(game) ? 2 : 4;
+export function createTrickGame(game: TrickGame, seed: number, players?: number): TrickState {
+  const options = trickPlayerOptions(game);
+  const numPlayers = players && options.includes(players) ? players : options[0];
   const base: TrickState = {
     kind: 'trick',
     game,
@@ -146,14 +162,17 @@ function deal(s: TrickState): TrickState {
   return declareMarriages({
     ...s,
     hands,
-    // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo
-    stock: hasTrump(s.game) ? [...rest.slice(1), rest[0]] : [],
+    // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo;
+    // nel Tresette in due le carte che restano formano il mazzo da cui si pesca
+    stock: hasTrump(s.game) ? [...rest.slice(1), rest[0]] : rest,
     trump: hasTrump(s.game) ? rest[0] : null,
     marriages: [],
     lastMarriages: [],
     lastSwap: null,
     accusi: s.game === 'tresette' ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
     voids: hands.map(() => []),
+    lastDraws: null,
+    shown: hands.map(() => []),
     trick: [],
     leader,
     turn: leader,
@@ -271,14 +290,17 @@ export function playCard(s: TrickState, player: number, card: Card): TrickState 
   const hands = s.hands.map((h, i) => (i === player ? h.filter((c) => c !== card) : h));
   const trick = [...s.trick, { player, card }];
   const voids = trackVoids(s, player, card);
-  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, phase: 'trickDone' };
-  return { ...s, hands, trick, voids, turn: (player + 1) % s.numPlayers };
+  // una carta pescata e mostrata, una volta giocata, non è più "da ricordare"
+  const shown = s.shown?.some((c) => c.includes(card)) ? s.shown.map((c, i) => (i === player ? c.filter((x) => x !== card) : c)) : s.shown;
+  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, shown, phase: 'trickDone' };
+  return { ...s, hands, trick, voids, shown, turn: (player + 1) % s.numPlayers };
 }
 
 /** Se il giocatore non risponde quando era obbligato, si sa che non ha quel seme (e nel 151 nemmeno briscole). */
 function trackVoids(s: TrickState, player: number, card: Card): Suit[][] | undefined {
-  if (!s.trick.length) return s.voids;
-  const obliged = s.game === 'tresette' || s.game === 'tresette-perdere' || (s.game === 'centocinquantuno' && s.stock.length === 0);
+  // finché si pesca, chi non ha un seme può ancora riceverlo: si registra solo a mazzo finito
+  if (!s.trick.length || s.stock.length > 0) return s.voids;
+  const obliged = s.game === 'tresette' || s.game === 'tresette-perdere' || s.game === 'centocinquantuno';
   const led = suitOf(s.trick[0].card);
   if (!obliged || suitOf(card) === led) return s.voids;
   const add: Suit[] = [led];
@@ -295,15 +317,24 @@ export function resolveTrick(s: TrickState): TrickState {
   const captured = s.captured.map((c, i) => (i === winner ? [...c, ...s.trick.map((p) => p.card)] : c));
   let hands = s.hands;
   let stock = s.stock;
+  const draws: Play[] = [];
   if (stock.length) {
     hands = hands.map((h) => h.slice());
     stock = stock.slice();
     for (let k = 0; k < s.numPlayers; k++) {
       const p = (winner + k) % s.numPlayers;
       const c = stock.shift();
-      if (c) hands[p].push(c);
+      if (c) {
+        hands[p].push(c);
+        draws.push({ player: p, card: c });
+      }
     }
   }
+  // Tresette in due: la carta pescata si mostra all'avversario.
+  const showDraws = !hasTrump(s.game) && draws.length > 0;
+  const shown = showDraws
+    ? (s.shown ?? s.hands.map(() => [])).map((c, p) => [...c, ...draws.filter((d) => d.player === p).map((d) => d.card)])
+    : s.shown;
   const next = declareMarriages({
     ...s,
     hands,
@@ -317,6 +348,8 @@ export function resolveTrick(s: TrickState): TrickState {
     phase: 'playing',
     lastMarriages: [],
     lastSwap: null,
+    lastDraws: showDraws ? draws : null,
+    shown,
   });
   // Il punteggio si conta solo a fine smazzata: la partita non si chiude mai a metà.
   return hands.every((h) => h.length === 0) ? endHand(next) : next;

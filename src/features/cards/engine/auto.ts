@@ -32,6 +32,7 @@ import {
   strength,
   swapSeven,
   trickOutcome,
+  trickPlayerOptions,
   TrickState,
 } from './trick';
 import { chooseTrickCard } from './trickAi';
@@ -53,6 +54,7 @@ export type CardMove =
   | { kind: 'undoDraw' }
   | { kind: 'poker'; action: PokerAction };
 
+/** Numero di giocatori predefinito per gioco. */
 export const PLAYERS: Record<CardGameId, number> = {
   briscola: 2,
   centocinquantuno: 2,
@@ -65,7 +67,20 @@ export const PLAYERS: Record<CardGameId, number> = {
   texas: 4,
 };
 
-export function createCardState(game: CardGameId, seed: number): CardState {
+/** Numeri di giocatori possibili per gioco (il primo è quello predefinito). */
+export function playerOptions(game: CardGameId): number[] {
+  switch (game) {
+    case 'briscola':
+    case 'centocinquantuno':
+    case 'tresette':
+    case 'tresette-perdere':
+      return trickPlayerOptions(game);
+    default:
+      return [PLAYERS[game]];
+  }
+}
+
+export function createCardState(game: CardGameId, seed: number, players?: number): CardState {
   switch (game) {
     case 'scopa':
     case 'scopone':
@@ -76,7 +91,7 @@ export function createCardState(game: CardGameId, seed: number): CardState {
     case 'texas':
       return createPokerGame(seed);
     default:
-      return createTrickGame(game, seed);
+      return createTrickGame(game, seed, players);
   }
 }
 

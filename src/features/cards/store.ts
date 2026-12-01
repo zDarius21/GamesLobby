@@ -16,6 +16,7 @@ import {
   Outcome,
   outcomeFor,
 } from './engine/auto';
+import { teamNames } from './catalog';
 import { AiLevel, Card, CardGameId } from './engine/deck';
 import { ScopaMove } from './engine/scopa';
 
@@ -61,7 +62,8 @@ interface CardStore {
   history: HistoryEntry[];
   /** Partite online già registrate (id stanza). */
   recordedRooms: string[];
-  newGame: (game: CardGameId, level: AiLevel) => void;
+  /** `players`: per i giochi che si possono fare in 2 o in 4. */
+  newGame: (game: CardGameId, level: AiLevel, players?: number) => void;
   /** Abbandona la partita in corso: conta come persa. */
   abandon: (game: CardGameId) => void;
   /** Annulla la partita in corso senza conteggiarla. */
@@ -119,7 +121,14 @@ export const useCardStore = create<CardStore>()(
         const next: CardSession = { ...session, state };
         if (state.phase === 'gameOver' && !session.recorded) {
           next.recorded = true;
-          record({ game, level: session.level, outcome: outcomeFor(state), scores: state.scores, endedAt: Date.now() });
+          record({
+            game,
+            level: session.level,
+            outcome: outcomeFor(state),
+            scores: state.scores,
+            endedAt: Date.now(),
+            names: teamNames(game, state.numPlayers),
+          });
         }
         set((st) => ({ sessions: { ...st.sessions, [game]: next } }));
       };
@@ -140,17 +149,24 @@ export const useCardStore = create<CardStore>()(
         stats: {},
         history: [],
         recordedRooms: [],
-        newGame: (game, level) =>
+        newGame: (game, level, players) =>
           set((st) => ({
             sessions: {
               ...st.sessions,
-              [game]: { game, level, state: createCardState(game, randomSeed()), startedAt: Date.now(), recorded: false },
+              [game]: { game, level, state: createCardState(game, randomSeed(), players), startedAt: Date.now(), recorded: false },
             },
           })),
         abandon: (game) => {
           const session = get().sessions[game];
           if (session && !session.recorded) {
-            record({ game, level: session.level, outcome: 'lost', scores: session.state.scores, endedAt: Date.now() });
+            record({
+              game,
+              level: session.level,
+              outcome: 'lost',
+              scores: session.state.scores,
+              endedAt: Date.now(),
+              names: teamNames(game, session.state.numPlayers),
+            });
           }
           set((st) => ({ sessions: { ...st.sessions, [game]: undefined } }));
         },

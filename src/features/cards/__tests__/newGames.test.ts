@@ -1,4 +1,5 @@
 import { mulberry32 } from '@/features/game/engine/rng';
+import { viewFor } from '../engine/views';
 import {
   canSwapSeven,
   createTrickGame,
@@ -228,5 +229,106 @@ describe('Tresette: accusi', () => {
       if (accusi.length) checked++;
     }
     expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe('varianti con numero di giocatori diverso', () => {
+  const play = (game: 'briscola' | 'tresette' | 'tresette-perdere', players: number, seed: number, level: 'easy' | 'medium' | 'hard') => {
+    let s: TrickState = createTrickGame(game, seed, players);
+    const rng = mulberry32(seed);
+    let guard = 0;
+    while ((s.phase === 'playing' || s.phase === 'trickDone') && guard++ < 1000) {
+      s = s.phase === 'trickDone' ? resolveTrick(s) : playCard(s, s.turn, chooseTrickCard(s, s.turn, level, rng));
+    }
+    return s;
+  };
+
+  it('Briscola in 4: 3 carte a testa, si pesca in 4 e le coppie si dividono 120 punti', () => {
+    for (const level of ['easy', 'medium'] as const)
+      for (let seed = 1; seed <= 4; seed++) {
+        const start = createTrickGame('briscola', seed, 4);
+        expect(start.numPlayers).toBe(4);
+        expect(start.hands.map((h) => h.length)).toEqual([3, 3, 3, 3]);
+        expect(start.stock).toHaveLength(28);
+        expect(start.scores).toHaveLength(2);
+        const s = play('briscola', 4, seed, level);
+        expect(s.phase).toBe('gameOver');
+        expect(s.lastHand!.points).toHaveLength(2);
+        expect(s.lastHand!.points[0] + s.lastHand!.points[1]).toBe(120);
+      }
+    // anche il difficile gioca mosse valide
+    expect(play('briscola', 4, 9, 'hard').phase).toBe('gameOver');
+  });
+
+  it('Tresette in 2: 10 carte, 20 nel mazzo, si risponde al seme e si fanno 11 punti (più gli accusi)', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const start = createTrickGame('tresette', seed, 2);
+      expect(start.hands.map((h) => h.length)).toEqual([10, 10]);
+      expect(start.stock).toHaveLength(20);
+      expect(start.trump).toBeNull();
+      const s = play('tresette', 2, seed, 'medium');
+      expect(s.captured.flat()).toHaveLength(40);
+      const acc = s.lastHand!.accuse!;
+      expect(s.lastHand!.points[0] + s.lastHand!.points[1]).toBe(11 + acc[0] + acc[1]);
+    }
+    expect(play('tresette', 2, 9, 'hard').captured.flat()).toHaveLength(40);
+  });
+
+  it('Tresette in 2: chi non ha il seme può giocare altro, chi ce l\'ha deve rispondere', () => {
+    const base = createTrickGame('tresette', 3, 2);
+    const s: TrickState = { ...base, turn: 1, trick: [{ player: 0, card: '5C' }], hands: [base.hands[0], ['2C', '3D', '4S']] };
+    expect(legalMoves(s, 1)).toEqual(['2C']);
+    const t: TrickState = { ...s, hands: [base.hands[0], ['3D', '4S']] };
+    expect(legalMoves(t, 1)).toEqual(['3D', '4S']);
+  });
+
+  it('Tresette a perdere in 2: ognuno per sé, 21 punti a smazzata o cappotto', () => {
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = play('tresette-perdere', 2, seed, 'medium');
+      expect(s.scores).toHaveLength(2);
+      const pts = s.lastHand!.points;
+      if (s.lastHand!.cappotto === null) expect(pts[0] + pts[1]).toBe(21);
+      else expect(pts[s.lastHand!.cappotto]).toBe(0);
+    }
+    expect(play('tresette-perdere', 2, 9, 'hard').scores).toHaveLength(2);
+  });
+});
+
+describe('Tresette in 2: carte pescate mostrate', () => {
+  it("ogni carta pescata è mostrata e resta nota finché non viene giocata", () => {
+    let s: TrickState = createTrickGame('tresette-perdere', 5, 2);
+    const rng = mulberry32(5);
+    let draws = 0;
+    let guard = 0;
+    while ((s.phase === 'playing' || s.phase === 'trickDone') && guard++ < 500) {
+      if (s.phase === 'trickDone') {
+        const stockBefore = s.stock.length;
+        s = resolveTrick(s);
+        if (stockBefore > 0) {
+          draws++;
+          expect(s.lastDraws).toHaveLength(2);
+          // chi ha preso pesca per primo
+          expect(s.lastDraws![0].player).toBe(s.lastTrickWinner);
+          for (const d of s.lastDraws!) {
+            expect(s.hands[d.player]).toContain(d.card);
+            expect(s.shown![d.player]).toContain(d.card);
+          }
+        } else expect(s.lastDraws).toBeNull();
+      } else s = playCard(s, s.turn, chooseTrickCard(s, s.turn, 'medium', rng));
+      // le carte mostrate sono sempre ancora in mano
+      s.shown!.forEach((cards, p) => cards.forEach((c) => expect(s.hands[p]).toContain(c)));
+    }
+    expect(draws).toBe(10);
+  });
+
+  it('nella vista online le carte pescate dall\'avversario si vedono', () => {
+    let s: TrickState = createTrickGame('tresette', 2, 2);
+    const rng = mulberry32(2);
+    while (s.phase !== 'trickDone') s = playCard(s, s.turn, chooseTrickCard(s, s.turn, 'medium', rng));
+    s = resolveTrick(s);
+    const v = viewFor(s, 0) as TrickState;
+    const oppDraw = s.lastDraws!.find((d) => d.player === 1)!.card;
+    expect(v.shown![1]).toContain(oppDraw);
+    expect(v.hands[1]).not.toContain(oppDraw); // la mano resta coperta, la carta nota è in `shown`
   });
 });

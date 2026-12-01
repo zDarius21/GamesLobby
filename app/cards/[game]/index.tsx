@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
+import { playerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import { isInProgress, useCardStore } from '@/features/cards/store';
-import { AppText, Button, Card, Screen } from '@/ui/components';
+import { AppText, Button, Card, Screen, SegmentedControl } from '@/ui/components';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { GameHeader } from '@/ui/GameHeader';
 import { useTheme } from '@/ui/theme';
@@ -26,12 +28,14 @@ function Home({ game }: { game: CardGameId }) {
   const cancel = useCardStore((s) => s.cancel);
   const { colors } = useTheme();
   const inProgress = isInProgress(session) ? session : null;
+  const options = playerOptions(game);
+  const [players, setPlayers] = useState(inProgress?.state.numPlayers ?? options[0]);
 
   const play = () => router.push({ pathname: '/play/[game]', params: { game } });
 
   const start = (level: AiLevel) => {
     const go = () => {
-      newGame(game, level);
+      newGame(game, level, players);
       play();
     };
     if (inProgress) {
@@ -51,8 +55,8 @@ function Home({ game }: { game: CardGameId }) {
     }
   };
 
-  const names = teamNames(game);
   const s = inProgress?.state;
+  const names = teamNames(game, s?.numPlayers);
   const scoreLine =
     s && !(s.kind === 'trick' && s.game === 'briscola')
       ? s.scores.map((v, i) => `${names[i]} ${v}`).join(' · ')
@@ -98,8 +102,20 @@ function Home({ game }: { game: CardGameId }) {
       <AppText variant="heading" className="mb-1">
         Nuova partita
       </AppText>
+      {options.length > 1 && (
+        <View className="mb-2">
+          <SegmentedControl
+            options={options.map((n) => ({
+              value: String(n),
+              label: n === 2 ? 'In 2' : game === 'tresette-perdere' ? 'In 4' : 'In 4 a coppie',
+            }))}
+            value={String(players)}
+            onChange={(v) => setPlayers(Number(v))}
+          />
+        </View>
+      )}
       <AppText variant="caption" className="mb-3 text-sm">
-        {info.players}
+        {info.playersBy?.[players] ?? info.players}
       </AppText>
       <View className="gap-3">
         {AI_LEVELS.map((l) => (

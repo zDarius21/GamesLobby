@@ -2,7 +2,7 @@
   "expo": {
     "name": "GamesLobby",
     "slug": "sudoku-plus",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "scheme": "sudokuplus",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",

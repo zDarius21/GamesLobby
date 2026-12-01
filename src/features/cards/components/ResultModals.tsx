@@ -162,7 +162,7 @@ function PokerBreakdown({ s, names: seat }: { s: PokerState; names?: string[] })
 
 /** Intestazioni delle colonne: per giocatore (nomi passati) o per squadra. */
 function headsFor(game: CardGameId, players: number, teams: number, seat?: string[]): string[] {
-  if (!seat) return teamNames(game);
+  if (!seat) return teamNames(game, players);
   return teams === players ? seat : ['Noi', 'Loro'];
 }
 
@@ -203,7 +203,7 @@ export function HandOverModal({
       </View>
       {cappotto != null && (
         <AppText className="text-center font-semibold">
-          Cappotto di {(names ?? teamNames('tresette-perdere'))[cappotto]}! Agli altri {state.kind === 'trick' ? state.lastHand?.points.find((p) => p > 0) : ''} punti.
+          Cappotto di {(names ?? teamNames(state.game, state.numPlayers))[cappotto]}! Agli altri {state.kind === 'trick' ? state.lastHand?.points.find((p) => p > 0) : ''} punti.
         </AppText>
       )}
       <Breakdown state={state} names={names} />

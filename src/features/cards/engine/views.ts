@@ -49,6 +49,9 @@ export function viewFor(state: CardState, seat: number): CardState {
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
+        // le carte pescate nel Tresette in due sono mostrate a tutti
+        lastDraws: s.lastDraws?.map((d) => ({ ...d, player: P(d.player) })) ?? null,
+        shown: s.shown && rotPlayers(s.shown),
         seed: 0,
       };
     }

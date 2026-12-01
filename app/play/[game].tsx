@@ -85,7 +85,7 @@ function Play({ game }: { game: CardGameId }) {
       },
     ]);
 
-  const names = teamNames(game);
+  const names = teamNames(game, state.numPlayers);
   const showScores = !(state.kind === 'trick' && state.game === 'briscola');
 
   const subtitle =

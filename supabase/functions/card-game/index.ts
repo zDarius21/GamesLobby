@@ -1290,14 +1290,21 @@ function cardPoints(game, c) {
   if (game === "tresette-perdere" && c === ASSO_BASTONI) return 33;
   return (hasTrump(game) ? BRISCOLA_POINTS : TRESETTE_THIRDS)[rankOf(c)];
 }
+var playsInTeams = (s) => s.numPlayers === 4 && (s.game === "tresette" || s.game === "briscola");
 function numTeams(s) {
-  return s.game === "tresette" ? 2 : s.numPlayers;
+  return playsInTeams(s) ? 2 : s.numPlayers;
 }
 function teamOf(s, player) {
-  return s.game === "tresette" ? player % 2 : player;
+  return playsInTeams(s) ? player % 2 : player;
 }
-function createTrickGame(game, seed) {
-  const numPlayers = hasTrump(game) ? 2 : 4;
+function trickPlayerOptions(game) {
+  if (game === "briscola") return [2, 4];
+  if (game === "centocinquantuno") return [2];
+  return [4, 2];
+}
+function createTrickGame(game, seed, players) {
+  const options = trickPlayerOptions(game);
+  const numPlayers = players && options.includes(players) ? players : options[0];
   const base = {
     kind: "trick",
     game,
@@ -1333,14 +1340,17 @@ function deal3(s) {
   return declareMarriages({
     ...s,
     hands,
-    // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo
-    stock: hasTrump(s.game) ? [...rest.slice(1), rest[0]] : [],
+    // la briscola è la prima carta dopo la distribuzione, messa scoperta in fondo al mazzo;
+    // nel Tresette in due le carte che restano formano il mazzo da cui si pesca
+    stock: hasTrump(s.game) ? [...rest.slice(1), rest[0]] : rest,
     trump: hasTrump(s.game) ? rest[0] : null,
     marriages: [],
     lastMarriages: [],
     lastSwap: null,
     accusi: s.game === "tresette" ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
     voids: hands.map(() => []),
+    lastDraws: null,
+    shown: hands.map(() => []),
     trick: [],
     leader,
     turn: leader,
@@ -1424,12 +1434,13 @@ function playCard(s, player, card) {
   const hands = s.hands.map((h, i) => i === player ? h.filter((c) => c !== card) : h);
   const trick = [...s.trick, { player, card }];
   const voids = trackVoids(s, player, card);
-  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, phase: "trickDone" };
-  return { ...s, hands, trick, voids, turn: (player + 1) % s.numPlayers };
+  const shown = s.shown?.some((c) => c.includes(card)) ? s.shown.map((c, i) => i === player ? c.filter((x) => x !== card) : c) : s.shown;
+  if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, shown, phase: "trickDone" };
+  return { ...s, hands, trick, voids, shown, turn: (player + 1) % s.numPlayers };
 }
 function trackVoids(s, player, card) {
-  if (!s.trick.length) return s.voids;
-  const obliged = s.game === "tresette" || s.game === "tresette-perdere" || s.game === "centocinquantuno" && s.stock.length === 0;
+  if (!s.trick.length || s.stock.length > 0) return s.voids;
+  const obliged = s.game === "tresette" || s.game === "tresette-perdere" || s.game === "centocinquantuno";
   const led = suitOf(s.trick[0].card);
   if (!obliged || suitOf(card) === led) return s.voids;
   const add = [led];
@@ -1444,15 +1455,21 @@ function resolveTrick(s) {
   const captured = s.captured.map((c, i) => i === winner ? [...c, ...s.trick.map((p) => p.card)] : c);
   let hands = s.hands;
   let stock = s.stock;
+  const draws = [];
   if (stock.length) {
     hands = hands.map((h) => h.slice());
     stock = stock.slice();
     for (let k = 0; k < s.numPlayers; k++) {
       const p = (winner + k) % s.numPlayers;
       const c = stock.shift();
-      if (c) hands[p].push(c);
+      if (c) {
+        hands[p].push(c);
+        draws.push({ player: p, card: c });
+      }
     }
   }
+  const showDraws = !hasTrump(s.game) && draws.length > 0;
+  const shown = showDraws ? (s.shown ?? s.hands.map(() => [])).map((c, p) => [...c, ...draws.filter((d) => d.player === p).map((d) => d.card)]) : s.shown;
   const next = declareMarriages({
     ...s,
     hands,
@@ -1465,7 +1482,9 @@ function resolveTrick(s) {
     turn: winner,
     phase: "playing",
     lastMarriages: [],
-    lastSwap: null
+    lastSwap: null,
+    lastDraws: showDraws ? draws : null,
+    shown
   });
   return hands.every((h) => h.length === 0) ? endHand3(next) : next;
 }
@@ -1565,6 +1584,13 @@ function briscolaAi(s, p, hand, level) {
   const keepsMarriage = (c) => s.game === "centocinquantuno" && (c.startsWith("10") || c.startsWith("9")) && !declared(suitOf(c)) && hand.includes(`${c.startsWith("10") ? 9 : 10}${suitOf(c)}`);
   const cost = (c) => pts(c) + (isTrump(c) ? 5 + strength("briscola", c) : 0) + (keepsMarriage(c) ? isTrump(c) ? 30 : 15 : 0);
   if (s.trick.length === 0) return by(hand, cost);
+  if (teamOf(s, trickWinner(s, s.trick)) === teamOf(s, p) && s.trick.length > 0) {
+    if (s.trick.length === s.numPlayers - 1) {
+      const plain = hand.filter((c) => !isTrump(c));
+      if (plain.length) return maxBy(plain, (c) => pts(c) * 10 - strength("briscola", c));
+    }
+    return by(hand, cost);
+  }
   const tablePts = s.trick.reduce((a, t) => a + pts(t.card), 0);
   const winners = hand.filter((c) => beats(s, s.trick, p, c));
   const sameSuitWins = winners.filter((c) => !isTrump(c));
@@ -1643,7 +1669,7 @@ function briscolaEndgame(s, p) {
   return bestCard;
 }
 function searchCard(s, p, legal, rng) {
-  if (s.numPlayers === 2 && s.stock.length === 0) return briscolaEndgame(s, p);
+  if (hasTrump(s.game) && s.numPlayers === 2 && s.stock.length === 0) return briscolaEndgame(s, p);
   const maxSamples = s.numPlayers === 2 ? 120 : 60;
   const deadline = Date.now() + 250;
   const totals = legal.map(() => 0);
@@ -1668,7 +1694,10 @@ function rollout2(s) {
 }
 function handValue2(s, p) {
   const h = s.lastHand;
-  if (s.game === "briscola" || s.game === "centocinquantuno") return h.points[p] - h.points[1 - p];
+  if (s.game === "briscola" || s.game === "centocinquantuno") {
+    const t = teamOf(s, p);
+    return h.points[t] - h.points[1 - t];
+  }
   if (s.game === "tresette") {
     const t = teamOf(s, p);
     const v = (team) => h.raw[team] + (h.lastTrickTeam === team ? 3 : 0) + (h.accuse?.[team] ?? 0) * 3;
@@ -1684,6 +1713,11 @@ function determinize2(s, p, rng) {
   const pool = [];
   for (const su of SUITS) for (let r = 1; r <= 10; r++) if (!seen.has(makeCard(r, su))) pool.push(makeCard(r, su));
   const forced = /* @__PURE__ */ new Map();
+  (s.shown ?? []).forEach((cards, q) => {
+    if (q === p) return;
+    const known = cards.filter((c) => pool.includes(c));
+    if (known.length) forced.set(q, known);
+  });
   for (const m of s.marriages ?? []) {
     if (m.player === p) continue;
     for (const c of [`10${m.suit}`, `9${m.suit}`]) {
@@ -1780,18 +1814,7 @@ function perdereAi(s, p, legal, level) {
 }
 
 // src/features/cards/engine/auto.ts
-var PLAYERS = {
-  briscola: 2,
-  centocinquantuno: 2,
-  scopa: 2,
-  "scopa-accusa": 2,
-  scopone: 4,
-  tresette: 4,
-  "tresette-perdere": 4,
-  scala40: 2,
-  texas: 4
-};
-function createCardState(game, seed) {
+function createCardState(game, seed, players) {
   switch (game) {
     case "scopa":
     case "scopone":
@@ -1802,7 +1825,7 @@ function createCardState(game, seed) {
     case "texas":
       return createPokerGame(seed);
     default:
-      return createTrickGame(game, seed);
+      return createTrickGame(game, seed, players);
   }
 }
 function currentActor(state) {
@@ -1926,6 +1949,9 @@ function viewFor(state, seat) {
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
+        // le carte pescate nel Tresette in due sono mostrate a tutti
+        lastDraws: s.lastDraws?.map((d) => ({ ...d, player: P(d.player) })) ?? null,
+        shown: s.shown && rotPlayers(s.shown),
         seed: 0
       };
     }
@@ -2036,11 +2062,11 @@ Deno.serve(async (req) => {
     if (op === "start") {
       if (room.host_id !== user.id) return json({ error: "not_host" }, 403);
       if (room.status !== "lobby") return json({ error: "room_already_started" }, 409);
-      const n = PLAYERS[room.game];
+      const n = room.seats;
       const taken = new Set(players.map((p) => p.seat));
       const bots = Array.from({ length: n }, (_, i) => i).filter((s) => !taken.has(s));
       const seed = Math.floor(Math.random() * 4294967295) >>> 0;
-      const row = { state: createCardState(room.game, seed), version: 1, bots, ready: [] };
+      const row = { state: createCardState(room.game, seed, room.seats), version: 1, bots, ready: [] };
       const { error } = await db.from("card_games").insert({ room_id: roomId, ...row });
       if (error) return json({ error: "room_already_started" }, 409);
       await db.from("card_rooms").update({ status: "playing", started_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);
@@ -2102,7 +2128,7 @@ Deno.serve(async (req) => {
   }
 });
 async function writeViews(db, room, players, row) {
-  const n = PLAYERS[room.game];
+  const n = row.state.numPlayers;
   let botNo = 0;
   const names = Array.from({ length: n }, (_, s) => {
     const p = players.find((x) => x.seat === s && !x.left_at);

@@ -9,6 +9,8 @@ export interface CardGameInfo {
   name: string;
   tagline: string;
   players: string;
+  /** Giochi che si possono fare con un numero diverso di giocatori: descrizione per ciascuno. */
+  playersBy?: Record<number, string>;
   icon: McIcon;
   /** Mazzo usato (per raggruppare i giochi nella lobby). */
   deck: 'italiane' | 'francesi';
@@ -26,8 +28,9 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
   briscola: {
     id: 'briscola',
     name: 'Briscola',
-    tagline: 'Il classico testa a testa: 120 punti in palio',
+    tagline: 'Il classico, in due o a coppie: 120 punti in palio',
     players: 'Tu contro il computer',
+    playersBy: { 2: 'Tu contro il computer', 4: 'Tu e il tuo compagno contro due avversari' },
     icon: 'cards-playing',
     deck: 'italiane',
     color: '#ea580c',
@@ -39,11 +42,11 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Scopo',
-        body: 'Fare più di 60 dei 120 punti in palio. Con 60 a testa la partita è pari.',
+        body: 'Fare più di 60 dei 120 punti in palio. Con 60 a testa la partita è pari. Si gioca in due oppure in quattro a coppie (il compagno è quello di fronte): in coppia si sommano i punti delle prese di entrambi.',
       },
       {
         title: 'Svolgimento',
-        body: 'Si ricevono 3 carte; la carta successiva, scoperta sotto il mazzo, indica il seme di briscola. A turno si gioca una carta: non c\'è obbligo di rispondere al seme. Chi prende pesca per primo, poi l\'avversario, finché il mazzo non finisce.',
+        body: 'Si ricevono 3 carte; la carta successiva, scoperta sotto il mazzo, indica il seme di briscola. A turno si gioca una carta: non c\'è obbligo di rispondere al seme. Chi prende pesca per primo, poi gli altri in ordine di gioco, finché il mazzo non finisce.',
       },
       {
         title: 'Chi prende',
@@ -181,6 +184,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     name: 'Tresette',
     tagline: 'Il gioco di coppia più ragionato',
     players: 'Tu e il tuo compagno contro due avversari · ai 21',
+    playersBy: {
+      4: 'Tu e il tuo compagno contro due avversari · ai 21',
+      2: 'Tu contro il computer, pescando dal mazzo · ai 21',
+    },
     icon: 'numeric-3-box-multiple',
     deck: 'italiane',
     color: '#2563eb',
@@ -192,15 +199,19 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       { title: 'Squadre', body: 'Quattro giocatori a coppie, 10 carte a testa. Non ci sono briscole.' },
       {
+        title: 'In due',
+        body: "Si ricevono 10 carte a testa e le altre 20 formano il mazzo: dopo ogni presa chi ha preso pesca per primo, poi l'altro, e ognuno mostra per un momento all'avversario la carta pescata. Bisogna rispondere al seme anche finché c'è mazzo.",
+      },
+      {
         title: 'Prese',
         body: 'Chi è di mano gioca una carta qualsiasi; gli altri devono rispondere al seme se possono. Prende la carta più alta del seme giocato per primo. Ordine: Tre, Due, Asso, Re, Cavallo, Fante, 7, 6, 5, 4.',
       },
       { title: 'Punti', body: POINTS_TRESETTE },
       {
         title: 'Accusi',
-        body: 'Alla distribuzione si accusano in automatico: il napoli (Asso, Due e Tre dello stesso seme) vale 3 punti; il buongioco (tre Assi, tre Due o tre Tre) vale 3 punti, quattro ne valgono 4. I punti vanno alla coppia e si sommano a fine smazzata.',
+        body: 'Alla distribuzione si accusano in automatico: il napoli (Asso, Due e Tre dello stesso seme) vale 3 punti; il buongioco (tre Assi, tre Due o tre Tre) vale 3 punti, quattro ne valgono 4. I punti vanno alla coppia (in due, al giocatore) e si sommano a fine smazzata.',
       },
-      { title: 'Fine partita', body: 'Vince la prima coppia che arriva a 21 punti.' },
+      { title: 'Fine partita', body: 'Vince la prima coppia (in due, il primo giocatore) che arriva a 21 punti.' },
     ],
   },
   'tresette-perdere': {
@@ -208,6 +219,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     name: 'Tresette a perdere',
     tagline: 'Ognuno per sé: vince chi fa meno punti',
     players: 'Tu contro tre avversari',
+    playersBy: { 4: 'Tu contro tre avversari', 2: 'Tu contro il computer, pescando dal mazzo' },
     icon: 'arrow-down-bold-circle',
     deck: 'italiane',
     color: '#9333ea',
@@ -219,7 +231,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Scopo',
-        body: 'Si gioca in quattro, ognuno per sé (detto anche Rovescino o Ciapanò). Bisogna evitare di prendere punti.',
+        body: "Si gioca ognuno per sé, in quattro o in due (detto anche Rovescino o Ciapanò). Bisogna evitare di prendere punti. In due si ricevono 10 carte a testa e dopo ogni presa si pesca dal mazzo: chi ha preso pesca per primo, e la carta pescata si mostra all'avversario.",
       },
       {
         title: 'Prese',
@@ -231,7 +243,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'Cappotto',
-        body: 'Chi riesce a prendere tutte le carte che valgono punti non prende nulla, e gli altri tre prendono 21 punti ciascuno.',
+        body: 'Chi riesce a prendere tutte le carte che valgono punti non prende nulla, e gli altri prendono 21 punti ciascuno.',
       },
       { title: 'Fine partita', body: 'Quando qualcuno arriva a 21 punti la partita finisce: vince chi ne ha di meno.' },
     ],
@@ -312,17 +324,22 @@ export function isCardGameId(v: unknown): v is CardGameId {
   return typeof v === 'string' && v in CARD_GAMES;
 }
 
+/** Giocatori predefiniti per gioco (alcuni giochi si possono fare anche in 2 o in 4). */
+function defaultPlayers(id: CardGameId): number {
+  return ['scopone', 'tresette', 'tresette-perdere', 'texas'].includes(id) ? 4 : 2;
+}
+
 /** Nomi dei posti a tavola (0 = tu). */
-export function seatNames(id: CardGameId): string[] {
-  if (['briscola', 'centocinquantuno', 'scopa', 'scopa-accusa', 'scala40'].includes(id)) return ['Tu', 'Computer'];
+export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[] {
+  if (players === 2) return ['Tu', 'Computer'];
   if (id === 'texas') return ['Tu', 'Anna', 'Bruno', 'Carla'];
   if (id === 'tresette-perdere') return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
   return ['Tu', 'Avv. dx', 'Compagno', 'Avv. sx'];
 }
 
 /** Nomi delle squadre/giocatori nel punteggio. */
-export function teamNames(id: CardGameId): string[] {
-  if (id === 'tresette-perdere' || id === 'texas') return seatNames(id);
-  if (id !== 'scopone' && id !== 'tresette') return ['Tu', 'Computer'];
+export function teamNames(id: CardGameId, players = defaultPlayers(id)): string[] {
+  if (players === 2) return ['Tu', 'Computer'];
+  if (id === 'tresette-perdere' || id === 'texas') return seatNames(id, players);
   return ['Noi', 'Loro'];
 }

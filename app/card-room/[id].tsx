@@ -80,7 +80,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
-  const teams = room.seats === 4 && ['scopone', 'tresette'].includes(room.game);
+  const teams = room.seats === 4 && ['scopone', 'tresette', 'briscola'].includes(room.game);
 
   useEffect(() => {
     listFriendships()

@@ -74,6 +74,20 @@ function BackFan({ count, width = 30 }: { count: number; width?: number }) {
   );
 }
 
+/** Tresette in due: le carte appena pescate, mostrate a tutti per qualche istante. */
+function DrawsBanner({ names, draws }: { names: string[]; draws: Play[] }) {
+  return (
+    <View className="flex-row flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-black/25 px-3 py-1.5">
+      {draws.map((d) => (
+        <View key={d.card} className="flex-row items-center gap-1">
+          <AppText className="text-xs font-semibold text-white">{d.player === 0 ? 'Peschi' : `${names[d.player]} pesca`}</AppText>
+          <PlayingCard card={d.card} width={22} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** La mano del giocatore: carte sovrapposte se non ci stanno. */
 function MyHand({
   cards,
@@ -122,7 +136,7 @@ export function TrickTable({
   state,
   onPlay,
   onSwap,
-  names = seatNames(game),
+  names = seatNames(game, state.numPlayers),
 }: {
   game: CardGameId;
   state: TrickState;
@@ -151,6 +165,17 @@ export function TrickTable({
   }
   else if (state.phase === 'playing') status = `Tocca a ${names[state.turn]}…`;
 
+  // Tresette in due: le carte appena pescate restano visibili per 2 secondi.
+  const drawsKey = (state.lastDraws ?? []).length > 0 ? `${state.handNo}-${state.stock.length}` : null;
+  const [visibleDraws, setVisibleDraws] = useState<string | null>(null);
+  useEffect(() => {
+    if (!drawsKey) return;
+    setVisibleDraws(drawsKey);
+    const t = setTimeout(() => setVisibleDraws((k) => (k === drawsKey ? null : k)), 2000);
+    return () => clearTimeout(t);
+  }, [drawsKey]);
+  const showDraws = drawsKey !== null && visibleDraws === drawsKey;
+
   // Le carte della presa appena chiusa volano verso chi l'ha vinta.
   const tricksDone = state.captured.reduce((a, c) => a + c.length, 0);
   const trickGhost = useCaptureGhost(
@@ -174,7 +199,7 @@ export function TrickTable({
               <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={`${takenCount(1)} prese`} />
             </View>
             <View className="w-full flex-row items-center justify-center gap-6 px-4">
-              {state.trump && <StockPile stock={state.stock.length} trump={state.trump} />}
+              {(state.trump || state.stock.length > 0) && <StockPile stock={state.stock.length} trump={state.trump} />}
               <View className="min-h-28 flex-1 flex-row items-center justify-center gap-3">
                 {state.trick.map((t) => (
                   <FlyIn key={t.card} from={seatVector(t.player, 2)} style={{ transform: [{ rotate: `${tiltFor(t.card)}deg` }] }}>
@@ -183,6 +208,7 @@ export function TrickTable({
                 ))}
               </View>
             </View>
+            {showDraws && <DrawsBanner names={names} draws={state.lastDraws!} />}
             {(state.lastMarriages ?? []).length > 0 && <MarriageBanner names={names} state={state} />}
             {state.lastSwap && <SwapBanner names={names} state={state} />}
             {onSwap && canSwapSeven(state, 0) && <SwapButton state={state} onSwap={onSwap} />}
@@ -273,19 +299,34 @@ function MarriageBanner({ names, state }: { names: string[]; state: TrickState }
   );
 }
 
-function StockPile({ stock, trump }: { stock: number; trump: Card }) {
+/** Mazzo da cui si pesca, con la briscola scoperta sotto (se c'è). `small`: per il tavolo a quattro. */
+function StockPile({ stock, trump, small }: { stock: number; trump: Card | null; small?: boolean }) {
+  const w = small ? 32 : 46;
+  if (!trump) {
+    // Tresette in due: solo il mazzo coperto
+    if (stock === 0) return null;
+    return (
+      <View className="items-center gap-1">
+        <PlayingCard faceDown width={w} />
+        <AppText className="text-[11px] font-semibold text-white">Mazzo {stock}</AppText>
+      </View>
+    );
+  }
   return (
     <View className="items-center gap-1">
       {stock > 0 ? (
-        <View style={{ width: 88, height: 90 }}>
-          <View style={{ position: 'absolute', left: 22, top: 2, transform: [{ rotate: '90deg' }] }}>
-            <PlayingCard card={trump} width={46} />
+        <View style={{ width: w * 1.9, height: w * 1.95 }}>
+          <View style={{ position: 'absolute', left: w * 0.48, top: 2, transform: [{ rotate: '90deg' }] }}>
+            <PlayingCard card={trump} width={w} />
           </View>
-          {stock > 1 && <PlayingCard faceDown width={46} style={{ position: 'absolute', left: 0, top: 4 }} />}
+          {stock > 1 && <PlayingCard faceDown width={w} style={{ position: 'absolute', left: 0, top: 4 }} />}
         </View>
       ) : (
-        <View className="h-16 w-14 items-center justify-center rounded-xl bg-black/20">
-          <SuitIcon suit={suitOf(trump)} size={30} />
+        <View
+          className="items-center justify-center rounded-xl bg-black/20"
+          style={{ width: w * 1.2, height: w * 1.4 }}
+        >
+          <SuitIcon suit={suitOf(trump)} size={small ? 22 : 30} />
         </View>
       )}
       <AppText className="text-[11px] font-semibold text-white">
@@ -330,7 +371,9 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
           <SeatLabel compact name={names[1]} cards={state.hands[1].length} active={active(1)} />
         </View>
       </View>
-      <View className="items-center">
+      <View className="flex-row items-center justify-center gap-4">
+        {/* Briscola in quattro: mazzo e briscola scoperta accanto al tuo posto */}
+        {state.trump && <StockPile small stock={state.stock.length} trump={state.trump} />}
         <SeatLabel name={names[0]} cards={state.hands[0].length} active={active(0)} />
       </View>
     </View>

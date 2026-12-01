@@ -46,7 +46,7 @@ interface LevelConfig {
 export const LEVELS: Record<ChessLevel, LevelConfig> = {
   easy: { maxDepth: 1, timeMs: 400, noise: 140, fullWidth: true, book: false },
   medium: { maxDepth: 3, timeMs: 900, noise: 25, fullWidth: true, book: true },
-  hard: { maxDepth: 40, timeMs: 2200, noise: 0, fullWidth: false, book: true },
+  hard: { maxDepth: 20, timeMs: 2200, noise: 0, fullWidth: false, book: true },
 };
 
 // ---------- Valutazione ----------

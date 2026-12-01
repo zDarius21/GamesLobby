@@ -5,7 +5,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, isCardGameId } from '@/features/cards/catalog';
-import { PLAYERS } from '@/features/cards/engine/auto';
+import { playerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import {
   CardInvite,
@@ -33,6 +33,8 @@ function Online({ game }: { game: CardGameId }) {
   const { user, profile, configured } = useAuth();
   const { colors } = useTheme();
   const [level, setLevel] = useState<AiLevel>('medium');
+  const options = playerOptions(game);
+  const [seats, setSeats] = useState(options[0]);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [invites, setInvites] = useState<CardInvite[]>([]);
@@ -88,7 +90,7 @@ function Online({ game }: { game: CardGameId }) {
   const create = async () => {
     setBusy('create');
     try {
-      open(await createCardRoom(game, level));
+      open(await createCardRoom(game, level, options.length > 1 ? seats : undefined));
     } catch (e) {
       Alert.alert('Impossibile creare la stanza', cardErrorMessage(e));
     } finally {
@@ -120,7 +122,7 @@ function Online({ game }: { game: CardGameId }) {
       <View className="pb-4 pt-8">
         <AppText variant="title">Online</AppText>
         <AppText variant="muted">
-          {info.name} con gli amici · {PLAYERS[game]} posti
+          {info.name} con gli amici · {options.join(' o ')} posti
         </AppText>
       </View>
 
@@ -191,6 +193,21 @@ function Online({ game }: { game: CardGameId }) {
 
       <Card className="mb-4 gap-3">
         <AppText variant="heading">Crea una stanza</AppText>
+        {options.length > 1 && (
+          <>
+            <AppText variant="caption" className="text-sm">
+              Giocatori
+            </AppText>
+            <SegmentedControl
+              options={options.map((n) => ({
+                value: String(n),
+                label: n === 2 ? 'In 2' : game === 'tresette-perdere' ? 'In 4' : 'In 4 a coppie',
+              }))}
+              value={String(seats)}
+              onChange={(v) => setSeats(Number(v))}
+            />
+          </>
+        )}
         <AppText variant="caption" className="text-sm">
           Livello del computer per i posti liberi
         </AppText>
