@@ -64,5 +64,5 @@ Write-Host "4/4 APK pronto: $apk" -ForegroundColor Green
 
 if ($Install) {
   adb install -r $apk
-  adb shell monkey -p com.sudokuplus.app -c android.intent.category.LAUNCHER 1 | Out-Null
+  adb shell monkey -p com.gameslobby.app -c android.intent.category.LAUNCHER 1 | Out-Null
 }

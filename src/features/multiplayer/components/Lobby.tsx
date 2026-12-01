@@ -25,7 +25,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
 
   const share = () =>
     Share.share({
-      message: `Gioca a Sudoku con me su GamesLobby! ${MODE_LABELS[room.mode]} · ${DIFFICULTY_LABELS[room.difficulty]}\nCodice stanza: ${room.code}\nsudokuplus://join/${room.code}`,
+      message: `Gioca a Sudoku con me su GamesLobby! ${MODE_LABELS[room.mode]} · ${DIFFICULTY_LABELS[room.difficulty]}\nCodice stanza: ${room.code}\ngameslobby://join/${room.code}`,
     });
 
   const invite = async (friendId: string) => {

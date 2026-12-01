@@ -22,6 +22,8 @@ describe('codici stanza', () => {
     expect(normalizeRoomCode('ABC1O0')).toBeNull(); // 0, 1 e O non sono nell'alfabeto
   });
   it('estrae il codice da un messaggio condiviso', () => {
+    expect(extractRoomCode('Gioca con me! gameslobby://join/K7PQ2M')).toBe('K7PQ2M');
+    // i link vecchi contengono comunque il codice
     expect(extractRoomCode('Gioca con me! sudokuplus://join/K7PQ2M')).toBe('K7PQ2M');
   });
 });

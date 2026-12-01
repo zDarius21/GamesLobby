@@ -6,7 +6,7 @@ import { joinRoom, mpErrorMessage } from '@/features/multiplayer/api';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
 import { AppText, Button, Screen } from '@/ui/components';
 
-/** Apertura da link "sudokuplus://join/ABC123" o da una notifica di invito. */
+/** Apertura da link "gameslobby://join/ABC123" o da una notifica di invito. */
 export default function JoinScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const { user, loading } = useAuth();

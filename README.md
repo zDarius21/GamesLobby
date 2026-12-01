@@ -4,7 +4,7 @@
 
 # GamesLobby
 
-**Sudoku, scacchi e i grandi classici delle carte, in un'unica app per Android.**
+**Sudoku, scacchi e i grandi classici delle carte, in un'unica app per Android (e iOS).**
 Gioca contro il computer o online con gli amici.
 
 [![CI](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml/badge.svg)](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml)
@@ -26,6 +26,7 @@ Gioca contro il computer o online con gli amici.
 - [Avvio rapido](#avvio-rapido)
 - [Configurare Supabase](#configurare-supabase)
 - [Compilare l'APK](#compilare-lapk)
+- [Installare su iPhone](#installare-su-iphone)
 - [Struttura del progetto](#struttura-del-progetto)
 - [Test](#test)
 - [Crediti e licenze](#crediti-e-licenze)
@@ -36,15 +37,19 @@ Gioca contro il computer o online con gli amici.
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
-| 🃏 **Briscola** | italiane | 2 | classica a 3 carte, 120 punti |
-| 👑 **151** | italiane | 2 | briscola a 5 carte con accusa Re + Cavallo (20, 40 se di briscola), si vince a 151 |
+| 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti; in quattro si gioca col compagno di fronte |
+| 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
-| 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto |
+| 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto, ai 21 |
 | 👥 **Scopone scientifico** | italiane | 4 a coppie | 10 carte a testa, tavola vuota |
-| 3️⃣ **Tresette** | italiane | 4 a coppie | obbligo di rispondere al seme, ai 21 |
-| ⬇️ **Tresette a perdere** | italiane | 4 | vince chi fa meno punti; l'asso di bastoni vale 11, cappotto |
+| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco), ai 21; in due si pesca dal mazzo e la carta pescata si mostra |
+| ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti; l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali |
+| 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco | blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
+
+In tutti i giochi di carte il punteggio si conta **a fine smazzata**: anche se qualcuno supera il punteggio
+richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 
 ## Cosa c'è dentro
 
@@ -54,9 +59,23 @@ Gioca contro il computer o online con gli amici.
   contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
   d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
   Elo e classifica.
-- **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile (conta le carte; a Briscola e 151 risolve il finale con una ricerca esaustiva, nel poker stima la probabilità di vincere con simulazioni Monte Carlo).
-- **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il computer.
-- **Tavolo a schermo intero** con animazioni: carte lanciate dal posto di chi gioca, pescate dal mazzo, prese che volano verso chi le vince, carte del poker che si girano.
+- **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile.
+  - Nei giochi a prese e nella Scopa il Difficile **simula la smazzata**: immagina più volte le carte che non vede
+    (rispettando le carte uscite, i semi che un giocatore ha dimostrato di non avere, le accuse e le carte pescate
+    mostrate) e sceglie la mossa che rende di più; a Briscola e 151 a mazzo finito calcola la mossa esatta
+    (ricerca con potatura alfa-beta).
+  - Nel poker stima la probabilità di vincere con simulazioni Monte Carlo, pesando le mani avversarie in base a
+    quanto hanno puntato. In Scala 40 sceglie gli scarti contando le carte ancora in gioco.
+  - Nel **Blackjack** i livelli cambiano le regole del tavolo: Facile e Medio con 6 mazzi e banco che sta su tutti
+    i 17 (il Facile evidenzia la mossa della strategia di base), Difficile con 8 mazzi e banco che chiede sul 17 soft.
+- **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il
+  computer. Per Briscola, Tresette e Tresette a perdere chi crea la stanza sceglie se giocare in 2 o in 4.
+  Il Blackjack si gioca solo contro il banco.
+- **Tavolo a schermo intero** con animazioni morbide: carte lanciate dal posto di chi gioca, pescate dal mazzo,
+  prese che volano verso chi le vince, carte raccolte a fine mano, carte del poker e carta coperta del banco che
+  si girano.
+- **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
+- **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
 - **Mazzi Napoletane o Piacentine** a scelta.
 - **Statistiche** per gioco e livello (vittorie, serie, storico) e **tema chiaro/scuro**.
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline.
@@ -78,6 +97,8 @@ flowchart LR
 - Ogni mossa è validata dal motore sul server; ogni giocatore riceve una **vista ruotata** (lui è sempre in basso)
   con le carte avversarie sostituite da `??`.
 - Le mosse del computer avanzano un passo alla volta con controllo di versione, così più client non si pestano i piedi.
+- Le stanze si creano con la funzione SQL `create_card_room`, che riceve anche il numero di posti per i giochi che
+  si possono fare in 2 o in 4 (controllato da `card_game_seats_allowed`).
 
 Gli **scacchi online** seguono lo stesso schema con la Edge Function `chess-game`: la partita (`chess_games`) è
 leggibile dai due giocatori ma la scrive solo il server, che valida ogni mossa con il motore, gestisce gli orologi
@@ -102,11 +123,13 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
 
 1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito).
 2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
+   Se aggiorni un progetto già configurato, esegui solo i file nuovi: per esempio
+   `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
 4. Copia `.env.example` in `.env` e inserisci *Project URL* e chiave **publishable/anon** (mai la `service_role`).
-5. **Authentication → URL Configuration → Redirect URLs**: aggiungi `exp://**` e `sudokuplus://**`.
+5. **Authentication → URL Configuration → Redirect URLs**: aggiungi `exp://**` e `gameslobby://**`.
 
 <details>
 <summary>Accesso con Google (facoltativo)</summary>
@@ -116,20 +139,41 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
 3. Supabase → **Authentication → Providers → Google**: abilita e incolla Client ID e Secret.
 </details>
 
+<details>
+<summary>Accesso con Apple (solo iPhone)</summary>
+
+1. Supabase → **Authentication → Providers → Apple**: abilita.
+2. In **Client IDs** inserisci l'identificativo dell'app, `com.gameslobby.app`.
+3. Per l'accesso nativo dell'app non servono chiave segreta né *Services ID*. Dettagli in [IOS.md](IOS.md).
+</details>
+
 > Dopo ogni modifica ai motori dei giochi rigenera le funzioni con `npm run build:edge` e ripubblicale
 > (la CI controlla che i file generati siano aggiornati).
 
 ## Compilare l'APK
 
-Su Windows (Android SDK, JDK 21 e NDK indicati nello script):
+Su Windows, con Android Studio installato (Android SDK; l'NDK indicato nello script viene scaricato da solo):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1           # crea GamesLobby.apk
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Install  # e lo installa via USB
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
 ```
 
-La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei percorsi
-di Windows. In alternativa: `eas build -p android --profile preview`.
+- **Java** viene cercato da solo: prima quello di Android Studio (`jbr`), poi `JAVA_HOME`, poi i JDK in
+  `C:\Program Files\Java`. All'inizio lo script stampa quale usa.
+- La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei
+  percorsi di Windows.
+- In alternativa, nel cloud: `eas build -p android --profile preview`.
+
+L'identificativo dell'app è `com.gameslobby.app` (prima era `com.sudokuplus.app`). Per Android sono due app
+diverse: la nuova non aggiorna la vecchia e non ne eredita i dati locali, quindi la vecchia va disinstallata a mano.
+
+## Installare su iPhone
+
+Su iPhone non si installa un file come l'APK: serve un account Apple Developer e la compilazione si fa con EAS Build
+(anche da Windows). Le istruzioni complete, con installazione diretta sui propri iPhone o tramite TestFlight, sono in
+[**IOS.md**](IOS.md).
 
 ## Struttura del progetto
 
@@ -144,18 +188,22 @@ app/                         Schermate (Expo Router)
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
 src/features/
-  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, poker, IA, viste online
-  cards/components/          Tavoli, carte, animazioni, riepiloghi
+  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, poker, blackjack,
+                             IA (trickAi, scopaAi, scala40Ai, pokerAi), viste online (views), funzioni comuni (auto)
+  cards/components/          Tavoli (Table, Scala40Table, PokerTable, BlackjackTable), carte, animazioni, riepiloghi
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   game/                      Sudoku: generatore, solver "umano", regole, store
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
+  daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
 supabase/
   migrations/                Schema SQL con Row Level Security
   functions-src/             Sorgenti delle Edge Function card-game e chess-game
   functions/                 Funzioni impacchettate, pronte da pubblicare
 assets/cards/                Mazzi Napoletane e Piacentine
+scripts/                     Build Android su Windows, impacchettamento delle Edge Function, download Piacentine
+IOS.md                       Come compilare e installare l'app su iPhone
 ```
 
 ## Test
@@ -165,8 +213,15 @@ npm test            # motori dei giochi, IA, viste online, Sudoku, statistiche
 npm run typecheck   # TypeScript
 ```
 
-I test giocano partite complete tra computer per ogni gioco e livello, verificano i punteggi (120 a Briscola,
-11 o 21 a smazzata nel Tresette, conservazione delle fiches nel poker…) e che nessuna vista online mostri carte altrui.
+I test giocano partite complete tra computer per ogni gioco e livello, verificano i punteggi (120 a Briscola anche
+in quattro, 11 o 21 a smazzata nel Tresette più gli accusi, conservazione delle fiches nel poker…) e che nessuna
+vista online mostri carte altrui (tranne quelle pubbliche, come le carte pescate nel Tresette in due).
+Le regole particolari hanno test dedicati: scambio del 7 e obblighi a mazzo finito nel 151, accuse alla
+distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
+Il **Blackjack** è verificato mano per mano con sabot preparati apposta (pagamenti 3 a 2, sbirciata del banco,
+assicurazione, divisioni e assi divisi, raddoppio, resa, banco sul 17 soft) e con una simulazione di decine di
+migliaia di mani giocate con la strategia di base, il cui vantaggio del banco deve restare intorno ai valori teorici
+(circa 0,5%).
 Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione iniziale, Kiwipete e altre) e con partite
 tra livelli del computer, compreso il finale donna contro re portato al matto.
 

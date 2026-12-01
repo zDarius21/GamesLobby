@@ -9,7 +9,7 @@ export function normalizeRoomCode(input: string): string | null {
   return CODE_RE.test(code) ? code : null;
 }
 
-/** Estrae il codice da un link "sudokuplus://join/ABC123" o da un testo che lo contiene. */
+/** Estrae il codice da un link "gameslobby://join/ABC123" o da un testo che lo contiene. */
 export function extractRoomCode(text: string): string | null {
   const m = text.toUpperCase().match(/(?:JOIN\/)?\b([A-Z2-9]{6})\b/);
   return m ? m[1] : null;

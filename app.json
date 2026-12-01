@@ -2,21 +2,21 @@
   "expo": {
     "name": "GamesLobby",
     "slug": "sudoku-plus",
-    "version": "3.0.0",
-    "scheme": "sudokuplus",
+    "version": "3.1.0",
+    "scheme": "gameslobby",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#ffffff",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.sudokuplus.app",
+      "bundleIdentifier": "com.gameslobby.app",
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.sudokuplus.app",
+      "package": "com.gameslobby.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#5b45e9",

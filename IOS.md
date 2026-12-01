@@ -78,7 +78,7 @@ npx eas-cli init           # crea il progetto su expo.dev e lo collega a questa 
 
 ### 3.2 Controlla l'identificativo dell'app
 
-In `app.json`, alla voce `ios.bundleIdentifier`, c'è `com.sudokuplus.app`. Su Apple ogni identificativo può
+In `app.json`, alla voce `ios.bundleIdentifier`, c'è `com.gameslobby.app`. Su Apple ogni identificativo può
 appartenere a un solo sviluppatore. Se alla prima compilazione EAS ti dice che è già usato, cambialo con uno tuo,
 per esempio `com.tuonome.gameslobby`. Usa lo stesso valore anche nel passo 3.4.
 
@@ -103,12 +103,12 @@ leggerla.
 L'app usa l'accesso con Apple nativo di iOS. Su Supabase:
 
 1. **Authentication → Providers → Apple**: abilitalo.
-2. In **Client IDs** inserisci l'identificativo dell'app (`com.sudokuplus.app`, o quello che hai scelto al passo
+2. In **Client IDs** inserisci l'identificativo dell'app (`com.gameslobby.app`, o quello che hai scelto al passo
    3.2).
 3. Salva. Per l'accesso nativo non servono la chiave segreta né il "Services ID", che servono solo per l'accesso
    dal web.
 
-Gli indirizzi di ritorno (`sudokuplus://**`) sono gli stessi di Android e dovrebbero già essere configurati
+Gli indirizzi di ritorno (`gameslobby://**`) sono gli stessi di Android e dovrebbero già essere configurati
 (vedi il README, "Configurare Supabase").
 
 ---
@@ -222,7 +222,7 @@ README), come per Android.
 | L'app si installa ma non si apre | Attiva la Modalità sviluppatore (4.3). |
 | L'app funziona ma senza account e partite online | Mancano le chiavi di Supabase su EAS (3.3): aggiungile e ricompila. |
 | "Accedi con Apple" dà errore | Controlla che l'identificativo dell'app sia in *Client IDs* del provider Apple su Supabase (3.4). |
-| Dopo il login con Google o via email non torna nell'app | Controlla che `sudokuplus://**` sia tra i *Redirect URLs* di Supabase. |
+| Dopo il login con Google o via email non torna nell'app | Controlla che `gameslobby://**` sia tra i *Redirect URLs* di Supabase. |
 | Expo Go segnala una versione non compatibile | Expo Go supporta solo l'ultima versione di Expo: usa la strada A o B. |
 | La build resta a lungo "in coda" | È normale con il piano gratuito di Expo: aspetta, oppure valuta un piano a pagamento. |
 
