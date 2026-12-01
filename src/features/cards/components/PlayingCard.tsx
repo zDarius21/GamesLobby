@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ComponentProps } from 'react';
-import { Image, Pressable, Text, View, ViewStyle } from 'react-native';
+import { Image, Pressable, View, ViewStyle } from 'react-native';
 import { useCardPrefs } from '../prefs';
 import { DECK_IMAGES } from './deckImages';
-import { Card, cardName, RANK_LABELS, rankOf, Suit, suitOf } from '../engine/deck';
+import { Card, cardName, Suit } from '../engine/deck';
 
 type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -72,10 +72,6 @@ export function PlayingCard({
     );
   }
 
-  const suit = suitOf(card);
-  const label = RANK_LABELS[rankOf(card)];
-  const color = SUIT_COLORS[suit];
-  const corner = Math.max(9, width * 0.2);
   const content = (
     <View
       style={[
@@ -90,21 +86,6 @@ export function PlayingCard({
       className="overflow-hidden bg-white"
     >
       <Image source={DECK_IMAGES[deck][card]} style={{ width: '100%', height: '100%' }} resizeMode="stretch" />
-      {/* indice nell'angolo: le carte italiane non hanno numeri, serve quando sono sovrapposte */}
-      <View
-        style={{
-          position: 'absolute',
-          left: 1,
-          top: 1,
-          minWidth: corner * 1.25,
-          paddingHorizontal: 2,
-          borderBottomRightRadius: radius,
-          backgroundColor: 'rgba(255,255,255,0.88)',
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ color, fontSize: corner, fontWeight: '900', lineHeight: corner * 1.15 }}>{label}</Text>
-      </View>
     </View>
   );
   if (!onPress) return <View accessibilityLabel={cardName(card)}>{content}</View>;

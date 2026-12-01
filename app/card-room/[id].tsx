@@ -9,9 +9,9 @@ import { PokerTable } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
-import { CardMove, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
+import { applyMove, CardMove, CardState, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
-import { rotateForSeat } from '@/features/cards/engine/views';
+import { HIDDEN, rotateForSeat } from '@/features/cards/engine/views';
 import {
   CardRoom,
   cardErrorMessage,
@@ -244,6 +244,9 @@ function RoomGame({
   const ready = row.meta.ready.includes(seat);
   const recordOnline = useCardStore((s) => s.recordOnline);
   const [busy, setBusy] = useState(false);
+  // La carta giocata si vede subito sul tavolo, senza aspettare il server; la versione del server la sostituisce.
+  const [optimistic, setOptimistic] = useState<{ version: number; state: CardState } | null>(null);
+  const shown = optimistic && optimistic.version === row.version ? optimistic.state : state;
 
   // Chi deve "spingere" le mosse del computer: il giocatore umano col posto più basso;
   // gli altri intervengono solo se lui non risponde.
@@ -274,16 +277,26 @@ function RoomGame({
     async (m: CardMove): Promise<string | null> => {
       if (busy) return null;
       setBusy(true);
+      if (m.kind === 'card' || m.kind === 'scopa') {
+        try {
+          const next = applyMove(state, 0, m);
+          // solo se la mossa non fa pescare carte che non conosciamo ancora
+          if ((next.kind === 'trick' || next.kind === 'scopa') && !next.hands[0].includes(HIDDEN)) setOptimistic({ version: row.version, state: next });
+        } catch {
+          // la mossa la valuta comunque il server
+        }
+      }
       try {
         await cardGameOp(room.id, 'move', { move: m });
         return null;
       } catch (e) {
+        setOptimistic(null);
         return cardErrorMessage(e);
       } finally {
         setBusy(false);
       }
     },
-    [busy, room.id],
+    [busy, room.id, state, row.version],
   );
   const moveAlert = (m: CardMove) =>
     move(m).then((err) => {
@@ -315,16 +328,16 @@ function RoomGame({
       menuDisabled={state.phase === 'gameOver'}
       scores={state.scores.map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
-      {state.kind === 'trick' ? (
+      {shown.kind === 'trick' ? (
         <TrickTable
           game={room.game}
-          state={state}
+          state={shown}
           names={names}
           onPlay={(card) => moveAlert({ kind: 'card', card })}
           onSwap={() => moveAlert({ kind: 'swap7' })}
         />
-      ) : state.kind === 'scopa' ? (
-        <ScopaTable game={room.game} state={state} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
+      ) : shown.kind === 'scopa' ? (
+        <ScopaTable game={room.game} state={shown} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
       ) : state.kind === 'scala40' ? (
         <Scala40Table state={state} names={names} onMove={move} />
       ) : state.kind === 'poker' ? (

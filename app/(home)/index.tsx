@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
+import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
@@ -37,6 +38,8 @@ export default function LobbyScreen() {
           <Avatar url={profile?.avatar_url} name={profile?.username ?? user?.email ?? '?'} size={44} />
         </Pressable>
       </View>
+
+      <LobbyInvites />
 
       <AppText variant="heading" className="mb-3">
         Rompicapo
