@@ -335,6 +335,7 @@ function RoomGame({
           names={names}
           onPlay={(card) => moveAlert({ kind: 'card', card })}
           onSwap={() => moveAlert({ kind: 'swap7' })}
+          onAmmonta={() => moveAlert({ kind: 'ammonta' })}
         />
       ) : shown.kind === 'scopa' ? (
         <ScopaTable game={room.game} state={shown} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />

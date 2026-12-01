@@ -1624,7 +1624,7 @@ function createTrickGame(game, seed, players) {
 }
 function deal4(s) {
   const handNo = s.handNo + 1;
-  const deck = newDeck(mulberry32(s.seed + handNo * 7919 >>> 0));
+  const deck = newDeck(mulberry32(s.seed + handNo * 7919 + (s.redeals ?? 0) * 104729 >>> 0));
   const n = s.numPlayers;
   const perHand = s.game === "briscola" ? 3 : s.game === "centocinquantuno" ? 5 : 10;
   const hands = [];
@@ -1644,6 +1644,7 @@ function deal4(s) {
     accusi: s.game === "tresette" ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
     voids: hands.map(() => []),
     lastDraws: null,
+    lastAmmonto: null,
     shown: hands.map(() => []),
     trick: [],
     leader,
@@ -1654,6 +1655,17 @@ function deal4(s) {
     phase: "playing",
     handNo
   });
+}
+var AMMONTO_MAX_THIRDS = 4;
+var handThirds = (hand) => hand.reduce((sum, c) => sum + TRESETTE_THIRDS[rankOf(c)], 0);
+function canAmmontare(s, player) {
+  return s.game === "tresette" && s.numPlayers === 2 && s.phase === "playing" && s.captured.every((c) => c.length === 0) && !s.trick.some((t) => t.player === player) && s.hands[player].length === 10 && handThirds(s.hands[player]) <= AMMONTO_MAX_THIRDS;
+}
+function ammontare(s, player) {
+  if (!canAmmontare(s, player)) throw new Error("Puoi ammontare solo con al massimo 1 punto e \u2153, prima di giocare");
+  const thirds = handThirds(s.hands[player]);
+  const redealt = deal4({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
+  return { ...redealt, lastAmmonto: { player, thirds } };
 }
 function findTresetteAccusi(hand, player) {
   const out = [];
@@ -2148,6 +2160,7 @@ function autoStep(state, level, rng) {
   switch (state.kind) {
     case "trick":
       if (state.phase === "trickDone") return resolveTrick(state);
+      if (canAmmontare(state, state.turn) && (level !== "easy" || rng() < 0.5)) return ammontare(state, state.turn);
       if (canSwapSeven(state, state.turn) && strength(state.game, state.trump) > strength(state.game, sevenOfTrump(state))) {
         return swapSeven(state, state.turn);
       }
@@ -2170,6 +2183,7 @@ function applyMove(state, seat, m) {
   switch (state.kind) {
     case "trick":
       if (m.kind === "swap7") return swapSeven(state, seat);
+      if (m.kind === "ammonta") return ammontare(state, seat);
       if (m.kind !== "card") break;
       return playCard(state, seat, m.card);
     case "scopa":
@@ -2253,6 +2267,7 @@ function viewFor(state, seat) {
         marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
+        lastAmmonto: s.lastAmmonto && { ...s.lastAmmonto, player: P(s.lastAmmonto.player) },
         accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
         // le carte pescate nel Tresette in due sono mostrate a tutti

@@ -6,7 +6,10 @@ import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
+  canAmmontare,
   canSwapSeven,
+  formatThirds,
+  handThirds,
   hasTrump,
   legalMoves,
   Play,
@@ -216,6 +219,7 @@ export function TrickTable({
   state,
   onPlay,
   onSwap,
+  onAmmonta,
   names = seatNames(game, state.numPlayers),
 }: {
   game: CardGameId;
@@ -223,6 +227,8 @@ export function TrickTable({
   onPlay: (c: Card) => void;
   /** 151: scambia il 7 di briscola con la briscola scoperta. */
   onSwap?: () => void;
+  /** Tresette in due: rimischia e ridà le carte. */
+  onAmmonta?: () => void;
   names?: string[];
 }) {
   const myTurn = state.phase === 'playing' && state.turn === 0;
@@ -304,6 +310,10 @@ export function TrickTable({
             {(state.lastMarriages ?? []).length > 0 && <MarriageBanner names={names} state={state} />}
             {state.lastSwap && <SwapBanner names={names} state={state} />}
             {onSwap && canSwapSeven(state, 0) && <SwapButton state={state} onSwap={onSwap} />}
+            {state.lastAmmonto && state.trick.length === 0 && state.captured.every((c) => c.length === 0) && (
+              <AmmontoBanner names={names} ammonto={state.lastAmmonto} />
+            )}
+            {onAmmonta && canAmmontare(state, 0) && <AmmontoButton thirds={handThirds(state.hands[0])} onAmmonta={onAmmonta} />}
             <SeatLabel name={names[0]} cards={state.hands[0].length} active={active(0)} extra={`${takenCount(0)} prese`} />
           </View>
         ) : (
@@ -355,6 +365,34 @@ function SwapButton({ state, onSwap }: { state: TrickState; onSwap: () => void }
       <AppText className="text-xs font-bold text-black">con</AppText>
       <PlayingCard card={state.trump!} width={20} />
     </Pressable>
+  );
+}
+
+/** Tresette in due: pulsante per ammontare (mano con al massimo 1 punto e ⅓). */
+function AmmontoButton({ thirds, onAmmonta }: { thirds: number; onAmmonta: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ammonta: hai ${formatThirds(thirds)} punti, rimischia e ridai le carte`}
+      onPress={onAmmonta}
+      className="flex-row items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1.5 active:opacity-70"
+    >
+      <Ionicons name="shuffle" size={16} color="#000" />
+      <AppText className="text-xs font-bold text-black">Ammonta · hai {formatThirds(thirds)} punti</AppText>
+    </Pressable>
+  );
+}
+
+/** Tresette in due: ammonto appena fatto. */
+function AmmontoBanner({ names, ammonto }: { names: string[]; ammonto: { player: number; thirds: number } }) {
+  return (
+    <View className="flex-row items-center gap-1.5 rounded-2xl bg-black/25 px-3 py-1.5">
+      <Ionicons name="shuffle" size={14} color="#fff" />
+      <AppText className="text-xs font-semibold text-white">
+        {ammonto.player === 0 ? 'Hai ammontato' : `${names[ammonto.player]} ha ammontato`} con {formatThirds(ammonto.thirds)} punti:
+        carte rimischiate
+      </AppText>
+    </View>
   );
 }
 

@@ -211,6 +211,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         title: 'Accusi',
         body: 'Alla distribuzione si accusano in automatico: il napoli (Asso, Due e Tre dello stesso seme) vale 3 punti; il buongioco (tre Assi, tre Due o tre Tre) vale 3 punti, quattro ne valgono 4. I punti vanno alla coppia (in due, al giocatore) e si sommano a fine smazzata.',
       },
+      {
+        title: 'Ammonto (in due)',
+        body: "Se nelle 10 carte ricevute hai al massimo 1 punto e ⅓ (contando Assi, Due, Tre e figure), prima di giocare la tua prima carta puoi ammontare: le carte si rimischiano e si ridanno. Il mazziere e i punteggi restano gli stessi. Il computer fa lo stesso quando ha una mano scarsa.",
+      },
       { title: 'Fine partita', body: 'Vince la prima coppia (in due, il primo giocatore) che arriva a 21 punti.' },
     ],
   },

@@ -79,6 +79,10 @@ export interface TrickState {
   lastDraws?: Play[] | null;
   /** Tresette in due: carte pescate (quindi note a tutti) ancora in mano a ciascun giocatore. */
   shown?: Card[][];
+  /** Tresette in due: carte rimischiate e ridate con l'ammonto (cambia il mazzo della smazzata). */
+  redeals?: number;
+  /** Tresette in due: chi ha appena ammontato (da mostrare a inizio smazzata). */
+  lastAmmonto?: { player: number; thirds: number } | null;
 }
 
 // ---------- Valori delle carte ----------
@@ -152,7 +156,7 @@ export function createTrickGame(game: TrickGame, seed: number, players?: number)
 
 function deal(s: TrickState): TrickState {
   const handNo = s.handNo + 1;
-  const deck = newDeck(mulberry32((s.seed + handNo * 7919) >>> 0));
+  const deck = newDeck(mulberry32((s.seed + handNo * 7919 + (s.redeals ?? 0) * 104729) >>> 0));
   const n = s.numPlayers;
   const perHand = s.game === 'briscola' ? 3 : s.game === 'centocinquantuno' ? 5 : 10;
   const hands: Card[][] = [];
@@ -172,6 +176,7 @@ function deal(s: TrickState): TrickState {
     accusi: s.game === 'tresette' ? hands.flatMap((h, p) => findTresetteAccusi(h, p)) : [],
     voids: hands.map(() => []),
     lastDraws: null,
+    lastAmmonto: null,
     shown: hands.map(() => []),
     trick: [],
     leader,
@@ -182,6 +187,38 @@ function deal(s: TrickState): TrickState {
     phase: 'playing',
     handNo,
   });
+}
+
+// ---------- Ammonto (Tresette in due) ----------
+
+/** Punti massimi (in terzi) per poter ammontare: 1 punto e un terzo. */
+export const AMMONTO_MAX_THIRDS = 4;
+
+/** Punti in mano in terzi (Tresette). */
+export const handThirds = (hand: Card[]) => hand.reduce((sum, c) => sum + TRESETTE_THIRDS[rankOf(c)], 0);
+
+/**
+ * Tresette in due: chi ha in mano al massimo 1 punto e ⅓ può chiedere di rimischiare e ridare le carte,
+ * finché non ha giocato la sua prima carta della smazzata.
+ */
+export function canAmmontare(s: TrickState, player: number): boolean {
+  return (
+    s.game === 'tresette' &&
+    s.numPlayers === 2 &&
+    s.phase === 'playing' &&
+    s.captured.every((c) => c.length === 0) &&
+    !s.trick.some((t) => t.player === player) &&
+    s.hands[player].length === 10 &&
+    handThirds(s.hands[player]) <= AMMONTO_MAX_THIRDS
+  );
+}
+
+/** Rimischia e ridà le carte della stessa smazzata (stesso mazziere, punteggi invariati). */
+export function ammontare(s: TrickState, player: number): TrickState {
+  if (!canAmmontare(s, player)) throw new Error('Puoi ammontare solo con al massimo 1 punto e ⅓, prima di giocare');
+  const thirds = handThirds(s.hands[player]);
+  const redealt = deal({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
+  return { ...redealt, lastAmmonto: { player, thirds } };
 }
 
 /** Tresette: accusi presenti in una mano (napoletane, tre o quattro Assi/Due/Tre). */

@@ -140,6 +140,7 @@ function Play({ game }: { game: CardGameId }) {
           state={state}
           onPlay={(c) => playHumanCard(game, c)}
           onSwap={() => humanMove(game, { kind: 'swap7' })}
+          onAmmonta={() => humanMove(game, { kind: 'ammonta' })}
         />
       ) : state.kind === 'scopa' ? (
         <ScopaTable game={game} state={state} onMove={(m) => playHumanScopa(game, m)} />

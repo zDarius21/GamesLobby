@@ -24,6 +24,8 @@ import { scala40AiDraw, scala40AiPlay } from './scala40Ai';
 import { applyScopaMove, createScopaGame, nextScopaHand, ScopaMove, scopaOutcome, ScopaState } from './scopa';
 import { chooseScopaMove } from './scopaAi';
 import {
+  ammontare,
+  canAmmontare,
   canSwapSeven,
   createTrickGame,
   nextHand,
@@ -46,6 +48,8 @@ export type CardMove =
   | { kind: 'card'; card: Card }
   /** 151: scambia il 7 di briscola con la briscola scoperta. */
   | { kind: 'swap7' }
+  /** Tresette in due: rimischia e ridà le carte (mano con al massimo 1 punto e ⅓). */
+  | { kind: 'ammonta' }
   | { kind: 'scopa'; move: ScopaMove }
   | { kind: 'draw'; from: 'stock' | 'discard' }
   | { kind: 'open'; groups: FCard[][] }
@@ -148,6 +152,8 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
   switch (state.kind) {
     case 'trick':
       if (state.phase === 'trickDone') return resolveTrick(state);
+      // Tresette in due: con una mano scarsa il computer ammonta (al livello Facile una volta su due).
+      if (canAmmontare(state, state.turn) && (level !== 'easy' || rng() < 0.5)) return ammontare(state, state.turn);
       // 151: il computer scambia il 7 quando la briscola scoperta è più forte (asso, tre, figure).
       if (canSwapSeven(state, state.turn) && strength(state.game, state.trump!) > strength(state.game, sevenOfTrump(state)!)) {
         return swapSeven(state, state.turn);
@@ -175,6 +181,7 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
   switch (state.kind) {
     case 'trick':
       if (m.kind === 'swap7') return swapSeven(state, seat);
+      if (m.kind === 'ammonta') return ammontare(state, seat);
       if (m.kind !== 'card') break;
       return playCard(state, seat, m.card);
     case 'scopa':

@@ -47,6 +47,7 @@ export function viewFor(state: CardState, seat: number): CardState {
         marriages: s.marriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
+        lastAmmonto: s.lastAmmonto && { ...s.lastAmmonto, player: P(s.lastAmmonto.player) },
         accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
         // le carte pescate nel Tresette in due sono mostrate a tutti
