@@ -338,7 +338,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     id: 'blackjack',
     name: 'Blackjack',
     tagline: 'Batti il banco senza superare 21',
-    players: 'Tu contro il banco',
+    players: 'Tu contro il banco · online da 2 a 4 posti',
     icon: 'cards-playing-spade-multiple',
     deck: 'francesi',
     color: '#0f766e',
@@ -384,6 +384,10 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
         title: 'Sabot',
         body: 'Si gioca con 6 mazzi (8 al livello Difficile) mescolati insieme; quando ne resta un quarto il sabot viene rimescolato.',
       },
+      {
+        title: 'Online',
+        body: "Un tavolo da 2 a 4 posti contro lo stesso banco: i posti liberi li occupa il computer, che gioca con la strategia di base. A ogni mano tutti puntano, poi si gioca un posto alla volta e infine pesca il banco; ognuno vince o perde contro il banco. Si parte con 1000 fiches: vince chi arriva per primo all'obiettivo scelto (2500, 5000 o 10000) oppure, dopo 30 mani o se restano tutti senza fiches, chi ne ha di più. Online non c'è l'assicurazione e il computer non dà consigli.",
+      },
     ],
   },
 };
@@ -421,5 +425,6 @@ export function goalCaption(game: CardGameId, goal?: number): string {
   if (game === 'briscola') return !goal || goal <= 1 ? 'partita secca' : `vince chi fa prima ${goal} smazzate su ${goal * 2 - 1}`;
   if (game === 'tresette') return `vince chi arriva a ${goal ?? 21}`;
   if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
+  if (game === 'blackjack') return `si parte da 1000 fiches: vince chi arriva a ${goal ?? 2500} (o chi ne ha di più dopo 30 mani)`;
   return '';
 }

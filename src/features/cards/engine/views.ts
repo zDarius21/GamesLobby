@@ -133,6 +133,18 @@ export function viewFor(state: CardState, seat: number): CardState {
         seed: 0,
       };
     }
+    case 'bjtable': {
+      // Tavolo online: le carte dei giocatori sono scoperte; si nascondono il sabot e la carta coperta del banco.
+      return {
+        ...state,
+        seats: rotPlayers(state.seats),
+        scores: rotPlayers(state.scores),
+        turn: state.turn < 0 ? -1 : P(state.turn),
+        shoe: hide(state.shoe),
+        dealer: state.holeHidden ? state.dealer.map((c, i) => (i === 1 ? HIDDEN : c)) : state.dealer,
+        seed: 0,
+      };
+    }
     case 'blackjack': {
       // Solo contro il banco: si nascondono il sabot e la carta coperta.
       return {

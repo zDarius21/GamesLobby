@@ -11,6 +11,7 @@ import { PokerTable, usePokerRevealDone } from '@/features/cards/components/Poke
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
+import { BlackjackOnlineTable } from '@/features/cards/components/BlackjackOnline';
 import { applyMove, CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
 import { HIDDEN, rotateForSeat } from '@/features/cards/engine/views';
@@ -453,7 +454,9 @@ function RoomGame({
         <Scala40Table state={state} names={names} onMove={move} />
       ) : state.kind === 'poker' ? (
         <PokerTable state={state} names={names} onMove={move} />
-      ) : null /* il Blackjack non si gioca online */}
+      ) : state.kind === 'bjtable' ? (
+        <BlackjackOnlineTable state={state} names={names} onAct={(a) => move({ kind: 'blackjack', action: a })} />
+      ) : null}
 
       {state.phase === 'handOver' && revealDone && (
         <HandOverModal

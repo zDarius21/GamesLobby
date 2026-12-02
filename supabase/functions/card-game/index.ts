@@ -359,6 +359,319 @@ function settle(s) {
     lastRound: { net: returned - staked, dealerTotal, dealerBlackjack: dealerBJ, dealerBust, insurancePayout }
   };
 }
+function basicStrategy(s) {
+  if (s.phase !== "playing") return null;
+  const h = s.hands[s.active];
+  const up = cardValue(s.dealer[0]);
+  const { total, soft } = handTotal(h.cards);
+  const h17 = s.rules.hitSoft17;
+  const dbl = canDouble(s);
+  const orHit = (want) => want && dbl ? "double" : "hit";
+  if (canSurrender(s) && !(cardValue(h.cards[0]) === 8 && cardValue(h.cards[1]) === 8)) {
+    if (!soft && total === 16 && up >= 9) return "surrender";
+    if (!soft && total === 15 && (up === 10 || h17 && up === 11)) return "surrender";
+    if (h17 && !soft && total === 17 && up === 11) return "surrender";
+  }
+  if (canSplit(s)) {
+    const v = cardValue(h.cards[0]);
+    const split = v === 11 || v === 8 || v === 9 && up !== 7 && up !== 10 && up !== 11 || v === 7 && up <= 7 || v === 6 && up <= 6 || v === 4 && (up === 5 || up === 6) || (v === 2 || v === 3) && up <= 7;
+    if (split) return "split";
+  }
+  if (soft && h.cards.length >= 2) {
+    if (total >= 20) return "stand";
+    if (total === 19) return h17 && up === 6 && dbl ? "double" : "stand";
+    if (total === 18) {
+      if (up >= 9) return "hit";
+      if (up <= 6 && (up >= 3 || h17) && dbl) return "double";
+      return "stand";
+    }
+    if (total === 17) return orHit(up >= 3 && up <= 6);
+    if (total === 15 || total === 16) return orHit(up >= 4 && up <= 6);
+    if (total >= 13) return orHit(up === 5 || up === 6);
+    return "hit";
+  }
+  if (total >= 17) return "stand";
+  if (total >= 13) return up <= 6 ? "stand" : "hit";
+  if (total === 12) return up >= 4 && up <= 6 ? "stand" : "hit";
+  if (total === 11) return orHit(up <= 10 || h17);
+  if (total === 10) return orHit(up <= 9);
+  if (total === 9) return orHit(up >= 3 && up <= 6);
+  return "hit";
+}
+
+// src/features/cards/engine/blackjackTable.ts
+var BJ_TABLE_GOALS = [2500, 5e3, 1e4];
+var BJ_TABLE_MAX_ROUNDS = 30;
+function check2(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+var newHand = (cards, bet) => ({
+  cards,
+  bet,
+  doubled: false,
+  fromSplit: false,
+  splitAces: false,
+  surrendered: false,
+  done: false,
+  result: null,
+  payout: 0
+});
+var handIsBlackjack2 = (h) => !h.fromSplit && isNatural(h.cards);
+function createBlackjackTable(seed, players, level = "medium", goal) {
+  const n = Math.max(2, Math.min(4, players));
+  const start = BJ_START_CHIPS;
+  const target = goal && BJ_TABLE_GOALS.includes(goal) ? goal : BJ_TABLE_GOALS[0];
+  const { min, max } = bjTableLimits(start, target);
+  const rules = { ...bjRulesFor(level), hints: false };
+  const s = {
+    kind: "bjtable",
+    game: "blackjack",
+    numPlayers: n,
+    phase: "betting",
+    rules,
+    shoe: [],
+    shoeSize: rules.decks * 52,
+    shoeNo: 0,
+    reshuffled: false,
+    dealer: [],
+    holeHidden: false,
+    seats: Array.from({ length: n }, () => ({ chips: start, bet: 50, betPlaced: false, hands: [], active: 0, out: false, lastNet: null })),
+    turn: 0,
+    handNo: 0,
+    scores: new Array(n).fill(start),
+    target,
+    startChips: start,
+    betMin: min,
+    betMax: max,
+    seed,
+    lastRound: null
+  };
+  return newShoe2(s);
+}
+function newShoe2(s) {
+  const shoeNo = s.shoeNo + 1;
+  const shoe = newFrenchDeck(mulberry32(s.seed + shoeNo * 104729 >>> 0), s.rules.decks);
+  return { ...s, shoe, shoeSize: shoe.length, shoeNo };
+}
+var cloneSeats = (seats) => seats.map((x) => ({ ...x, hands: x.hands.map((h) => ({ ...h, cards: h.cards.slice() })) }));
+function draw(shoe) {
+  const c = shoe.shift();
+  check2(c, "Il sabot \xE8 finito");
+  return c;
+}
+var seatMaxBet = (s, seat) => Math.min(s.betMax, Math.floor(s.seats[seat].chips / BJ_BET_STEP) * BJ_BET_STEP);
+var waitingBets = (s) => s.phase === "betting" ? s.seats.map((x, i) => !x.out && !x.betPlaced ? i : -1).filter((i) => i >= 0) : [];
+function blackjackTableAct(s, seat, a) {
+  if (a.type === "deal") return placeBet(s, seat, a.bet);
+  return play2(s, seat, a.type);
+}
+function placeBet(s, seat, bet) {
+  check2(s.phase === "betting", "Il giro \xE8 gi\xE0 iniziato");
+  const me = s.seats[seat];
+  check2(me && !me.out, "Sei senza fiches");
+  check2(!me.betPlaced, "Hai gi\xE0 puntato");
+  check2(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
+  check2(bet >= s.betMin, `Puntata minima ${s.betMin}`);
+  check2(bet <= s.betMax, `Puntata massima ${s.betMax}`);
+  check2(bet <= me.chips, "Non hai abbastanza fiches");
+  const seats = cloneSeats(s.seats);
+  seats[seat] = { ...seats[seat], chips: me.chips - bet, bet, betPlaced: true };
+  const next = { ...s, seats };
+  return waitingBets(next).length ? next : deal2(next);
+}
+function deal2(s0) {
+  let s = s0;
+  const reshuffled = s.shoe.length < s.shoeSize * 0.25;
+  if (reshuffled) s = newShoe2(s);
+  const shoe = s.shoe.slice();
+  const seats = cloneSeats(s.seats);
+  const playing = seats.map((x, i) => x.betPlaced ? i : -1).filter((i) => i >= 0);
+  const first = {};
+  for (const i of playing) first[i] = draw(shoe);
+  const d1 = draw(shoe);
+  for (const i of playing) seats[i] = { ...seats[i], hands: [newHand([first[i], draw(shoe)], seats[i].bet)], active: 0, lastNet: null };
+  const d2 = draw(shoe);
+  for (const x of seats) if (!x.betPlaced) x.hands = [];
+  let st = {
+    ...s,
+    shoe,
+    seats,
+    reshuffled,
+    dealer: [d1, d2],
+    holeHidden: true,
+    handNo: s.handNo + 1,
+    lastRound: null,
+    phase: "playing",
+    turn: -1
+  };
+  const up = cardValue(d1);
+  if ((up === 11 || up === 10) && isNatural([d1, d2])) return settle2({ ...st, holeHidden: false });
+  for (const x of st.seats) if (x.hands[0] && handIsBlackjack2(x.hands[0])) x.hands[0].done = true;
+  st = nextTurn(st, -1);
+  return st;
+}
+function nextTurn(s, from) {
+  const shoe = s.shoe.slice();
+  const seats = cloneSeats(s.seats);
+  for (let i = from + 1; i < seats.length; i++) {
+    const x = seats[i];
+    if (!x.betPlaced || x.hands.length === 0) continue;
+    const idx = x.hands.findIndex((h2) => !h2.done);
+    if (idx < 0) continue;
+    const h = x.hands[idx];
+    if (h.cards.length === 1) {
+      h.cards.push(draw(shoe));
+      if (h.splitAces || handTotal(h.cards).total === 21) {
+        h.done = true;
+        return nextTurn({ ...s, shoe, seats }, i - 1);
+      }
+    }
+    seats[i] = { ...x, active: idx };
+    return { ...s, shoe, seats, turn: i, phase: "playing" };
+  }
+  const st = { ...s, shoe, seats, turn: -1, holeHidden: false };
+  const live = seats.some((x) => x.betPlaced && x.hands.some((h) => !h.surrendered && handTotal(h.cards).total <= 21 && !handIsBlackjack2(h)));
+  return live ? { ...st, phase: "dealer" } : settle2(st);
+}
+function canSeatDouble(s, seat) {
+  const x = s.seats[seat];
+  const h = x?.hands[x.active];
+  return s.phase === "playing" && s.turn === seat && !!h && h.cards.length === 2 && !h.splitAces && x.chips >= h.bet;
+}
+function canSeatSplit(s, seat) {
+  const x = s.seats[seat];
+  const h = x?.hands[x.active];
+  return s.phase === "playing" && s.turn === seat && !!h && h.cards.length === 2 && cardValue(h.cards[0]) === cardValue(h.cards[1]) && !h.splitAces && x.hands.length < BJ_MAX_HANDS && x.chips >= h.bet;
+}
+function canSeatSurrender(s, seat) {
+  const x = s.seats[seat];
+  const h = x?.hands[x.active];
+  return s.phase === "playing" && s.turn === seat && x.hands.length === 1 && !!h && h.cards.length === 2 && !h.fromSplit;
+}
+function play2(s, seat, type) {
+  check2(s.phase === "playing" && s.turn === seat, "Non \xE8 il tuo turno");
+  const shoe = s.shoe.slice();
+  const seats = cloneSeats(s.seats);
+  const x = seats[seat];
+  const h = x.hands[x.active];
+  switch (type) {
+    case "hit":
+      check2(!h.splitAces, "Con gli assi divisi si riceve una carta sola");
+      h.cards.push(draw(shoe));
+      if (handTotal(h.cards).total >= 21) h.done = true;
+      break;
+    case "stand":
+      h.done = true;
+      break;
+    case "double":
+      check2(canSeatDouble(s, seat), "Puoi raddoppiare solo sulle prime due carte, con fiches sufficienti");
+      x.chips -= h.bet;
+      h.bet *= 2;
+      h.doubled = true;
+      h.cards.push(draw(shoe));
+      h.done = true;
+      break;
+    case "split": {
+      check2(canSeatSplit(s, seat), "Puoi dividere solo due carte dello stesso valore (fino a 4 mani)");
+      x.chips -= h.bet;
+      const aces = fRank(h.cards[0]) === 1;
+      const make = (c) => ({ ...h, cards: [c], doubled: false, fromSplit: true, splitAces: aces, surrendered: false, done: false });
+      const a = make(h.cards[0]);
+      const b = make(h.cards[1]);
+      a.cards.push(draw(shoe));
+      if (aces || handTotal(a.cards).total === 21) a.done = true;
+      x.hands.splice(x.active, 1, a, b);
+      break;
+    }
+    case "surrender":
+      check2(canSeatSurrender(s, seat), "La resa \xE8 possibile solo sulle prime due carte, prima di qualsiasi altra mossa");
+      h.surrendered = true;
+      h.done = true;
+      break;
+  }
+  return nextTurn({ ...s, shoe, seats }, seat - 1);
+}
+function tableDealerStep(s) {
+  if (s.phase !== "dealer") return s;
+  if (!dealerShouldHit(s.dealer, s.rules)) return settle2(s);
+  const shoe = s.shoe.slice();
+  return { ...s, shoe, dealer: [...s.dealer, draw(shoe)] };
+}
+function settle2(s) {
+  const dealerTotal = handTotal(s.dealer).total;
+  const dealerBJ = isNatural(s.dealer);
+  const dealerBust = dealerTotal > 21;
+  const seats = s.seats.map((x) => {
+    if (!x.betPlaced) return { ...x, lastNet: null };
+    let returned = 0;
+    let staked = 0;
+    const hands = x.hands.map((h) => {
+      staked += h.bet;
+      const total = handTotal(h.cards).total;
+      let result;
+      let payout = 0;
+      if (h.surrendered) {
+        result = "surrender";
+        payout = h.bet / 2;
+      } else if (total > 21) {
+        result = "bust";
+      } else if (handIsBlackjack2(h)) {
+        result = dealerBJ ? "push" : "blackjack";
+        payout = dealerBJ ? h.bet : h.bet * 2.5;
+      } else if (dealerBJ) {
+        result = "lose";
+      } else if (dealerBust || total > dealerTotal) {
+        result = "win";
+        payout = h.bet * 2;
+      } else if (total === dealerTotal) {
+        result = "push";
+        payout = h.bet;
+      } else {
+        result = "lose";
+      }
+      returned += payout;
+      return { ...h, cards: h.cards.slice(), result, payout, done: true };
+    });
+    const chips = x.chips + returned;
+    const bet = Math.max(s.betMin, Math.min(x.bet, s.betMax, Math.floor(chips / BJ_BET_STEP) * BJ_BET_STEP));
+    return { ...x, hands, chips, bet, betPlaced: false, out: chips < s.betMin, lastNet: returned - staked };
+  });
+  const scores = seats.map((x) => x.chips);
+  const over = seats.every((x) => x.out) || s.target > 0 && scores.some((c) => c >= s.target) || s.handNo >= BJ_TABLE_MAX_ROUNDS;
+  return {
+    ...s,
+    seats,
+    scores,
+    turn: -1,
+    holeHidden: false,
+    phase: over ? "gameOver" : "betting",
+    lastRound: { dealerTotal, dealerBlackjack: dealerBJ, dealerBust }
+  };
+}
+function blackjackTableAuto(s) {
+  if (s.phase === "dealer") return tableDealerStep(s);
+  if (s.phase === "betting") {
+    const seat = waitingBets(s)[0];
+    if (seat === void 0) return s;
+    const bet = Math.max(s.betMin, Math.min(s.betMin * 5, seatMaxBet(s, seat)));
+    return placeBet(s, seat, bet);
+  }
+  if (s.phase === "playing" && s.turn >= 0) {
+    const x = s.seats[s.turn];
+    const view = { phase: "playing", hands: x.hands, active: x.active, dealer: s.dealer, rules: s.rules, chips: x.chips };
+    const advice = basicStrategy(view) ?? "stand";
+    return play2(s, s.turn, advice);
+  }
+  return s;
+}
+function blackjackTableNeedsAuto(s, isBot) {
+  if (s.phase === "dealer") return true;
+  if (s.phase === "betting") {
+    const w = waitingBets(s);
+    return w.length > 0 && isBot(w[0]);
+  }
+  return s.phase === "playing" && s.turn >= 0 && isBot(s.turn);
+}
 
 // src/features/cards/engine/poker.ts
 var START_CHIPS = 1e3;
@@ -750,7 +1063,7 @@ function rangeEquity(s, p, iterations, rng) {
   for (let it = 0; it < iterations; it++) {
     const deck = pool.slice();
     let n = deck.length;
-    const draw = () => {
+    const draw2 = () => {
       const j = Math.floor(rng() * n);
       const c = deck[j];
       deck[j] = deck[--n];
@@ -760,8 +1073,8 @@ function rangeEquity(s, p, iterations, rng) {
     for (let k = 0; k < opps.length; k++) {
       let h = [];
       for (let tries = 0; tries < 12; tries++) {
-        const a = draw();
-        const b = draw();
+        const a = draw2();
+        const b = draw2();
         h = [a, b];
         if (tries === 11 || rng() < rangeWeight(preflopScore(a, b), invested[k])) break;
         deck[n++] = a;
@@ -770,7 +1083,7 @@ function rangeEquity(s, p, iterations, rng) {
       holes.push(h);
     }
     const board = s.board.slice();
-    while (board.length < 5) board.push(draw());
+    while (board.length < 5) board.push(draw2());
     const mine = evaluate([...me.hole, ...board]).score;
     let best = 0;
     for (const h of holes) best = Math.max(best, evaluate([...h, ...board]).score);
@@ -832,7 +1145,7 @@ function analyzeMeld(cards) {
   return null;
 }
 function createScala40Game(seed) {
-  return deal2({
+  return deal3({
     kind: "scala40",
     game: "scala40",
     numPlayers: 2,
@@ -855,7 +1168,7 @@ function createScala40Game(seed) {
     seed
   });
 }
-function deal2(s) {
+function deal3(s) {
   const handNo = s.handNo + 1;
   const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0), 2, 4);
   const n = s.numPlayers;
@@ -878,16 +1191,16 @@ function deal2(s) {
     handNo
   };
 }
-function check2(cond, msg) {
+function check3(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 var removeCards = (hand, cards) => hand.filter((c) => !cards.includes(c));
 function drawCard(s, p, from) {
-  check2(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
+  check3(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
   let stock = s.stock;
   let discard = s.discard;
   if (from === "discard") {
-    check2(discard.length > 0, "Non ci sono scarti");
+    check3(discard.length > 0, "Non ci sono scarti");
     const card = discard[discard.length - 1];
     return {
       ...s,
@@ -905,7 +1218,7 @@ function drawCard(s, p, from) {
     stock = shuffleWith(discard.slice(0, -1), s.seed + discard.length);
     discard = discard.slice(-1);
   }
-  check2(stock.length > 0, "Il mazzo \xE8 finito");
+  check3(stock.length > 0, "Il mazzo \xE8 finito");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? [...h, stock[0]] : h),
@@ -927,7 +1240,7 @@ function shuffleWith(cards, seed) {
   return a;
 }
 function undoDiscardDraw(s, p) {
-  check2(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
+  check3(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
   const card = s.mustUse;
   return {
     ...s,
@@ -938,15 +1251,15 @@ function undoDiscardDraw(s, p) {
   };
 }
 function openWith(s, p, groups) {
-  check2(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check2(!s.opened[p], "Hai gi\xE0 aperto");
+  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check3(!s.opened[p], "Hai gi\xE0 aperto");
   const all = groups.flat();
-  check2(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check3(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const infos = groups.map(analyzeMeld);
-  check2(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
+  check3(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
   const total = infos.reduce((a, m) => a + m.value, 0);
-  check2(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
-  check2(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
+  check3(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
+  check3(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
   let id = s.nextMeldId;
   const melds = [...s.melds, ...infos.map((m) => ({ id: id++, owner: p, cards: m.cards }))];
   return {
@@ -959,12 +1272,12 @@ function openWith(s, p, groups) {
   };
 }
 function layMeld(s, p, cards) {
-  check2(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check2(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check2(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check3(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check3(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const info = analyzeMeld(cards);
-  check2(info, "Combinazione non valida");
-  check2(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
+  check3(info, "Combinazione non valida");
+  check3(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? removeCards(h, cards) : h),
@@ -974,15 +1287,15 @@ function layMeld(s, p, cards) {
   };
 }
 function attachCard(s, p, card, meldId) {
-  check2(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
-  check2(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check2(s.hands[p].includes(card), "Carta non valida");
+  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
+  check3(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check3(s.hands[p].includes(card), "Carta non valida");
   const meld = s.melds.find((m) => m.id === meldId);
-  check2(meld, "Combinazione inesistente");
+  check3(meld, "Combinazione inesistente");
   const before = analyzeMeld(meld.cards);
   const attached = analyzeMeld([...meld.cards, card]);
   if (attached && attached.kind === before.kind) {
-    check2(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
+    check3(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
     return replaceMeld(s, p, meld.id, attached.cards, [card], []);
   }
   const joker = meld.cards.find(isJoker);
@@ -1003,9 +1316,9 @@ function replaceMeld(s, p, id, cards, out, back) {
   };
 }
 function discardCard(s, p, card) {
-  check2(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check2(s.hands[p].includes(card), "Carta non valida");
-  check2(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
+  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check3(s.hands[p].includes(card), "Carta non valida");
+  check3(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
   const hands = s.hands.map((h, i) => i === p ? h.filter((c) => c !== card) : h);
   const next = {
     ...s,
@@ -1028,7 +1341,7 @@ function endHand(s, closer) {
 }
 function nextScala40Hand(s) {
   if (s.phase !== "handOver") return s;
-  return deal2({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal3({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scala40Ai.ts
@@ -1272,7 +1585,7 @@ var ACCUSO_POINTS = 3;
 var scopaTeam = (player) => player % 2;
 function createScopaGame(game, seed) {
   const numPlayers = game === "scopone" ? 4 : 2;
-  return deal3({
+  return deal4({
     kind: "scopa",
     game,
     numPlayers,
@@ -1295,7 +1608,7 @@ function createScopaGame(game, seed) {
     seed
   });
 }
-function deal3(s) {
+function deal4(s) {
   const handNo = s.handNo + 1;
   const n = s.numPlayers;
   let deck;
@@ -1465,7 +1778,7 @@ function endHand2(s) {
 }
 function nextScopaHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal3({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scopaAi.ts
@@ -1670,9 +1983,9 @@ function createTrickGame(game, seed, players, goal) {
     seed,
     ...game === "briscola" && chosen > 1 ? { matchWins: chosen, handWins: new Array(teams).fill(0) } : {}
   };
-  return deal4(base);
+  return deal5(base);
 }
-function deal4(s) {
+function deal5(s) {
   const handNo = s.handNo + 1;
   const deck = newDeck(mulberry32(s.seed + handNo * 7919 + (s.redeals ?? 0) * 104729 >>> 0));
   const n = s.numPlayers;
@@ -1714,7 +2027,7 @@ function canAmmontare(s, player) {
 function ammontare(s, player) {
   if (!canAmmontare(s, player)) throw new Error("Puoi ammontare solo con al massimo 1 punto e \u2153, prima di giocare");
   const thirds = handThirds(s.hands[player]);
-  const redealt = deal4({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
+  const redealt = deal5({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
   return { ...redealt, lastAmmonto: { player, thirds } };
 }
 function findTresetteAccusi(hand, player) {
@@ -1917,7 +2230,7 @@ function isGameOver(s) {
 }
 function nextHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal5({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/trickAi.ts
@@ -2196,7 +2509,7 @@ function perdereAi(s, p, legal, level) {
 function createCardState(game, seed, players, level, goal, blackjack) {
   switch (game) {
     case "blackjack":
-      return createBlackjackGame(seed, level, blackjack);
+      return players && players > 1 ? createBlackjackTable(seed, players, level, goal) : createBlackjackGame(seed, level, blackjack);
     case "scopa":
     case "scopone":
     case "scopa-accusa":
@@ -2221,11 +2534,14 @@ function currentActor(state) {
       return state.phase === "betting" ? state.turn : -1;
     case "blackjack":
       return state.phase === "betting" || state.phase === "insurance" || state.phase === "playing" ? 0 : -1;
+    case "bjtable":
+      return state.phase === "playing" ? state.turn : -1;
   }
 }
 function needsAuto(state, isBot) {
   if (state.kind === "trick" && state.phase === "trickDone") return true;
   if (state.kind === "blackjack") return state.phase === "dealer";
+  if (state.kind === "bjtable") return blackjackTableNeedsAuto(state, isBot);
   const a = currentActor(state);
   return a >= 0 && isBot(a);
 }
@@ -2255,6 +2571,8 @@ function autoStep(state, level, rng) {
       }
     case "blackjack":
       return dealerStep(state);
+    case "bjtable":
+      return blackjackTableAuto(state);
   }
 }
 function applyMove(state, seat, m) {
@@ -2289,6 +2607,9 @@ function applyMove(state, seat, m) {
     case "blackjack":
       if (m.kind !== "blackjack") break;
       return blackjackAct(state, m.action);
+    case "bjtable":
+      if (m.kind !== "blackjack" || m.action.type === "insurance" || m.action.type === "cashOut") break;
+      return blackjackTableAct(state, seat, m.action);
   }
   throw new Error("Mossa non valida per questo gioco");
 }
@@ -2303,6 +2624,7 @@ function nextHandOf(state) {
     case "poker":
       return nextPokerHand(state);
     case "blackjack":
+    case "bjtable":
       return state;
   }
 }
@@ -2426,6 +2748,17 @@ function viewFor(state, seat) {
           winners: s.lastHand.winners.map((w) => ({ ...w, player: P(w.player) })),
           shown: s.lastHand.shown.map((x) => ({ ...x, player: P(x.player) }))
         },
+        seed: 0
+      };
+    }
+    case "bjtable": {
+      return {
+        ...state,
+        seats: rotPlayers(state.seats),
+        scores: rotPlayers(state.scores),
+        turn: state.turn < 0 ? -1 : P(state.turn),
+        shoe: hide(state.shoe),
+        dealer: state.holeHidden ? state.dealer.map((c, i) => i === 1 ? HIDDEN : c) : state.dealer,
         seed: 0
       };
     }

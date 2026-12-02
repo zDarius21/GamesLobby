@@ -50,7 +50,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |
-| 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco | fiches iniziali (fino a 50.000) e obiettivo (fino a 150.000 o nessuno) a scelta, con i limiti delle puntate che si adeguano; blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
+| 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco · online 2–4 | fiches iniziali (fino a 50.000) e obiettivo (fino a 150.000 o nessuno) a scelta, con i limiti delle puntate che si adeguano; blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
 
 In tutti i giochi di carte il punteggio si conta **a fine smazzata**: anche se qualcuno supera il punteggio
 richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
@@ -84,7 +84,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
     i 17 (il Facile evidenzia la mossa della strategia di base), Difficile con 8 mazzi e banco che chiede sul 17 soft.
 - **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il
   computer. Per Briscola, Tresette e Tresette a perdere chi crea la stanza sceglie se giocare in 2 o in 4.
-  Il Blackjack si gioca solo contro il banco. Chi esce da una partita di carte iniziata (anche col tasto indietro)
+  Il Blackjack online è un tavolo da 2 a 4 posti contro lo stesso banco: si parte da 1000 fiches e vince chi arriva
+  per primo all'obiettivo (2500, 5000 o 10000) o, dopo 30 mani, chi ne ha di più. Chi esce da una partita di carte iniziata (anche col tasto indietro)
   viene sostituito dal computer e non può più rientrare; lo stesso succede a chi chiude l'app o perde la rete per
   più di 90 secondi. Agli altri compare un avviso con il nome di chi ha abbandonato.
 - **Chat delle stanze** (carte, scacchi, giochi del giorno e Sudoku): tasto con i messaggi non letti
@@ -175,7 +176,7 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo;
    `20261207000001_room_chat.sql` aggiunge la chat delle stanze e la sostituzione col computer di chi abbandona
    una partita di carte (serve anche la nuova versione di `card-game`); `20261208000001_reflex_online.sql` aggiunge
-   l'online del Reflex tester.
+   l'online del Reflex tester; `20261209000001_blackjack_online.sql` le stanze di Blackjack (con la nuova `card-game`).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/ui/components';
 import {
@@ -37,10 +37,16 @@ const FROM_SHOE_PLAYER = { x: 150, y: -300 };
 export function BlackjackTable({
   state: s,
   onAct,
+  others,
+  waiting,
 }: {
   state: BlackjackState;
   /** Restituisce il messaggio d'errore se la mossa non è valida. */
   onAct: (a: BjAction) => string | null | Promise<string | null>;
+  /** Online: gli altri posti del tavolo, sotto l'arco. */
+  others?: ReactNode;
+  /** Online: messaggio al posto dei comandi quando non tocca a me (es. "Tocca a @marco"). */
+  waiting?: string | null;
 }) {
   const { width: screenW } = useWindowDimensions();
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +67,7 @@ export function BlackjackTable({
 
       {/* ---------- Panno: arco con le scritte ---------- */}
       <FeltArc width={Math.min(screenW, 520) - 24} hitSoft17={s.rules.hitSoft17} />
+      {others}
 
       {/* ---------- Giocatore ---------- */}
       <View className="flex-1 items-center justify-center">
@@ -82,10 +89,16 @@ export function BlackjackTable({
       </View>
 
       {/* ---------- Messaggio ---------- */}
-      <StatusText s={s} advice={advice} error={error} />
+      {waiting ? (
+        <View className="items-center py-2">
+          <AppText className="text-center text-sm font-semibold text-white/90">{error ?? waiting}</AppText>
+        </View>
+      ) : (
+        <StatusText s={s} advice={advice} error={error} />
+      )}
 
       {/* ---------- Comandi ---------- */}
-      <View className="pb-1">
+      {!waiting && <View className="pb-1">
         {s.phase === 'betting' && <BettingControls s={s} onDeal={(bet) => act({ type: 'deal', bet })} />}
         {s.phase === 'insurance' && (
           <View className="flex-row gap-2">
@@ -141,7 +154,7 @@ export function BlackjackTable({
           </View>
         )}
         {s.phase === 'dealer' && <View style={{ height: inRound ? 52 : 0 }} />}
-      </View>
+      </View>}
     </View>
   );
 }

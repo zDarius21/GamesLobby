@@ -5,7 +5,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, goalCaption, isCardGameId } from '@/features/cards/catalog';
-import { goalOptions, hasOnline, playerOptions } from '@/features/cards/engine/auto';
+import { hasOnline, onlineGoalOptions, onlinePlayerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import {
   CardInvite,
@@ -34,9 +34,9 @@ function Online({ game }: { game: CardGameId }) {
   const onlineOk = hasOnline(game);
   const { colors } = useTheme();
   const [level, setLevel] = useState<AiLevel>('medium');
-  const options = playerOptions(game);
+  const options = onlinePlayerOptions(game);
   const [seats, setSeats] = useState(options[0]);
-  const goals = goalOptions(game);
+  const goals = onlineGoalOptions(game);
   const [goal, setGoal] = useState(goals[0]?.value);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
@@ -215,7 +215,7 @@ function Online({ game }: { game: CardGameId }) {
             <SegmentedControl
               options={options.map((n) => ({
                 value: String(n),
-                label: n === 2 ? 'In 2' : game === 'tresette-perdere' ? 'In 4' : 'In 4 a coppie',
+                label: game === 'blackjack' ? `${n} posti` : n === 2 ? 'In 2' : game === 'tresette-perdere' ? 'In 4' : 'In 4 a coppie',
               }))}
               value={String(seats)}
               onChange={(v) => setSeats(Number(v))}

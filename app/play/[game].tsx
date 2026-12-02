@@ -160,9 +160,9 @@ function Play({ game }: { game: CardGameId }) {
         <Scala40Table state={state} onMove={(m) => humanMove(game, m)} />
       ) : state.kind === 'blackjack' ? (
         <BlackjackTable state={state} onAct={(a) => humanMove(game, { kind: 'blackjack', action: a })} />
-      ) : (
+      ) : state.kind === 'poker' ? (
         <PokerTable state={state} onMove={(m) => humanMove(game, m)} />
-      )}
+      ) : null /* il tavolo a più posti del Blackjack si gioca solo online */}
 
       {state.phase === 'handOver' && revealDone && <HandOverModal state={state} onNext={() => nextHand(game)} />}
       {state.phase === 'gameOver' && revealDone && (

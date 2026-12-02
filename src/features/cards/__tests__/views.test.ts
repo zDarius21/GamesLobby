@@ -14,7 +14,7 @@ describe('viste online', () => {
       for (let seat = 0; seat < s.numPlayers; seat++) {
         const v = viewFor(s, seat);
         const json = JSON.stringify(v);
-        if (v.kind === 'blackjack' || s.kind === 'blackjack') continue;
+        if (v.kind === 'blackjack' || s.kind === 'blackjack' || v.kind === 'bjtable' || s.kind === 'bjtable') continue;
         if (v.kind === 'poker') {
           expect(v.players[0].hole).toEqual(s.kind === 'poker' ? s.players[seat].hole : []);
           if (s.kind === 'poker' && s.phase === 'betting') {

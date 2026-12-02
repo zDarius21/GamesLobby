@@ -262,6 +262,8 @@ export function GameOverModal({
         ? `${info.name} · ${state.handNo} mani`
         : state.kind === 'blackjack'
           ? `${state.chips} fiches (${state.chips >= bjLimits(state).start ? '+' : ''}${state.chips - bjLimits(state).start}) · ${state.handNo} mani`
+          : state.kind === 'bjtable'
+            ? `${state.scores[0]} fiches (${state.scores[0] >= state.startChips ? '+' : ''}${state.scores[0] - state.startChips}) · ${state.handNo} mani`
         : `${info.name} · ${state.handNo} ${state.handNo === 1 ? 'smazzata' : 'smazzate'}`;
   return (
     <Sheet>
@@ -270,7 +272,7 @@ export function GameOverModal({
         <AppText variant="title">{title}</AppText>
         <AppText variant="muted">{subtitle}</AppText>
       </View>
-      {state.kind !== 'blackjack' && state.lastHand && <Breakdown state={state} names={names} />}
+      {state.kind !== 'blackjack' && state.kind !== 'bjtable' && state.lastHand && <Breakdown state={state} names={names} />}
       <View className="gap-2">
         {rematch?.note && <AppText className="text-center font-semibold">{rematch.note}</AppText>}
         {!online && <Button title="Nuova partita" icon="refresh" onPress={onNewGame} />}
