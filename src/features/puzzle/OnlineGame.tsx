@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
 import { AngleHint } from '@/features/angles/engine';
@@ -29,6 +29,7 @@ import {
   puzzleGuess,
   puzzleNextRound,
   puzzleRanking,
+  puzzleTimeout,
   rematchPuzzleRoom,
   RoundResult,
 } from './online';
@@ -39,6 +40,66 @@ const WON = '#16a34a';
 const LOST = '#dc2626';
 
 const points = (n: number) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
+
+/**
+ * Conto alla rovescia del round in corso (millisecondi rimasti, o null se il gioco non ha limite).
+ * Si basa sull'ora del server, così è uguale per tutti e non riparte riaprendo la stanza.
+ * Allo zero chiede al server di chiudere il round (una volta per round) e ricarica.
+ */
+function useRoundCountdown(state: PuzzleRoomState, mine: PuzzleRoomPlayer | undefined, playing: boolean, reload: () => Promise<void>) {
+  const limit = state.round_limit_ms ?? null;
+  const started = mine?.round_started_at ? Date.parse(mine.round_started_at) : null;
+  // differenza tra l'orologio del server e quello del telefono, calcolata a ogni lettura dello stato
+  const offset = useMemo(() => (state.server_now ? Date.parse(state.server_now) - Date.now() : 0), [state.server_now]);
+  const [now, setNow] = useState(() => Date.now());
+  const fired = useRef<string | null>(null);
+  const active = playing && limit !== null && started !== null;
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [active]);
+  const left = active ? Math.max(0, started! + limit! - (now + offset)) : null;
+  const key = `${mine?.round ?? 0}`;
+  useEffect(() => {
+    if (left !== 0 || fired.current === key) return;
+    fired.current = key;
+    puzzleTimeout(state.room.id)
+      .catch(() => {})
+      .finally(() => {
+        reload();
+      });
+  }, [left, key, state.room.id, reload]);
+  return left;
+}
+
+/** "2:05" */
+const clock = (ms: number) => {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** Pastiglia con il tempo rimasto (rossa negli ultimi 30 secondi). */
+function Countdown({ ms }: { ms: number }) {
+  const urgent = ms <= 30000;
+  return (
+    <View
+      accessibilityLabel={`Tempo rimasto ${clock(ms)}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        backgroundColor: urgent ? '#dc2626' : 'rgba(100,116,139,0.18)',
+      }}
+    >
+      <Ionicons name="timer-outline" size={15} color={urgent ? '#fff' : '#64748b'} />
+      <Text style={{ color: urgent ? '#fff' : '#64748b', fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{clock(ms)}</Text>
+    </View>
+  );
+}
 
 /** "1:23" dal tempo tra inizio e fine. */
 function duration(from: string | null, to: string | null): string {
@@ -198,7 +259,9 @@ function RoundDone({ state, me, reload }: { state: PuzzleRoomState; me: string; 
             : 'Partito troppo presto: 0 punti'
           : won
             ? `Indovinato in ${mine.attempts} ${mine.attempts === 1 ? 'tentativo' : 'tentativi'}: +${points(gained)}`
-            : 'Non indovinato: 0 punti'}
+            : lastResult?.t
+              ? 'Tempo scaduto: 0 punti'
+              : 'Non indovinato: 0 punti'}
       </AppText>
       {state.target && !reflex && <Answer game={state.room.game} target={state.target} />}
       <AppText variant="muted" className="text-center text-sm">
@@ -370,6 +433,8 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
   }, [message]);
 
   const kbMarks = keyboardMarksFrom(settled ? guesses : guesses.slice(0, -1), marks);
+  // 3 minuti per ogni parola (se il server ha la migrazione del timer)
+  const left = useRoundCountdown(state, mine, playing, reload);
 
   if (done && settled) return <FinalResults state={state} me={me} />;
 
@@ -409,8 +474,8 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
   return (
     <View className="flex-1">
       <OpponentsBar state={state} me={me} />
-      <View className="h-9 items-center justify-center">
-        <Toast message={message} />
+      <View className="h-9 flex-row items-center justify-center gap-2">
+        {message ? <Toast message={message} /> : left !== null ? <Countdown ms={left} /> : null}
       </View>
       <View className="flex-1 items-center justify-center" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
         <WordBoard

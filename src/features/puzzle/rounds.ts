@@ -15,6 +15,8 @@ export interface RoundResult {
   p: number;
   /** Riflessi: tempo di reazione in millisecondi (null = partenza anticipata). */
   m?: number | null;
+  /** Round perso per tempo scaduto. */
+  t?: boolean;
 }
 
 /** Punti di un round: indovinando al primo tentativo il massimo (quanti sono i tentativi), all'ultimo 1. */

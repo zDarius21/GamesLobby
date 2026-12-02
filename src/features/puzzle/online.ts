@@ -37,6 +37,8 @@ export interface PuzzleRoomPlayer {
   done: boolean;
   done_at: string | null;
   left: boolean;
+  /** Quando è iniziato il round in corso (migrazione 20261210000001). */
+  round_started_at?: string | null;
 }
 
 /** Un mio tentativo: parola {w, m}, bandiera {c, p}, angolo {v, h}. */
@@ -64,6 +66,10 @@ export interface PuzzleRoomState {
   rotation: number | null;
   /** Soluzioni dei round che ho già finito (tutte a sfida finita). */
   solutions: string[];
+  /** Ora del server quando è stato letto lo stato (per il conto alla rovescia). */
+  server_now?: string;
+  /** Durata massima di un round in millisecondi (null = senza limite; parola: 3 minuti). */
+  round_limit_ms?: number | null;
 }
 
 export interface PuzzleInvite {
@@ -129,11 +135,13 @@ export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: str
     };
   }
   const max = PUZZLE_MAX_GUESSES[game];
+  const timer = game === 'words' ? 'Per ogni parola hai 3 minuti: allo scadere il round è perso. ' : '';
   return {
     title: 'Online',
     body:
       `Sfida da 2 a ${PUZZLE_MAX_PLAYERS} amici in ${PUZZLE_ROUNDS} round. In ogni round tutti hanno ${PUZZLE_SAME[game]} ` +
       'e giocano ognuno per conto suo; finito un round si passa al successivo. ' +
+      timer +
       `Indovinare dà punti: ${roundPoints(max, 1, true)} al primo tentativo, uno in meno per ogni tentativo in più ` +
       `(${roundPoints(max, max, true)} all'ultimo). Vince chi fa più punti; a parità, chi finisce prima. ` +
       'Vedi i progressi degli altri senza scoprire le loro risposte.',
@@ -192,6 +200,8 @@ export const myPuzzleInvites = () => rpc<PuzzleInvite[]>('my_puzzle_invites');
 export const myPuzzleRooms = (game: PuzzleGameId) => rpc<MyPuzzleRoom[]>('my_puzzle_rooms', { p_game: game });
 export const puzzleGuess = (room: string, value: string) => rpc<void>('puzzle_guess', { p_room: room, p_value: value });
 export const puzzleNextRound = (room: string) => rpc<void>('puzzle_next_round', { p_room: room });
+/** Tempo del round scaduto: il round in corso è perso (il server controlla che sia davvero scaduto). */
+export const puzzleTimeout = (room: string) => rpc<void>('puzzle_timeout', { p_room: room });
 export const rematchPuzzleRoom = (room: string) => rpc<string>('rematch_puzzle_room', { p_room: room });
 export const getPuzzleRoom = async (room: string) => normalize(await rpc<PuzzleRoomState>('get_puzzle_room', { p_room: room }));
 
