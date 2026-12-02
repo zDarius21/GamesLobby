@@ -169,7 +169,11 @@ function DrawsBanner({ names, draws }: { names: string[]; draws: Play[] }) {
   );
 }
 
-/** La mano del giocatore: carte sovrapposte se non ci stanno. */
+/**
+ * La mano del giocatore: carte sovrapposte se non ci stanno; con tante carte (Tresette, Scopone) su due file,
+ * così si vedono intere. Tutte nello stesso contenitore: quando la mano cambia le carte scorrono al loro posto,
+ * anche da una fila all'altra.
+ */
 function MyHand({
   cards,
   playable,
@@ -181,23 +185,31 @@ function MyHand({
   onPlay: (c: Card) => void;
   selected?: Card | null;
 }) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const avail = Math.min(screenW, 520) - 32;
   const n = cards.length;
-  const w = n <= 3 ? 78 : Math.min(70, Math.max(56, avail / 5));
-  const step = n > 1 ? Math.min(w + 8, (avail - w) / (n - 1)) : 0;
+  const twoRows = n > 6;
+  const perRow = twoRows ? Math.ceil(n / 2) : n;
+  const w = twoRows
+    ? Math.round(Math.max(48, Math.min(72, avail / (perRow * 0.86 + 0.14), (screenH * 0.3 - 14) / 2 / ITALIAN_RATIO)))
+    : n <= 3
+      ? 78
+      : Math.min(70, Math.max(56, avail / 5));
+  const h = Math.round(w * ITALIAN_RATIO);
+  const step = perRow > 1 ? Math.min(w + 8, (avail - w) / (perRow - 1)) : 0;
+  const ROW_GAP = 6;
+  const height = twoRows ? h * 2 + ROW_GAP + 8 : h + 22;
   return (
-    <View className="flex-row items-end justify-center pb-1" style={{ width: avail, height: Math.round(w * ITALIAN_RATIO) + 22 }}>
+    <View style={{ width: avail, height }}>
       {cards.map((c, i) => {
         const ok = playable(c);
+        const row = twoRows && i >= perRow ? 1 : 0;
+        const inRow = row ? n - perRow : perRow;
+        const left = (avail - (w + step * (inRow - 1))) / 2 + (i - row * perRow) * step;
+        const top = twoRows ? 4 + row * (h + ROW_GAP) - (selected === c ? 4 : 0) : height - h - 4 - (selected === c ? 16 : 0);
         return (
           // le carte nuove arrivano dal mazzo (distribuzione e pesca); le altre scorrono per fare spazio
-          <FlyIn
-            key={c}
-            from={FROM_DECK_TO_HAND}
-            delay={i * 70}
-            style={{ marginLeft: i ? step - w : 0, marginBottom: selected === c ? 16 : 0 }}
-          >
+          <FlyIn key={c} from={FROM_DECK_TO_HAND} delay={i * 70} style={{ position: 'absolute', left, top }}>
             <PlayingCard
               card={c}
               width={w}
@@ -220,15 +232,17 @@ function StatusLine({ text }: { text: string }) {
 // ---------- Giochi a prese ----------
 
 /** Carte della presa sul tavolo a due: larghezza e passo (larghezza + spazio). */
-const TRICK_W = 66;
+const TRICK_W = 72;
 const TRICK_STEP = TRICK_W + 12;
 /** Tavolo a quattro: dimensioni delle carte giocate e distanza di ogni posto dal centro della croce. */
-const CROSS_W = 52;
+const CROSS_W = 56;
 const CROSS_H = Math.round(CROSS_W * ITALIAN_RATIO);
+/** Le carte dei posti laterali si infilano un po' tra quella in alto e quella in basso. */
+const CROSS_TUCK = Math.round(CROSS_H * 0.2);
 const CROSS_OFFSET: Vec[] = [
-  { x: 0, y: CROSS_H },
+  { x: 0, y: CROSS_H - CROSS_TUCK },
   { x: CROSS_W / 2 + 24, y: 0 },
-  { x: 0, y: -CROSS_H },
+  { x: 0, y: -(CROSS_H - CROSS_TUCK) },
   { x: -(CROSS_W / 2 + 24), y: 0 },
 ];
 
@@ -524,7 +538,7 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
         </View>
         <View className="items-center">
           {slot(2)}
-          <View className="flex-row gap-12">
+          <View className="flex-row gap-12" style={{ marginVertical: -CROSS_TUCK }}>
             {slot(3)}
             {slot(1)}
           </View>
@@ -582,7 +596,7 @@ export function ScopaTable({
       state.accusi?.[t] ? ` · accusi ${state.accusi[t]}` : ''
     }`;
   const accusi = state.lastAccusi ?? [];
-  const tableW = state.table.length > 8 ? 44 : 52;
+  const tableW = state.table.length > 8 ? 50 : 58;
   // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
   // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
   const played = state.hands.reduce((a, h) => a + h.length, 0) + state.stock.length;

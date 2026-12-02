@@ -102,8 +102,9 @@ export function Scala40Table({
   const handOver = state.phase === 'handOver' || state.phase === 'gameOver';
   const avail = Math.min(screenW, 520) - 32;
   const rows = hand.length > 8 ? [hand.slice(0, Math.ceil(hand.length / 2)), hand.slice(Math.ceil(hand.length / 2))] : [hand];
-  const cw = 48;
-  const maxRow = Math.max(...rows.map((r) => r.length));
+  const maxRow = Math.max(1, ...rows.map((r) => r.length));
+  // carte un po' sovrapposte (l'angolo con valore e seme resta scoperto) per farle più grandi
+  const cw = Math.round(Math.max(44, Math.min(60, avail / (maxRow * 0.78 + 0.22))));
   const step = maxRow > 1 ? Math.min(cw + 4, (avail - cw) / (maxRow - 1)) : 0;
 
   return (
@@ -150,9 +151,9 @@ export function Scala40Table({
                   delay={i * 40}
                   exitTo={MELD_OUT}
                   exitDelay={i * 25}
-                  style={{ marginLeft: i ? -14 : 0 }}
+                  style={{ marginLeft: i ? -17 : 0 }}
                 >
-                  <FrenchCard card={c} width={30} />
+                  <FrenchCard card={c} width={36} />
                 </FlyIn>
               ))}
             </Pressable>
@@ -166,7 +167,7 @@ export function Scala40Table({
               className="flex-row rounded-xl border-2 border-dashed border-amber-300 p-1"
             >
               {(analyzeMeld(g)?.cards ?? g).map((c, i) => (
-                <FrenchCard key={c} card={c} width={30} style={{ marginLeft: i ? -14 : 0 }} />
+                <FrenchCard key={c} card={c} width={36} style={{ marginLeft: i ? -17 : 0 }} />
               ))}
             </Pressable>
           ))}
@@ -179,7 +180,7 @@ export function Scala40Table({
             onPress={() => draw('stock')}
             className="items-center gap-1 active:opacity-70"
           >
-            <PlayingCard faceDown plainBack width={44} />
+            <PlayingCard faceDown plainBack width={52} />
             <AppText className="text-[11px] font-semibold text-white">Mazzo {state.stock.length}</AppText>
           </Pressable>
           <Pressable
@@ -191,10 +192,10 @@ export function Scala40Table({
             {top ? (
               // lo scarto arriva da chi l'ha buttato (il turno è appena passato all'altro)
               <FlyIn key={top} from={seatVector(state.phase === 'draw' ? (state.turn + 1) % 2 : state.turn, 2)}>
-                <FrenchCard card={top} width={44} />
+                <FrenchCard card={top} width={52} />
               </FlyIn>
             ) : (
-              <View style={{ width: 44, height: 68 }} />
+              <View style={{ width: 52, height: 81 }} />
             )}
             <AppText className="text-[11px] font-semibold text-white">Scarti</AppText>
           </Pressable>
