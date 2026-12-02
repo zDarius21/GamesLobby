@@ -1,9 +1,9 @@
 /**
- * Sfide online a round di parola, bandiera e angolo: punteggio e classifica
- * (le stesse regole delle funzioni SQL in 20261206000001_puzzle_rounds.sql).
+ * Sfide online a round di parola, bandiera, angolo e riflessi: punteggio e classifica
+ * (le stesse regole delle funzioni SQL in 20261206000001_puzzle_rounds.sql e 20261208000001_reflex_online.sql).
  */
 
-export type PuzzleGameId = 'flags' | 'words' | 'angles';
+export type PuzzleGameId = 'flags' | 'words' | 'angles' | 'reflex';
 
 /** Round di una sfida online. */
 export const PUZZLE_ROUNDS = 5;
@@ -13,6 +13,8 @@ export interface RoundResult {
   s: 'won' | 'lost';
   a: number;
   p: number;
+  /** Riflessi: tempo di reazione in millisecondi (null = partenza anticipata). */
+  m?: number | null;
 }
 
 /** Punti di un round: indovinando al primo tentativo il massimo (quanti sono i tentativi), all'ultimo 1. */

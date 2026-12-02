@@ -40,7 +40,7 @@ export interface PuzzleRoomPlayer {
 }
 
 /** Un mio tentativo: parola {w, m}, bandiera {c, p}, angolo {v, h}. */
-export type PuzzleGuess = { w: string; m: string } | { c: string; p: number } | { v: number; h: AngleHint };
+export type PuzzleGuess = { w: string; m: string } | { c: string; p: number } | { v: number; h: AngleHint } | { ms: number | null };
 
 export interface PuzzleRoomState {
   room: {
@@ -86,34 +86,48 @@ export const PUZZLE_GAME_NAMES: Record<PuzzleGameId, string> = {
   flags: 'Indovina la bandiera',
   words: 'Indovina la parola',
   angles: "Indovina l'angolo",
+  reflex: 'Reflex tester',
 };
 export const PUZZLE_MAX_GUESSES: Record<PuzzleGameId, number> = {
   flags: MAX_GUESSES,
   words: MAX_WORD_GUESSES,
   angles: MAX_ANGLE_GUESSES,
+  reflex: 1,
 };
 /** "Tutti hanno …" */
 export const PUZZLE_SAME: Record<PuzzleGameId, string> = {
   flags: 'la stessa bandiera',
   words: 'la stessa parola',
   angles: 'lo stesso angolo',
+  reflex: 'la stessa attesa prima del verde',
 };
 /** Scheda Online di ogni gioco. */
 export const PUZZLE_ONLINE_TAB = {
   flags: '/flags/online',
   words: '/words/online',
   angles: '/angles/online',
+  reflex: '/reflex/online',
 } as const satisfies Record<PuzzleGameId, string>;
 
 /** Come si scrive una soluzione: "Italia", "CANTO", "137°". */
 export function answerLabel(game: PuzzleGameId, target: string): string {
   if (game === 'flags') return countryOf(target).name;
   if (game === 'angles') return `${target}°`;
+  if (game === 'reflex') return `attesa ${(Number(target) / 1000).toFixed(1).replace('.', ',')} s`;
   return target.toUpperCase();
 }
 
 /** Regola "Online" per la pagina delle regole del gioco. */
 export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: string } {
+  if (game === 'reflex') {
+    return {
+      title: 'Online',
+      body:
+        `Sfida da 2 a ${PUZZLE_MAX_PLAYERS} amici in ${PUZZLE_ROUNDS} round. In ogni round tutti aspettano lo stesso tempo prima del verde, ` +
+        'ognuno quando vuole. Ogni round vale 1000 punti meno i millisecondi del tuo tempo (250 ms = 750 punti); partire prima ' +
+        'o metterci un secondo o più vale 0. Vince chi fa più punti; a parità, chi finisce prima. Vedi i tempi degli altri round per round.',
+    };
+  }
   const max = PUZZLE_MAX_GUESSES[game];
   return {
     title: 'Online',
@@ -126,13 +140,14 @@ export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: str
   };
 }
 
-const MIGRATION_NEEDED = "Per giocare online serve l'ultima migrazione del database (20261206000001_puzzle_rounds.sql)";
+const MIGRATION_NEEDED = "Per giocare online servono le ultime migrazioni del database (fino a 20261208000001_reflex_online.sql)";
 
 const EXTRA: Record<string, string> = {
   unknown_word: 'Parola non presente nel dizionario',
   invalid_word: 'Servono 5 lettere',
   unknown_country: 'Stato sconosciuto',
   invalid_angle: 'Scrivi un numero da 0 a 360',
+  invalid_time: 'Tempo non valido',
   already_tried: "L'hai già provato",
   round_in_progress: 'Il round è ancora in corso',
   room_not_finished: 'La partita non è ancora finita',

@@ -48,6 +48,7 @@ const PUZZLE_LOOK: Record<PuzzleGameId, { icon: McIcon; color: string }> = {
   flags: { icon: 'flag-variant', color: '#0d9488' },
   words: { icon: 'alphabetical-variant', color: '#16a34a' },
   angles: { icon: 'angle-acute', color: '#7c3aed' },
+  reflex: { icon: 'lightning-bolt', color: '#ea580c' },
 };
 
 export function LobbyInvites() {

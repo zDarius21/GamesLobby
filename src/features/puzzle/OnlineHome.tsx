@@ -179,9 +179,9 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
       <Card className="mb-4 gap-3">
         <AppText variant="heading">Crea una sfida</AppText>
         <AppText variant="muted" className="text-sm">
-          {PUZZLE_ROUNDS} round: in ognuno tutti hanno {PUZZLE_SAME[game]} e giocano ognuno per conto suo. Più in fretta
-          indovini, più punti prendi ({PUZZLE_MAX_GUESSES[game]} al primo tentativo, 1 all&apos;ultimo); vince chi ne fa di più, a
-          parità chi finisce prima. Vedi i progressi degli altri senza scoprire le loro risposte.
+          {game === 'reflex'
+            ? `${PUZZLE_ROUNDS} round: in ognuno tutti hanno ${PUZZLE_SAME[game]} e giocano quando vogliono. Ogni round vale 1000 punti meno i millisecondi del tuo tempo; partire prima vale 0. Vince chi fa più punti, a parità chi finisce prima.`
+            : `${PUZZLE_ROUNDS} round: in ognuno tutti hanno ${PUZZLE_SAME[game]} e giocano ognuno per conto suo. Più in fretta indovini, più punti prendi (${PUZZLE_MAX_GUESSES[game]} al primo tentativo, 1 all'ultimo); vince chi ne fa di più, a parità chi finisce prima. Vedi i progressi degli altri senza scoprire le loro risposte.`}
         </AppText>
         <Button title="Crea stanza" icon="add" onPress={create} loading={busy === 'create'} disabled={needUsername} />
       </Card>

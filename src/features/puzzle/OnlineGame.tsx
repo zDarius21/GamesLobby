@@ -8,6 +8,9 @@ import { AngleHint } from '@/features/angles/engine';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, FlagGame, suggest } from '@/features/flags/engine';
 import { LocationMap } from '@/features/flags/LocationMap';
+import { TryDots } from '@/features/reflex/components';
+import { formatTry, REFLEX_ROUNDS } from '@/features/reflex/engine';
+import { ReflexPad } from '@/features/reflex/ReflexPad';
 import { useMarkColors, WordBoard, WordKeyboard } from '@/features/words/components';
 import { keyboardMarksFrom, LetterMark, MAX_WORD_GUESSES, parseMarks, WORD_LENGTH } from '@/features/words/engine';
 import { useAnimFactor } from '@/ui/animationSpeed';
@@ -54,6 +57,7 @@ function proxColor(p: number): string {
 /** Progressi di un giocatore nel round in corso, senza svelare niente: colori (parole) o vicinanza (bandiere, angoli). */
 function Pattern({ game, p }: { game: PuzzleGameId; p: PuzzleRoomPlayer }) {
   const c = useMarkColors();
+  if (game === 'reflex') return <Ionicons name="hourglass-outline" size={16} color="#94a3b8" accessibilityLabel="Sta giocando il round" />;
   if (game === 'words') {
     return (
       <View style={{ gap: 1.5 }}>
@@ -121,11 +125,22 @@ export function OpponentsBar({ state, me }: { state: PuzzleRoomState; me: string
               <AppText className="text-xs font-bold">{p.score} pt</AppText>
             </View>
             <AppText variant="caption" numberOfLines={1}>
-              {p.left ? 'Ha abbandonato' : p.done ? 'Ha finito' : `Round ${p.round}/${rounds} · ${p.attempts}/${max}`}
+              {p.left
+                ? 'Ha abbandonato'
+                : p.done
+                  ? 'Ha finito'
+                  : state.room.game === 'reflex'
+                    ? `Round ${p.round}/${rounds}`
+                    : `Round ${p.round}/${rounds} · ${p.attempts}/${max}`}
             </AppText>
           </View>
           {p.left ? (
             <Ionicons name="exit-outline" size={18} color={colors.muted} />
+          ) : state.room.game === 'reflex' && !p.done && p.status !== 'playing' ? (
+            // riflessi: il tempo del round appena fatto
+            <Text style={{ fontSize: 12, fontWeight: '700', color: p.status === 'won' ? WON : LOST }}>
+              {formatTry(p.results[p.results.length - 1]?.m ?? null)}
+            </Text>
           ) : p.done ? (
             <Ionicons name="checkmark-done-circle" size={18} color={colors.muted} />
           ) : p.status === 'won' ? (
@@ -156,7 +171,9 @@ function RoundDone({ state, me, reload }: { state: PuzzleRoomState; me: string; 
   const mine = state.players.find((p) => p.user_id === me);
   if (!mine) return null;
   const won = mine.status === 'won';
-  const gained = mine.results[mine.results.length - 1]?.p ?? 0;
+  const lastResult = mine.results[mine.results.length - 1];
+  const gained = lastResult?.p ?? 0;
+  const reflex = state.room.game === 'reflex';
 
   const next = async () => {
     setBusy(true);
@@ -175,11 +192,15 @@ function RoundDone({ state, me, reload }: { state: PuzzleRoomState; me: string; 
   return (
     <View className="gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
       <AppText variant="heading" className="text-center">
-        {won
-          ? `Indovinato in ${mine.attempts} ${mine.attempts === 1 ? 'tentativo' : 'tentativi'}: +${points(gained)}`
-          : 'Non indovinato: 0 punti'}
+        {reflex
+          ? won
+            ? `${lastResult?.m} ms: +${points(gained)}`
+            : 'Partito troppo presto: 0 punti'
+          : won
+            ? `Indovinato in ${mine.attempts} ${mine.attempts === 1 ? 'tentativo' : 'tentativi'}: +${points(gained)}`
+            : 'Non indovinato: 0 punti'}
       </AppText>
-      {state.target && <Answer game={state.room.game} target={state.target} />}
+      {state.target && !reflex && <Answer game={state.room.game} target={state.target} />}
       <AppText variant="muted" className="text-center text-sm">
         Round {mine.round} di {state.room.rounds} · {points(mine.score)} in totale
       </AppText>
@@ -242,7 +263,21 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
           </View>
         ))}
       </View>
-      {state.solutions.length > 0 && (
+      {room.game === 'reflex' && mine && mine.results.length > 0 && (
+        <View className="gap-1">
+          <AppText className="font-semibold">I tuoi tempi</AppText>
+          {mine.results.map((r, i) => (
+            <View key={i} className="min-h-8 flex-row items-center gap-2">
+              <AppText variant="caption" className="w-14">
+                Round {i + 1}
+              </AppText>
+              <AppText className="flex-1 font-medium">{r.m == null ? 'Partenza anticipata' : `${r.m} ms`}</AppText>
+              <AppText variant="caption">+{r.p}</AppText>
+            </View>
+          ))}
+        </View>
+      )}
+      {room.game !== 'reflex' && state.solutions.length > 0 && (
         <View className="gap-1">
           <AppText className="font-semibold">{state.solutions.length === 1 ? 'La soluzione' : 'Le soluzioni'}</AppText>
           {state.solutions.map((s, i) => {
@@ -625,6 +660,60 @@ export function AnglesOnlineGame({ state, me, reload }: { state: PuzzleRoomState
         </View>
       ) : (
         <View className="pb-2">
+          <RoundDone state={state} me={me} reload={reload} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ---------- Reflex tester ----------
+
+export function ReflexOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mine = state.players.find((p) => p.user_id === me);
+  const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
+
+  if (done) return <FinalResults state={state} me={me} />;
+  if (state.target === null || !mine) return null;
+
+  const send = async (t: number | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await puzzleGuess(state.room.id, t === null ? 'early' : String(t));
+      await reload();
+    } catch (e) {
+      setError(puzzleErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="flex-1 gap-2">
+      <OpponentsBar state={state} me={me} />
+      <TryDots tries={mine.results.map((r) => (r.s === 'won' ? (r.m ?? null) : null))} rounds={state.room.rounds || REFLEX_ROUNDS} />
+      {error && (
+        <View className="items-center">
+          <Toast message={error} tone="error" />
+        </View>
+      )}
+      {playing ? (
+        <View className="flex-1 pb-2">
+          <ReflexPad
+            key={mine.round}
+            wait={Number(state.target)}
+            busy={busy}
+            title={`Round ${mine.round} di ${state.room.rounds}`}
+            subtitle="Tocca per iniziare: quando diventa verde, tocca più in fretta che puoi"
+            onResult={send}
+          />
+        </View>
+      ) : (
+        <View className="flex-1 justify-center pb-2">
           <RoundDone state={state} me={me} reload={reload} />
         </View>
       )}

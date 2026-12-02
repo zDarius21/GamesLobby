@@ -14,6 +14,7 @@ import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useWordStore } from '@/features/words/store';
 import { useAngleStore } from '@/features/angles/store';
+import { REFLEX_TAGLINE, REFLEX_TITLE } from '@/features/reflex/engine';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -91,6 +92,11 @@ export default function LobbyScreen() {
           href="/angles"
         />
       </View>
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Velocità
+      </AppText>
+      <GameTile name={REFLEX_TITLE} tagline={REFLEX_TAGLINE} icon="lightning-bolt" color="#ea580c" inProgress={false} href="/reflex" />
 
       <AppText variant="heading" className="mb-3 mt-8">
         Strategia

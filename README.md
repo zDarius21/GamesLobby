@@ -39,6 +39,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; a fine partita la cartina mostra dove si trova; bandiera del giorno, allenamento e sfida online a 5 round |
 | 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno, allenamento e sfida online a 5 round |
 | 📐 **Indovina l'angolo** | – | 1 · online 2–4 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno, allenamento e sfida online a 5 round |
+| ⚡ **Reflex tester** | – | 1 · online 2–4 | "Controlla ora se i riflessi li hai oltre allo specchio!": 5 round, tocca appena lo schermo diventa verde; media, record e giudizio; sfida online a 5 round con la stessa attesa per tutti |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 6 stili di pezzi e 6 scacchiere (anche in legno, marmo e pietra) |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
@@ -173,7 +174,8 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera;
    `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo;
    `20261207000001_room_chat.sql` aggiunge la chat delle stanze e la sostituzione col computer di chi abbandona
-   una partita di carte (serve anche la nuova versione di `card-game`).
+   una partita di carte (serve anche la nuova versione di `card-game`); `20261208000001_reflex_online.sql` aggiunge
+   l'online del Reflex tester.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -266,6 +268,7 @@ app/                         Schermate (Expo Router)
   flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
   words/ · words-play.tsx    Indovina la parola: menu (Gioca · Online · Statistiche · Regole) e partita
   angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Online · Statistiche · Regole) e partita
+  reflex/ · reflex-play.tsx  Reflex tester: menu (Gioca · Online · Statistiche · Regole) e prova
   puzzle-room/[id].tsx       Sfida online dei giochi del giorno (attesa, round, classifica)
   chess-room/[id].tsx        Partita a scacchi online
   play/[game].tsx            Tavolo contro il computer
@@ -281,6 +284,7 @@ src/features/
                              cartina finale (LocationMap; forme in worldShapes e riquadri in countryBoxes, generati)
   words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
   angles/                    Indovina l'angolo: regole (engine), disegno e tastierino, store
+  reflex/                    Reflex tester: regole e punti (engine), riquadro del test (ReflexPad), statistiche
   puzzle/                    Parti comuni dei giochi del giorno (data, statistiche, menu, regole) e il loro online
                              (stanze, round e punti, attesa, partita)
   game/                      Sudoku: generatore, solver "umano", regole, store, suoni di vittoria e sconfitta

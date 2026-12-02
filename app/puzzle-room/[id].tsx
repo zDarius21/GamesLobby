@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
-import { AnglesOnlineGame, FlagsOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
+import { AnglesOnlineGame, FlagsOnlineGame, ReflexOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
 import { PuzzleLobby } from '@/features/puzzle/OnlineLobby';
 import { leavePuzzleRoom, PUZZLE_GAME_NAMES, PUZZLE_ONLINE_TAB, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
@@ -77,6 +77,8 @@ export default function PuzzleRoomScreen() {
     body = <PuzzleLobby state={state} me={user.id} onLeave={leave} />;
   } else if (state.room.game === 'words') {
     body = <WordsOnlineGame state={state} me={user.id} reload={reload} />;
+  } else if (state.room.game === 'reflex') {
+    body = <ReflexOnlineGame state={state} me={user.id} reload={reload} />;
   } else if (state.room.game === 'angles') {
     body = <AnglesOnlineGame state={state} me={user.id} reload={reload} />;
   } else {
