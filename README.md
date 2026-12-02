@@ -216,6 +216,7 @@ Su Windows, con Android Studio installato (Android SDK; l'NDK indicato nello scr
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1           # crea GamesLobby.apk
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Install  # e lo installa via USB
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Clean    # rigenera tutto da zero
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
 ```
 
@@ -223,6 +224,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:
   `C:\Program Files\Java`. All'inizio lo script stampa quale usa.
 - La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei
   percorsi di Windows.
+- **Build veloci**: la cartella `android` e le compilazioni native restano in `C:\sp`. Il progetto Android si
+  rigenera da zero solo se cambiano pacchetti, `app.json` (la versione no), `app.config.js`, `plugins/`,
+  `google-services.json`, `.env` o le icone; altrimenti si ricompila solo ciò che è cambiato. Con `-Clean` si
+  rifà tutto da zero (utile se una build dà errori strani).
 - In alternativa, nel cloud: `eas build -p android --profile preview`.
 
 L'identificativo dell'app è `com.gameslobby.app` (prima era `com.sudokuplus.app`). Per Android sono due app
