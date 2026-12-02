@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { RoomChat } from '@/features/chat/RoomChat';
 import { AnglesOnlineGame, FlagsOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
 import { PuzzleLobby } from '@/features/puzzle/OnlineLobby';
 import { leavePuzzleRoom, PUZZLE_GAME_NAMES, PUZZLE_ONLINE_TAB, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
@@ -99,7 +100,7 @@ export default function PuzzleRoomScreen() {
           <AppText variant="heading">{state ? PUZZLE_GAME_NAMES[state.room.game] : 'Stanza'}</AppText>
           <AppText variant="caption">{caption}</AppText>
         </View>
-        <View className="w-12" />
+        {state ? <RoomChat kind="puzzle" roomId={state.room.id} userId={user.id} /> : <View className="w-12" />}
       </View>
       {body}
     </Screen>

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { RoomChat } from '@/features/chat/RoomChat';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import { leaveRoom, mpErrorMessage } from '@/features/multiplayer/api';
 import { Lobby } from '@/features/multiplayer/components/Lobby';
@@ -80,7 +81,7 @@ export default function RoomScreen() {
           <AppText variant="heading">{state ? MODE_LABELS[state.room.mode] : 'Stanza'}</AppText>
           {state && <AppText variant="caption">{DIFFICULTY_LABELS[state.room.difficulty]}</AppText>}
         </View>
-        <View className="w-12" />
+        {state && user ? <RoomChat kind="sudoku" roomId={state.room.id} userId={user.id} /> : <View className="w-12" />}
       </View>
       {body}
     </Screen>

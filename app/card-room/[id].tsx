@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Modal, Pressable, Share, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { RoomChat } from '@/features/chat/RoomChat';
 import { CARD_GAMES } from '@/features/cards/catalog';
 import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
 import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
@@ -21,6 +22,7 @@ import {
   chooseCardSeat,
   inviteToCardRoom,
   leaveCardRoom,
+  pingCardRoom,
   useCardRoom,
 } from '@/features/cards/online/api';
 import { useCardStore } from '@/features/cards/store';
@@ -60,6 +62,23 @@ export default function CardRoomScreen() {
     );
   }
   if (room.status === 'lobby') return <RoomLobby room={room} userId={user.id} onBack={back} onChanged={refreshRoom} />;
+  // chi ha lasciato la partita (o è sparito troppo a lungo) non rientra: al suo posto gioca il computer
+  if (room.players.find((p) => p.user_id === user.id)?.left) {
+    return (
+      <Screen>
+        <View className="flex-1 items-center justify-center gap-4">
+          <Ionicons name="exit-outline" size={44} color={colors.muted} />
+          <AppText variant="heading" className="text-center">
+            Hai lasciato questa partita
+          </AppText>
+          <AppText variant="muted" className="text-center">
+            Al tuo posto gioca il computer e non puoi più rientrare.
+          </AppText>
+          <Button title="Indietro" onPress={back} className="self-stretch" />
+        </View>
+      </Screen>
+    );
+  }
   if (!view) {
     return (
       <Screen>
@@ -136,7 +155,10 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
       <View className="h-14 flex-row items-center justify-between">
         <IconButton icon="chevron-back" label="Indietro" onPress={onBack} className="-ml-3" />
         <AppText variant="heading">{info.name} online</AppText>
-        <IconButton icon="exit-outline" label="Esci dalla stanza" onPress={leave} className="-mr-3" />
+        <View className="-mr-3 flex-row items-center">
+          <RoomChat kind="card" roomId={room.id} userId={userId} />
+          <IconButton icon="exit-outline" label="Esci dalla stanza" onPress={leave} />
+        </View>
       </View>
 
       <Card className="mb-4 items-center gap-1">
@@ -252,6 +274,74 @@ function RoomGame({
 
   // Rigioca: la nuova stanza (creata da chi preme per primo) arriva in tempo reale agli altri.
   const rematch = useRematch('card_rooms', room.id, state.phase === 'gameOver');
+
+  // ---------- Uscita: chi esce non rientra e al suo posto gioca il computer ----------
+  const over = state.phase === 'gameOver';
+  const [canExit, setCanExit] = useState(false);
+  // anche il tasto indietro di Android e il gesto per tornare indietro chiedono conferma
+  const allowExit = usePreventRemove(!over && !canExit, ({ repeat }) => confirmRef.current(repeat));
+  const confirmLeave = (then: () => void) =>
+    Alert.alert('Uscire dalla partita?', 'Al tuo posto giocherà il computer e non potrai più rientrare.', [
+      { text: 'Continua a giocare', style: 'cancel' },
+      {
+        text: 'Esci dalla partita',
+        style: 'destructive',
+        onPress: async () => {
+          await cardGameOp(room.id, 'leave').catch(() => {});
+          setCanExit(true);
+          allowExit();
+          then();
+        },
+      },
+    ]);
+  const confirmRef = useRef(confirmLeave);
+  confirmRef.current = confirmLeave;
+  const exit = () => (over ? onBack() : confirmLeave(onBack));
+
+  // "Sono ancora qui": chi chiude l'app o perde la rete per più di 90 secondi viene sostituito dal computer.
+  useEffect(() => {
+    if (over) return;
+    const ping = () => {
+      pingCardRoom(room.id).catch(() => {});
+    };
+    ping();
+    const t = setInterval(ping, 20000);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') ping();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [room.id, over]);
+  // Se la partita è ferma da un po', si chiede al server di controllare chi è sparito.
+  useEffect(() => {
+    if (over) return;
+    const t = setInterval(() => {
+      cardGameOp(room.id, 'idle').catch(() => {});
+    }, 30000);
+    return () => clearInterval(t);
+  }, [room.id, row.version, over]);
+
+  // Avviso quando qualcuno abbandona (quelli già usciti prima di entrare non si annunciano).
+  const knownLeft = useRef<Set<string> | null>(null);
+  const [leftNames, setLeftNames] = useState<string[]>([]);
+  useEffect(() => {
+    const left = room.players.filter((p) => p.left && p.user_id !== userId);
+    if (!knownLeft.current) {
+      knownLeft.current = new Set(left.map((p) => p.user_id));
+      return;
+    }
+    const fresh = left.filter((p) => !knownLeft.current!.has(p.user_id));
+    if (!fresh.length) return;
+    for (const p of fresh) knownLeft.current.add(p.user_id);
+    setLeftNames((cur) => [...cur, ...fresh.map((p) => p.username ?? 'giocatore')]);
+  }, [room.players, userId]);
+  useEffect(() => {
+    if (!leftNames.length) return;
+    const t = setTimeout(() => setLeftNames([]), 5000);
+    return () => clearTimeout(t);
+  }, [leftNames]);
   const [rematching, setRematching] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const rematchBy = rematch.id && rematch.by !== userId ? room.players.find((p) => p.user_id === rematch.by)?.username : null;
@@ -261,6 +351,8 @@ function RoomGame({
     try {
       const next = await rematchCardRoom(room.id);
       // prima si chiude il riquadro, poi si cambia schermata (su Android un Modal aperto può dare problemi)
+      setCanExit(true);
+      allowExit();
       setLeaving(true);
       setTimeout(() => router.replace({ pathname: '/card-room/[id]', params: { id: next } }), 50);
     } catch (e) {
@@ -329,18 +421,7 @@ function RoomGame({
       if (err) Alert.alert('Mossa non valida', err);
     });
 
-  const menu = () =>
-    Alert.alert('Partita online', 'Se esci, al tuo posto giocherà il computer.', [
-      { text: 'Continua a giocare', style: 'cancel' },
-      {
-        text: 'Esci dalla partita',
-        style: 'destructive',
-        onPress: async () => {
-          await cardGameOp(room.id, 'leave').catch(() => {});
-          onBack();
-        },
-      },
-    ]);
+  const menu = () => confirmLeave(onBack);
 
   const teamGame = state.scores.length !== n;
   const scoreNames = teamGame ? ['Noi', 'Loro'] : names;
@@ -349,9 +430,10 @@ function RoomGame({
     <TableShell
       title={`${info.name} online`}
       subtitle={`Codice ${room.code} · ${state.kind === 'poker' ? 'mano' : 'smazzata'} ${state.handNo}${goalLabel(state) ? ` · ${goalLabel(state)}` : ''}`}
-      onBack={onBack}
+      onBack={exit}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
+      extra={<RoomChat kind="card" roomId={room.id} userId={userId} tone="table" />}
       theme={state.kind === 'poker' ? 'casino' : 'felt'}
       scores={matchScores(state).map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
@@ -396,6 +478,27 @@ function RoomGame({
           }}
         />
       )}
+      <Modal visible={leftNames.length > 0 && !leaving} transparent animationType="fade" onRequestClose={() => setLeftNames([])}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Chiudi"
+          onPress={() => setLeftNames([])}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 28 }}
+        >
+          <View style={{ width: '100%', maxWidth: 360, alignItems: 'center', gap: 8, borderRadius: 24, backgroundColor: '#ffffff', padding: 22 }}>
+            <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fef3c7' }}>
+              <Ionicons name="exit-outline" size={28} color="#b45309" />
+            </View>
+            <Text style={{ color: '#0f172a', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>
+              {leftNames.map((n) => `@${n}`).join(', ')} {leftNames.length === 1 ? 'ha' : 'hanno'} abbandonato la partita
+            </Text>
+            <Text style={{ color: '#475569', fontSize: 14, textAlign: 'center' }}>
+              {leftNames.length === 1 ? 'Al suo posto' : 'Al loro posto'} gioca il computer.
+            </Text>
+            <Text style={{ color: '#94a3b8', fontSize: 12 }}>Tocca per chiudere</Text>
+          </View>
+        </Pressable>
+      </Modal>
     </TableShell>
   );
 }

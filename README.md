@@ -82,7 +82,11 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
     i 17 (il Facile evidenzia la mossa della strategia di base), Difficile con 8 mazzi e banco che chiede sul 17 soft.
 - **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il
   computer. Per Briscola, Tresette e Tresette a perdere chi crea la stanza sceglie se giocare in 2 o in 4.
-  Il Blackjack si gioca solo contro il banco.
+  Il Blackjack si gioca solo contro il banco. Chi esce da una partita di carte iniziata (anche col tasto indietro)
+  viene sostituito dal computer e non può più rientrare; lo stesso succede a chi chiude l'app o perde la rete per
+  più di 90 secondi. Agli altri compare un avviso con il nome di chi ha abbandonato.
+- **Chat delle stanze** (carte, scacchi, giochi del giorno e Sudoku): tasto con i messaggi non letti
+  nell'intestazione, frasi pronte da mandare con un tocco, messaggi in tempo reale.
 - **Tavolo a schermo intero** con animazioni morbide: carte lanciate dal posto di chi gioca, pescate dal mazzo,
   prese che volano verso chi le vince, carte raccolte a fine mano, carte del poker e carta coperta del banco che
   si girano.
@@ -159,7 +163,9 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    `20261204000001_invite_push.sql` aggiunge le notifiche push per gli inviti a carte e scacchi,
    `20261205000001_puzzle_online.sql` e poi `20261205000002_puzzle_data.sql` (parole e bandiere, generata da
    `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera;
-   `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo.
+   `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo;
+   `20261207000001_room_chat.sql` aggiunge la chat delle stanze e la sostituzione col computer di chi abbandona
+   una partita di carte (serve anche la nuova versione di `card-game`).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -273,6 +279,7 @@ src/features/
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
   notifications/ invites/    Notifiche push e inviti mostrati nella lobby
+  chat/                      Chat delle stanze online (tutti i giochi)
 supabase/
   migrations/                Schema SQL con Row Level Security
   functions-src/             Sorgenti delle Edge Function card-game e chess-game

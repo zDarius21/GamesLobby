@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Share, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { RoomChat } from '@/features/chat/RoomChat';
 import { ChessBoard } from '@/features/chess/components/ChessBoard';
 import { ActionButton, ChessResultModal, ChessShell, MoveList, PlayerBar, useBoardSize } from '@/features/chess/components/ChessParts';
 import {
@@ -123,7 +124,10 @@ function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId
       <View className="h-14 flex-row items-center justify-between">
         <IconButton icon="chevron-back" label="Indietro" onPress={onBack} className="-ml-3" />
         <AppText variant="heading">Scacchi online</AppText>
-        {isHost ? <IconButton icon="close-circle-outline" label="Chiudi la partita" onPress={close} className="-mr-3" /> : <View className="w-12" />}
+        <View className="-mr-3 flex-row items-center">
+          <RoomChat kind="chess" roomId={game.id} userId={userId} />
+          {isHost && <IconButton icon="close-circle-outline" label="Chiudi la partita" onPress={close} />}
+        </View>
       </View>
 
       <Card className="mb-4 items-center gap-1">
@@ -320,6 +324,7 @@ function OnlineGame({
       onBack={onBack}
       onMenu={menu}
       menuDisabled={!playing}
+      extra={<RoomChat kind="chess" roomId={game.id} userId={userId} />}
     >
       <View className="flex-1 items-center justify-center gap-1.5">
         {bar(topColor)}

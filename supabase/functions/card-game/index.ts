@@ -2483,14 +2483,21 @@ Deno.serve(async (req) => {
         break;
       }
       case "leave": {
-        await db.from("card_room_players").update({ left_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("room_id", roomId).eq("user_id", user.id);
-        await db.from("card_views").delete().eq("room_id", roomId).eq("user_id", user.id);
-        me.left_at = (/* @__PURE__ */ new Date()).toISOString();
-        const bots = [.../* @__PURE__ */ new Set([...game.bots, me.seat])];
-        next = { ...game, bots, ready: game.ready.filter((s) => s !== me.seat) };
-        if (players.every((p) => p.left_at)) {
-          await db.from("card_rooms").update({ status: "finished", finished_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);
-        }
+        if (me.left_at) return json({ ok: true });
+        next = await replaceWithBots(db, room, players, game, [me]);
+        break;
+      }
+      case "idle": {
+        if (game.state.phase === "gameOver") return json({ ok: true, idle: true });
+        const { data: seen } = await db.from("room_presence").select("user_id, last_seen").eq("room_id", roomId);
+        const lastSeen = new Map((seen ?? []).map((s) => [s.user_id, Date.parse(s.last_seen)]));
+        const since = Date.parse(room.started_at ?? (/* @__PURE__ */ new Date()).toISOString());
+        const now = Date.now();
+        const gone = players.filter(
+          (p) => !p.left_at && p.user_id !== user.id && now - (lastSeen.get(p.user_id) ?? since) > PRESENCE_TIMEOUT_MS
+        );
+        if (!gone.length) return json({ ok: true, idle: true });
+        next = await replaceWithBots(db, room, players, game, gone);
         break;
       }
       default:
@@ -2508,12 +2515,33 @@ Deno.serve(async (req) => {
     return json({ error: e.message ?? String(e) }, 500);
   }
 });
+var PRESENCE_TIMEOUT_MS = 9e4;
+async function replaceWithBots(db, room, players, game, gone) {
+  const at = (/* @__PURE__ */ new Date()).toISOString();
+  const ids = gone.map((p) => p.user_id);
+  await db.from("card_room_players").update({ left_at: at }).eq("room_id", room.id).in("user_id", ids);
+  await db.from("card_views").delete().eq("room_id", room.id).in("user_id", ids);
+  for (const p of gone) p.left_at = at;
+  const seats = gone.map((p) => p.seat);
+  const bots = [.../* @__PURE__ */ new Set([...game.bots, ...seats])];
+  const ready = game.ready.filter((s) => !seats.includes(s));
+  if (players.every((p) => p.left_at)) {
+    await db.from("card_rooms").update({ status: "finished", finished_at: at }).eq("id", room.id);
+  }
+  const humans = players.filter((p) => !p.left_at && !bots.includes(p.seat)).map((p) => p.seat);
+  if (game.state.phase === "handOver" && humans.length > 0 && humans.every((s) => ready.includes(s))) {
+    return { ...game, bots, ready: [], state: nextHandOf(game.state) };
+  }
+  return { ...game, bots, ready };
+}
 async function writeViews(db, room, players, row) {
   const n = row.state.numPlayers;
   let botNo = 0;
   const names = Array.from({ length: n }, (_, s) => {
-    const p = players.find((x) => x.seat === s && !x.left_at);
-    return p ? p.profiles?.username ?? "Giocatore" : `Bot ${++botNo}`;
+    const p = players.find((x) => x.seat === s);
+    if (p && !p.left_at) return p.profiles?.username ?? "Giocatore";
+    if (p) return `Bot (${p.profiles?.username ?? "Giocatore"})`;
+    return `Bot ${++botNo}`;
   });
   const rows = players.filter((p) => !p.left_at).map((p) => ({
     room_id: room.id,

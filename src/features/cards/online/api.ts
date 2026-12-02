@@ -57,6 +57,7 @@ const EXTRA: Record<string, string> = {
   p_goal: "Per scegliere la lunghezza della partita serve l'ultima migrazione del database (20261203000001_card_goal.sql)",
   conflict: 'Mossa arrivata in ritardo, riprova',
   unknown_op: 'Operazione non valida',
+  left_room: 'Hai abbandonato questa partita: al tuo posto gioca il computer',
 };
 
 export function cardErrorMessage(e: unknown): string {
@@ -89,12 +90,14 @@ export const getCardRoom = (room: string) => rpc<CardRoom>('get_card_room', { p_
 export const myCardInvites = () => rpc<CardInvite[]>('my_card_invites');
 export const myCardRooms = () => rpc<MyCardRoom[]>('my_card_rooms');
 /** Rigioca: crea la nuova stanza (stesso gioco, livello e posti) o entra in quella già proposta. */
+/** "Sono ancora qui" (migrazione 20261207000001): chi smette di mandarlo viene sostituito dal computer. */
+export const pingCardRoom = (room: string) => rpc<void>('ping_card_room', { p_room: room });
 export const rematchCardRoom = (room: string) => rpc<string>('rematch_card_room', { p_room: room });
 
 /** Chiama l'arbitro della partita sul server. */
 export async function cardGameOp(
   roomId: string,
-  op: 'start' | 'move' | 'step' | 'ready' | 'leave',
+  op: 'start' | 'move' | 'step' | 'ready' | 'leave' | 'idle',
   extra: { move?: CardMove; version?: number } = {},
 ): Promise<void> {
   if (!supabase) throw new Error('Supabase non configurato');
@@ -166,7 +169,10 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
       )
       .subscribe();
     // Rete di sicurezza se un evento in tempo reale va perso.
-    const poll = setInterval(refreshView, 8000);
+    const poll = setInterval(() => {
+      refreshView();
+      refreshRoom();
+    }, 8000);
     return () => {
       clearInterval(poll);
       supabase?.removeChannel(ch);

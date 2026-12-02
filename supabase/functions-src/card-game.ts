@@ -4,7 +4,8 @@
  * da `npm run build:edge`.
  *
  * Richiesta (POST, con il token dell'utente): { room_id, op, move?, version? }
- *   op = 'start' | 'move' | 'step' | 'ready' | 'leave'
+ *   op = 'start' | 'move' | 'step' | 'ready' | 'leave' | 'idle'
+ *   (idle: sostituisce col computer chi non dà segni di vita, vedi room_presence)
  */
 // @ts-ignore: import Deno
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -36,6 +37,7 @@ interface Room {
   bot_level: AiLevel;
   seats: number;
   status: 'lobby' | 'playing' | 'finished';
+  started_at?: string | null;
   /** Lunghezza della partita (migrazione 20261203000001): null = quella predefinita. */
   goal?: number | null;
 }
@@ -128,15 +130,24 @@ Deno.serve(async (req: Request) => {
         break;
       }
       case 'leave': {
-        // Chi esce durante la partita viene sostituito da un giocatore automatico.
-        await db.from('card_room_players').update({ left_at: new Date().toISOString() }).eq('room_id', roomId).eq('user_id', user.id);
-        await db.from('card_views').delete().eq('room_id', roomId).eq('user_id', user.id);
-        me.left_at = new Date().toISOString();
-        const bots = [...new Set([...game.bots, me.seat])];
-        next = { ...game, bots, ready: game.ready.filter((s) => s !== me.seat) };
-        if (players.every((p) => p.left_at)) {
-          await db.from('card_rooms').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', roomId);
-        }
+        // Chi esce durante la partita viene sostituito da un giocatore automatico e non può più rientrare.
+        if (me.left_at) return json({ ok: true });
+        next = await replaceWithBots(db, room, players, game, [me]);
+        break;
+      }
+      case 'idle': {
+        // Chiamata dagli altri quando la partita è ferma da un po': chi non dà segni di vita da più di
+        // PRESENCE_TIMEOUT_MS (app chiusa, telefono spento, rete persa) viene sostituito dal computer.
+        if (game.state.phase === 'gameOver') return json({ ok: true, idle: true });
+        const { data: seen } = await db.from('room_presence').select('user_id, last_seen').eq('room_id', roomId);
+        const lastSeen = new Map(((seen ?? []) as { user_id: string; last_seen: string }[]).map((s) => [s.user_id, Date.parse(s.last_seen)]));
+        const since = Date.parse(room.started_at ?? new Date().toISOString());
+        const now = Date.now();
+        const gone = players.filter(
+          (p) => !p.left_at && p.user_id !== user.id && now - (lastSeen.get(p.user_id) ?? since) > PRESENCE_TIMEOUT_MS,
+        );
+        if (!gone.length) return json({ ok: true, idle: true });
+        next = await replaceWithBots(db, room, players, game, gone);
         break;
       }
       default:
@@ -163,12 +174,40 @@ Deno.serve(async (req: Request) => {
   }
 });
 
+/** Dopo quanto senza segni di vita un giocatore viene sostituito dal computer. */
+const PRESENCE_TIMEOUT_MS = 90_000;
+
+/**
+ * Segna i giocatori come usciti (al loro posto gioca il computer) e toglie la loro vista della partita.
+ * Se tutti sono usciti la stanza si chiude; se si aspettava solo loro per la smazzata successiva, si riparte.
+ */
+async function replaceWithBots(db: any, room: Room, players: Player[], game: GameRow, gone: Player[]): Promise<GameRow> {
+  const at = new Date().toISOString();
+  const ids = gone.map((p) => p.user_id);
+  await db.from('card_room_players').update({ left_at: at }).eq('room_id', room.id).in('user_id', ids);
+  await db.from('card_views').delete().eq('room_id', room.id).in('user_id', ids);
+  for (const p of gone) p.left_at = at;
+  const seats = gone.map((p) => p.seat);
+  const bots = [...new Set([...game.bots, ...seats])];
+  const ready = game.ready.filter((s) => !seats.includes(s));
+  if (players.every((p) => p.left_at)) {
+    await db.from('card_rooms').update({ status: 'finished', finished_at: at }).eq('id', room.id);
+  }
+  const humans = players.filter((p) => !p.left_at && !bots.includes(p.seat)).map((p) => p.seat);
+  if (game.state.phase === 'handOver' && humans.length > 0 && humans.every((s) => ready.includes(s))) {
+    return { ...game, bots, ready: [], state: nextHandOf(game.state) };
+  }
+  return { ...game, bots, ready };
+}
+
 async function writeViews(db: any, room: Room, players: Player[], row: GameRow) {
   const n = row.state.numPlayers;
   let botNo = 0;
   const names = Array.from({ length: n }, (_, s) => {
-    const p = players.find((x) => x.seat === s && !x.left_at);
-    return p ? (p.profiles?.username ?? 'Giocatore') : `Bot ${++botNo}`;
+    const p = players.find((x) => x.seat === s);
+    if (p && !p.left_at) return p.profiles?.username ?? 'Giocatore';
+    if (p) return `Bot (${p.profiles?.username ?? 'Giocatore'})`;
+    return `Bot ${++botNo}`;
   });
   const rows = players
     .filter((p) => !p.left_at)

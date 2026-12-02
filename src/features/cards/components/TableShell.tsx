@@ -18,6 +18,7 @@ export function TableShell({
   menuDisabled,
   scores,
   theme = 'felt',
+  extra,
   children,
 }: {
   title: string;
@@ -29,6 +30,8 @@ export function TableShell({
   scores?: { label: string; value: number | string }[];
   /** `casino`: sala scura con moquette, per i giochi con un tavolo disegnato (poker). */
   theme?: 'felt' | 'casino';
+  /** Tasti in più a destra, prima del menu (es. la chat). */
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   const bg = THEMES[theme];
@@ -61,7 +64,10 @@ export function TableShell({
               {subtitle}
             </AppText>
           </View>
-          <RoundButton icon="ellipsis-horizontal" label="Opzioni partita" onPress={onMenu} disabled={menuDisabled} />
+          <View className="flex-row items-center gap-2">
+            {extra}
+            <RoundButton icon="ellipsis-horizontal" label="Opzioni partita" onPress={onMenu} disabled={menuDisabled} />
+          </View>
         </View>
 
         {scores && scores.length > 0 && (

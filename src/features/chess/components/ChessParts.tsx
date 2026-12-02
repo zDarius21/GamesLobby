@@ -17,6 +17,7 @@ export function ChessShell({
   onBack,
   onMenu,
   menuDisabled,
+  extra,
   children,
 }: {
   title: string;
@@ -24,6 +25,8 @@ export function ChessShell({
   onBack: () => void;
   onMenu: () => void;
   menuDisabled?: boolean;
+  /** Tasti in più a destra, prima del menu (es. la chat). */
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   const { colors, isDark } = useTheme();
@@ -42,7 +45,10 @@ export function ChessShell({
               {subtitle}
             </AppText>
           </View>
-          <RoundButton icon="ellipsis-horizontal" label="Opzioni partita" onPress={onMenu} disabled={menuDisabled} color={colors.text} />
+          <View className="flex-row items-center gap-2">
+            {extra}
+            <RoundButton icon="ellipsis-horizontal" label="Opzioni partita" onPress={onMenu} disabled={menuDisabled} color={colors.text} />
+          </View>
         </View>
         {children}
       </SafeAreaView>
