@@ -118,16 +118,10 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
                     accessibilityRole="button"
                     accessibilityLabel={`Invita ${f.username}`}
                     onPress={() => invite(f.user_id)}
-                    style={({ pressed }) => ({
-                      minHeight: 44,
-                      justifyContent: 'center',
-                      borderRadius: 12,
-                      paddingHorizontal: 16,
-                      backgroundColor: colors.accent,
-                      opacity: pressed ? 0.7 : 1,
-                    })}
                   >
-                    <Text style={{ color: '#fff', fontWeight: '700' }}>Invita</Text>
+                    <View style={{ minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 16, backgroundColor: colors.accent }}>
+                      <Text style={{ color: '#fff', fontWeight: '700' }}>Invita</Text>
+                    </View>
                   </Pressable>
                 )}
               </View>

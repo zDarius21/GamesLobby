@@ -41,12 +41,19 @@ interface LevelConfig {
   /** Cerca ogni mossa alla radice con finestra piena (serve per il rumore). */
   fullWidth: boolean;
   book: boolean;
+  /**
+   * In fondo alla ricerca completa gli scambi di pezzi in sospeso. Senza (livello facile) non vede
+   * le riprese: lascia pezzi in presa come un principiante.
+   */
+  quiesce: boolean;
 }
 
+// Livelli volutamente alla portata di un giocatore normale: anche il difficile calcola poche mosse
+// e ogni tanto sceglie una mossa un po' peggiore.
 export const LEVELS: Record<ChessLevel, LevelConfig> = {
-  easy: { maxDepth: 1, timeMs: 400, noise: 140, fullWidth: true, book: false },
-  medium: { maxDepth: 3, timeMs: 900, noise: 25, fullWidth: true, book: true },
-  hard: { maxDepth: 20, timeMs: 2200, noise: 0, fullWidth: false, book: true },
+  easy: { maxDepth: 1, timeMs: 300, noise: 220, fullWidth: true, book: false, quiesce: false },
+  medium: { maxDepth: 2, timeMs: 500, noise: 80, fullWidth: true, book: true, quiesce: true },
+  hard: { maxDepth: 4, timeMs: 1000, noise: 25, fullWidth: true, book: true, quiesce: true },
 };
 
 // ---------- Valutazione ----------
@@ -237,6 +244,8 @@ class Searcher {
   nodes = 0;
   deadline = 0;
   aborted = false;
+  /** Completa gli scambi in fondo alla ricerca (vedi LevelConfig.quiesce). */
+  quiesceOn = true;
 
   constructor(public pos: Position) {}
 
@@ -332,7 +341,7 @@ class Searcher {
 
     const checked = inCheck(pos);
     if (checked) depth++;
-    if (depth <= 0) return this.quiesce(alpha, beta, ply);
+    if (depth <= 0) return this.quiesceOn ? this.quiesce(alpha, beta, ply) : evaluate(pos);
 
     // Tabella delle trasposizioni.
     const slot = pos.hashLo & TT_MASK;
@@ -492,6 +501,7 @@ export async function think(
   const s = new Searcher(pos);
   s.setHistory(lo, hi);
   s.deadline = Date.now() + (opts.timeMs ?? cfg.timeMs);
+  s.quiesceOn = cfg.quiesce;
 
   let order = [...root];
   let scores: number[] = order.map(() => 0);
@@ -571,7 +581,7 @@ export async function think(
 }
 
 export const CHESS_LEVEL_TEXT: Record<ChessLevel, string> = {
-  easy: 'Guarda solo la mossa successiva e spesso sbaglia',
-  medium: 'Calcola qualche mossa avanti, ogni tanto si distrae',
-  hard: 'Calcola in profondità e punisce ogni errore',
+  easy: 'Guarda solo la mossa successiva: lascia pezzi in presa e sbaglia spesso',
+  medium: 'Pensa due mosse avanti e ogni tanto si distrae',
+  hard: 'Calcola qualche mossa in più, ma può ancora sbagliare',
 };

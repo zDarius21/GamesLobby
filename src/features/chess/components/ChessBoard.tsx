@@ -257,16 +257,19 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
                     setPromo(null);
                     if (m) onMove(m.uci);
                   }}
-                  style={({ pressed }) => ({
-                    width: sq * 1.3,
-                    height: sq * 1.3,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: pressed ? '#cbd5e1' : '#e2e8f0',
-                  })}
                 >
-                  <ChessPiece code={promoColor + p.toUpperCase()} size={sq * 1.05} />
+                  <View
+                    style={{
+                      width: sq * 1.3,
+                      height: sq * 1.3,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#e2e8f0',
+                    }}
+                  >
+                    <ChessPiece code={promoColor + p.toUpperCase()} size={sq * 1.05} />
+                  </View>
                 </Pressable>
               ))}
             </View>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ComponentProps, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -623,12 +624,12 @@ export function PokerTable({
 
       {myTurn &&
         (raising ? (
-          <View className="gap-2 pb-1">
+          <View className="gap-2.5 pb-1">
             <View className="flex-row items-center gap-2">
               <PokerButton label="−" color="#334155" square onPress={() => setAmount((a) => clamp(a - s.bigBlind))} />
               <View className="flex-1 items-center">
-                <AppText className="text-2xl font-bold tabular-nums text-white">{amount}</AppText>
-                <AppText className="text-xs text-white/80">{amount >= maxTo ? 'All-in' : 'Rilancia a'}</AppText>
+                <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{amount}</Text>
+                <Text style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13 }}>{amount >= maxTo ? 'All-in' : 'Rilancia a'}</Text>
               </View>
               <PokerButton label="+" color="#334155" square onPress={() => setAmount((a) => clamp(a + s.bigBlind))} />
             </View>
@@ -639,25 +640,28 @@ export function PokerTable({
               <PokerButton label="All-in" color="rgba(0,0,0,0.35)" small onPress={() => setAmount(maxTo)} />
             </View>
             <View className="flex-row gap-2">
-              <PokerButton label="Annulla" color="#475569" onPress={() => setRaising(false)} />
+              <PokerButton label="Annulla" icon="arrow-back" color="#475569" onPress={() => setRaising(false)} />
               <PokerButton
-                label={amount >= maxTo ? `All-in ${amount}` : `Rilancia a ${amount}`}
+                label={amount >= maxTo ? 'All-in' : 'Rilancia'}
+                sub={amount >= maxTo ? String(amount) : `a ${amount}`}
+                icon="trending-up"
                 color="#b45309"
                 onPress={() => run({ type: 'raise', to: amount })}
               />
             </View>
           </View>
         ) : (
-          <View className="flex-row gap-2 pb-1">
-            <PokerButton label="Lascia" color="#b91c1c" onPress={() => run({ type: 'fold' })} />
+          <View className="flex-row gap-2.5 pb-1">
+            <PokerButton label="Lascia" icon="close" color="#b91c1c" onPress={() => run({ type: 'fold' })} />
             <PokerButton
               label={call > 0 ? (call >= me.chips ? 'All-in' : 'Vedi') : 'Passa'}
               sub={call > 0 ? String(Math.min(call, me.chips)) : undefined}
+              icon={call > 0 ? 'checkmark' : 'hand-right-outline'}
               color="#1d4ed8"
               onPress={() => run(call > 0 ? { type: 'call' } : { type: 'check' })}
             />
             {maxTo > s.currentBet && (
-              <PokerButton label={s.currentBet ? 'Rilancia' : 'Punta'} color="#b45309" onPress={startRaise} />
+              <PokerButton label={s.currentBet ? 'Rilancia' : 'Punta'} icon="trending-up" color="#b45309" onPress={startRaise} />
             )}
           </View>
         ))}
@@ -665,7 +669,10 @@ export function PokerTable({
   );
 }
 
-/** Pulsante del poker: alto abbastanza per il dito, la scritta si rimpicciolisce se non ci sta. */
+/**
+ * Pulsante del poker: grande, colorato, con icona; si abbassa un attimo quando lo premi.
+ * (Lo stile sta sul riquadro interno: con NativeWind lo stile "a funzione" del Pressable viene ignorato.)
+ */
 function PokerButton({
   label,
   sub,
@@ -673,6 +680,7 @@ function PokerButton({
   onPress,
   small,
   square,
+  icon,
 }: {
   label: string;
   sub?: string;
@@ -680,39 +688,52 @@ function PokerButton({
   onPress: () => void;
   small?: boolean;
   square?: boolean;
+  icon?: ComponentProps<typeof Ionicons>['name'];
 }) {
+  const scale = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const height = square ? 60 : small ? 48 : 64;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={sub ? `${label} ${sub}` : label}
       onPress={onPress}
-      style={({ pressed }) => ({
-        flex: square ? undefined : 1,
-        width: square ? 56 : undefined,
-        minHeight: small ? 44 : 56,
-        borderRadius: 16,
-        backgroundColor: color,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.18)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 6,
-        opacity: pressed ? 0.8 : 1,
-      })}
+      onPressIn={() => (scale.value = withTiming(0.94, { duration: 70 }))}
+      onPressOut={() => (scale.value = withTiming(1, { duration: 120 }))}
+      style={square ? { width: 64 } : { flex: 1 }}
     >
-      <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-        style={{ color: '#fff', fontWeight: '800', fontSize: square ? 26 : small ? 15 : 17 }}
+      <Animated.View
+        style={[
+          {
+            height,
+            borderRadius: 18,
+            backgroundColor: color,
+            borderWidth: 1.5,
+            borderColor: 'rgba(255,255,255,0.22)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 8,
+          },
+          anim,
+        ]}
       >
-        {label}
-      </Text>
-      {sub && (
-        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700', fontSize: 13 }}>
-          {sub}
-        </Text>
-      )}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {icon && <Ionicons name={icon} size={small ? 18 : 22} color="#fff" />}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ color: '#fff', fontWeight: '800', fontSize: square ? 30 : small ? 16 : 19, flexShrink: 1 }}
+          >
+            {label}
+          </Text>
+        </View>
+        {sub && (
+          <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,0.9)', fontWeight: '700', fontSize: 14 }}>
+            {sub}
+          </Text>
+        )}
+      </Animated.View>
     </Pressable>
   );
 }

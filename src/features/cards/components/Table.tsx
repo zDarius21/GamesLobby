@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
@@ -106,19 +106,22 @@ function LastCaptureButton({
           disabled={!items}
           onPress={() => setOpen(true)}
           hitSlop={8}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            borderRadius: 999,
-            backgroundColor: 'rgba(0,0,0,0.3)',
-            paddingHorizontal: 12,
-            paddingVertical: 6,
-            opacity: !items ? 0.4 : pressed ? 0.7 : 1,
-          })}
         >
-          <Ionicons name="eye-outline" size={16} color="#fff" />
-          <AppText className="text-xs font-semibold text-white">Ultima presa</AppText>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              borderRadius: 999,
+              backgroundColor: 'rgba(0,0,0,0.3)',
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              opacity: items ? 1 : 0.4,
+            }}
+          >
+            <Ionicons name="eye-outline" size={16} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Ultima presa</Text>
+          </View>
         </Pressable>
       </View>
       <Modal visible={open && !!items} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
