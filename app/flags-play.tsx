@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, Share, TextInput, useWindowDimensions, View } from 'react-native';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
+import { LocationMap } from '@/features/flags/LocationMap';
 import { countryOf, findCountry, FlagMode, MAX_GUESSES, shareText, suggest } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
@@ -133,6 +134,13 @@ export default function FlagsPlayScreen() {
               {game.status === 'won' ? `Era ${target.name}!` : `Era ${target.name}`}
             </AppText>
           </View>
+          {/* dove si trova lo stato, con i puntini di quelli provati */}
+          <LocationMap
+            code={target.code}
+            guesses={game.guesses}
+            width={Math.min(screenW, 520) - 64}
+            height={Math.round((Math.min(screenW, 520) - 64) * 0.6)}
+          />
           <AppText variant="muted" className="text-center">
             {game.status === 'won'
               ? `Indovinata in ${game.guesses.length} ${game.guesses.length === 1 ? 'tentativo' : 'tentativi'}.`

@@ -31,7 +31,7 @@ export default function FlagsRulesScreen() {
     <PuzzleRulesScreen
       title={FLAGS_TITLE}
       rules={RULES}
-      credits="Immagini delle bandiere: flagcdn.com (pubblico dominio). Coordinate: Google, countries.csv (CC BY 4.0)."
+      credits="Immagini delle bandiere: flagcdn.com (pubblico dominio). Coordinate: Google, countries.csv (CC BY 4.0). Cartina: Natural Earth (pubblico dominio)."
     />
   );
 }

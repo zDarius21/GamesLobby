@@ -7,6 +7,7 @@ import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/compone
 import { AngleHint } from '@/features/angles/engine';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, FlagGame, suggest } from '@/features/flags/engine';
+import { LocationMap } from '@/features/flags/LocationMap';
 import { useMarkColors, WordBoard, WordKeyboard } from '@/features/words/components';
 import { keyboardMarksFrom, LetterMark, MAX_WORD_GUESSES, parseMarks, WORD_LENGTH } from '@/features/words/engine';
 import { useAnimFactor } from '@/ui/animationSpeed';
@@ -464,6 +465,18 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
       <View className="items-center py-2">
         <HiddenFlag key={mine?.round ?? 0} game={flagGame} maxW={Math.min(screenW, 520) - 32} maxH={Math.min(200, screenH * 0.24)} />
       </View>
+      {/* a fine round: dove si trova lo stato */}
+      {!playing && (
+        <View className="items-center pb-1">
+          <LocationMap
+            key={`${mine?.round ?? 0}-${target}`}
+            code={target}
+            guesses={codes}
+            width={Math.min(screenW, 520) - 32}
+            height={Math.round((Math.min(screenW, 520) - 32) * 0.56)}
+          />
+        </View>
+      )}
       {playing ? (
         <View className="gap-2">
           <TextInput

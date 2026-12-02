@@ -4,8 +4,8 @@
 
 # GamesLobby
 
-**Sudoku, scacchi e i grandi classici delle carte, in un'unica app per Android (e iOS).**
-Gioca contro il computer o online con gli amici.
+**Sudoku, scacchi, i grandi classici delle carte e tre giochi "del giorno", in un'unica app per Android (e iOS).**
+Gioca contro il computer, da solo o online con gli amici.
 
 [![CI](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml/badge.svg)](https://github.com/zDarius21/GamesLobby/actions/workflows/ci.yml)
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo)
@@ -36,10 +36,10 @@ Gioca contro il computer o online con gli amici.
 | Gioco | Mazzo | Giocatori | Note |
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
-| 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; bandiera del giorno, allenamento e sfida online a 5 round |
+| 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; a fine partita la cartina mostra dove si trova; bandiera del giorno, allenamento e sfida online a 5 round |
 | 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno, allenamento e sfida online a 5 round |
 | 📐 **Indovina l'angolo** | – | 1 · online 2–4 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno, allenamento e sfida online a 5 round |
-| ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
+| ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 3 stili di pezzi e 3 scacchiere |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
@@ -48,7 +48,7 @@ Gioca contro il computer o online con gli amici.
 | 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco), ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
-| ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali |
+| ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |
 | 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco | blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
 
 In tutti i giochi di carte il punteggio si conta **a fine smazzata**: anche se qualcuno supera il punteggio
@@ -63,7 +63,14 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
   d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
   Elo e classifica. Tre stili di pezzi (Classici, Moderni, Antichi) e tre scacchiere (Legno, Torneo, Ghiaccio),
-  da scegliere nel menu degli scacchi o nel profilo.
+  da scegliere nel menu degli scacchi o nel profilo. Il computer è pensato per essere battibile: il Facile guarda
+  solo la mossa successiva e sbaglia spesso, il Medio pensa due mosse avanti e ogni tanto si distrae, il Difficile
+  calcola qualche mossa in più ma può ancora sbagliare.
+- **Giochi del giorno** (Indovina la bandiera, Indovina la parola, Indovina l'angolo): una sfida al giorno uguale per
+  tutti, allenamento senza limiti, statistiche con serie e distribuzione dei tentativi, risultato da condividere a
+  emoji. Online, sfide da 2 a 4 amici in 5 round con punti in base ai tentativi, progressi degli altri in tempo reale
+  (senza vedere le loro risposte) e classifica finale. In Indovina la bandiera, a fine round, una cartina mostra dove
+  si trova lo stato e dove erano quelli provati.
 - **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile.
   - Nei giochi a prese e nella Scopa il Difficile **simula la smazzata**: immagina più volte le carte che non vede
     (rispettando le carte uscite, i semi che un giocatore ha dimostrato di non avere, le accuse e le carte pescate
@@ -81,15 +88,21 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   si girano.
 - **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
 - **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
+- **Tavolo del poker** con panno verde e bordo imbottito, pile di fiches accanto ai giocatori, puntate davanti ai posti,
+  pulsanti grandi per le azioni e un'animazione finale che scopre le mani rimaste e mette in risalto chi vince.
 - **Mazzi Napoletane o Piacentine** a scelta.
 - **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
   a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
   vince una voce urla "Bravo Luca, wow!" a tutto volume, con vibrazioni; quando si perde in Gara online piange un
   neonato (`expo-audio`; si spengono dal profilo).
-- **Rigioca online** (Sudoku e carte): a fine partita chi preme *Rigioca* crea una nuova stanza con le stesse
-  impostazioni; gli altri vedono "@nome vuole rigiocare" e con un tocco entrano (nelle carte allo stesso posto, così
-  le coppie restano uguali). Negli scacchi c'è la rivincita a colori invertiti.
+- **Rigioca online** (Sudoku, carte e giochi del giorno): a fine partita chi preme *Rigioca* crea una nuova stanza
+  con le stesse impostazioni; gli altri vedono "@nome vuole rigiocare" e con un tocco entrano (nelle carte allo stesso
+  posto, così le coppie restano uguali). Negli scacchi c'è la rivincita a colori invertiti.
+- **Durata della partita** nelle stanze di carte: Briscola secca, 2 su 3 o 3 su 5; Tresette e Tresette a perdere ai
+  21 o ai 31.
+- **Notifiche push** quando arriva un invito a giocare (Sudoku, carte, scacchi, giochi del giorno) o una richiesta di
+  amicizia; toccandole si apre direttamente la schermata giusta.
 
 ## Come funziona l'online
 
@@ -116,6 +129,11 @@ leggibile dai due giocatori ma la scrive solo il server, che valida ogni mossa c
 (partono dopo la prima mossa di entrambi) e a fine partita aggiorna l'Elo con la funzione SQL `apply_chess_result`,
 eseguibile solo dal server.
 
+L'online dei **giochi del giorno** usa solo funzioni SQL (`puzzle_guess`, `puzzle_next_round`…), senza Edge Function:
+le soluzioni dei 5 round le sceglie il server, che controlla ogni tentativo e calcola punti e classifica. Agli altri
+arrivano solo i progressi (colori delle lettere, vicinanza), mai le risposte; la parola da indovinare resta sul server
+finché il round non è finito.
+
 ## Avvio rapido
 
 Requisiti: Node 20+.
@@ -130,7 +148,7 @@ Senza file `.env` l'app parte in **modalità ospite**: tutti i giochi contro il 
 
 ## Configurare Supabase
 
-Serve per account, Sudoku online, classifiche, carte e scacchi online.
+Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorno online, notifiche push.
 
 1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito).
 2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
@@ -184,8 +202,8 @@ solo senza notifiche.
 5. Ricompila l'app. Al primo accesso chiede il permesso per le notifiche.
 
 Con l'app aperta le notifiche non compaiono (inviti e richieste si vedono già nell'app, in tempo reale).
-Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte o
-degli scacchi (con l'invito da accettare), oppure gli amici.
+Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte, degli
+scacchi o del gioco del giorno (con l'invito da accettare), oppure gli amici.
 </details>
 
 > Dopo ogni modifica ai motori dei giochi rigenera le funzioni con `npm run build:edge` e ripubblicale
@@ -226,9 +244,10 @@ app/                         Schermate (Expo Router)
   cards/[game]/              Menu di ogni gioco di carte (Gioca · Online · Statistiche · Regole)
   chess/                     Menu degli scacchi (Gioca · Online · Statistiche · Regole)
   chess-play.tsx             Scacchiera contro il computer
-  flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Statistiche · Regole) e partita
-  words/ · words-play.tsx    Indovina la parola: menu (Gioca · Statistiche · Regole) e partita
-  angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Statistiche · Regole) e partita
+  flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
+  words/ · words-play.tsx    Indovina la parola: menu (Gioca · Online · Statistiche · Regole) e partita
+  angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Online · Statistiche · Regole) e partita
+  puzzle-room/[id].tsx       Sfida online dei giochi del giorno (attesa, round, classifica)
   chess-room/[id].tsx        Partita a scacchi online
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
@@ -239,26 +258,34 @@ src/features/
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
-  flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store
+  flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store,
+                             cartina finale (LocationMap, riquadri degli stati in countryBoxes, generato)
   words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
   angles/                    Indovina l'angolo: regole (engine), disegno e tastierino, store
-  puzzle/                    Parti comuni dei giochi con sfida del giorno (data, statistiche, menu, regole)
-  game/                      Sudoku: generatore, solver "umano", regole, store
+  puzzle/                    Parti comuni dei giochi del giorno (data, statistiche, menu, regole) e il loro online
+                             (stanze, round e punti, attesa, partita)
+  game/                      Sudoku: generatore, solver "umano", regole, store, suoni di vittoria e sconfitta
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
+  notifications/ invites/    Notifiche push e inviti mostrati nella lobby
 supabase/
   migrations/                Schema SQL con Row Level Security
   functions-src/             Sorgenti delle Edge Function card-game e chess-game
   functions/                 Funzioni impacchettate, pronte da pubblicare
-assets/cards/                Mazzi Napoletane e Piacentine
-scripts/                     Build Android su Windows, impacchettamento delle Edge Function, download Piacentine
+assets/
+  cards/                     Mazzi Napoletane e Piacentine
+  flags/                     197 bandiere e cartina del mondo
+  sounds/                    Voce di vittoria e pianto del Sudoku
+scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
+                             dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
+                             download Piacentine, icone e banca dei Sudoku
 IOS.md                       Come compilare e installare l'app su iPhone
 ```
 
 ## Test
 
 ```bash
-npm test            # motori dei giochi, IA, viste online, Sudoku, statistiche
+npm test            # motori dei giochi, IA, viste online, Sudoku, giochi del giorno, statistiche
 npm run typecheck   # TypeScript
 ```
 
@@ -273,6 +300,10 @@ migliaia di mani giocate con la strategia di base, il cui vantaggio del banco de
 (circa 0,5%).
 Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione iniziale, Kiwipete e altre) e con partite
 tra livelli del computer, compreso il finale donna contro re portato al matto.
+Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coordinate, nomi che non si confondono,
+parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
+della bandiera a ogni errore, sugli indizi dell'angolo, sulla sfida del giorno uguale per tutti e sui punti e la
+classifica delle sfide online.
 
 ## Crediti e licenze
 
@@ -283,5 +314,12 @@ tra livelli del computer, compreso il finale donna contro re portato al matto.
 - **Carte Piacentine**: **non incluse nella repository**. La scansione di origine (Wikimedia Commons,
   *Carte_piacentine_al_completo.jpg*) riproduce un mazzo moderno il cui disegno potrebbe appartenere all'editore;
   `npm run fetch:piacentine` le scarica per uso personale.
+- **Bandiere**: immagini di [flagcdn.com](https://flagcdn.com), di pubblico dominio. Coordinate degli stati dalla
+  tabella *countries.csv* di Google (CC BY 4.0). Cartina del mondo disegnata dai confini di
+  [Natural Earth](https://www.naturalearthdata.com) (pubblico dominio).
+- **Parole**: soluzioni dalle parole più comuni nei sottotitoli italiani
+  ([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0), tentativi validi anche da
+  [napolux/paroleitaliane](https://github.com/napolux/paroleitaliane) (MIT).
+- **Suoni del Sudoku**: generati per l'app (voce sintetica e suoni sintetizzati).
 
-Dettagli in [`assets/cards/CREDITI.md`](assets/cards/CREDITI.md).
+Dettagli in [`assets/cards/CREDITI.md`](assets/cards/CREDITI.md) e [`assets/flags/CREDITI.md`](assets/flags/CREDITI.md).
