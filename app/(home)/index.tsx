@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Href, router } from 'expo-router';
 import { ComponentProps } from 'react';
-import { Pressable, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
+import { closeInProgress, useInProgressGames } from '@/features/inProgress/inProgress';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
@@ -47,6 +48,7 @@ export default function LobbyScreen() {
       </View>
 
       <LobbyInvites />
+      <InProgressBar />
 
       <AppText variant="heading" className="mb-3">
         Rompicapo
@@ -126,6 +128,57 @@ export default function LobbyScreen() {
         </View>
       ))}
     </Screen>
+  );
+}
+
+/** Partite in corso, con il tasto per chiuderle tutte. */
+function InProgressBar() {
+  const games = useInProgressGames();
+  const { colors } = useTheme();
+  if (games.length === 0) return null;
+  const dailies = games.filter((g) => g.daily).length;
+  const confirm = () =>
+    Alert.alert(
+      games.length === 1 ? 'Chiudere la partita in corso?' : `Chiudere le ${games.length} partite in corso?`,
+      games.map((g) => `• ${g.name}`).join('\n') +
+        '\n\nNon contano nelle statistiche.' +
+        (dailies ? ' Le sfide del giorno già iniziate contano invece come perse.' : ''),
+      [
+        { text: 'Annulla', style: 'cancel' },
+        { text: 'Chiudi tutte', style: 'destructive', onPress: () => closeInProgress({ daily: true }) },
+      ],
+    );
+  return (
+    <View className="mb-6 flex-row items-center gap-3 rounded-3xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
+      <Ionicons name="time-outline" size={24} color={colors.accent} />
+      <View className="flex-1">
+        <AppText className="font-semibold">
+          {games.length === 1 ? '1 partita in corso' : `${games.length} partite in corso`}
+        </AppText>
+        <AppText variant="caption" className="text-sm" numberOfLines={2}>
+          {games.map((g) => g.name).join(' · ')}
+        </AppText>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Chiudi tutte le partite in corso" onPress={confirm} hitSlop={6}>
+        {({ pressed }) => (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              borderRadius: 999,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              backgroundColor: '#dc2626',
+              opacity: pressed ? 0.75 : 1,
+            }}
+          >
+            <Ionicons name="close-circle-outline" size={18} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Chiudi tutte</Text>
+          </View>
+        )}
+      </Pressable>
+    </View>
   );
 }
 

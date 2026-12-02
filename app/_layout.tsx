@@ -1,4 +1,5 @@
 import '../global.css';
+import { useCloseLeftoversAtStartup } from '@/features/inProgress/inProgress';
 import { Stack, router, useSegments } from 'expo-router';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
@@ -22,6 +23,8 @@ function RootNavigator() {
   }, [colors.bg]);
 
   useEffect(() => startAutoSync(), []);
+  // con "Salva le partite in corso" spento, quelle rimaste aperte (app chiusa durante una partita) si chiudono
+  useCloseLeftoversAtStartup();
 
   // Dopo il primo accesso l'utente deve scegliere uno username.
   useEffect(() => {

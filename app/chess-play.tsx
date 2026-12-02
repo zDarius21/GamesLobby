@@ -17,6 +17,7 @@ import {
   uiMoves,
 } from '@/features/chess/engine/game';
 import { useChessStore } from '@/features/chess/store';
+import { useCloseOnLeave } from '@/features/inProgress/inProgress';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -29,6 +30,7 @@ export default function ChessPlayScreen() {
   const newGame = useChessStore((s) => s.newGame);
   const abandon = useChessStore((s) => s.abandon);
   const cancel = useChessStore((s) => s.cancel);
+  useCloseOnLeave(() => useChessStore.getState().cancel());
   const { profile } = useAuth();
   const size = useBoardSize();
   const [flipped, setFlipped] = useState<boolean | null>(null);

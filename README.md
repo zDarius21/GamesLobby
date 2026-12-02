@@ -95,6 +95,9 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Tavolo del poker** con panno verde e bordo imbottito, pile di fiches accanto ai giocatori, puntate davanti ai posti,
   pulsanti grandi per le azioni e un'animazione finale che scopre le mani rimaste e mette in risalto chi vince.
 - **Mazzi Napoletane o Piacentine** a scelta.
+- **Partite in corso**: nella lobby un riquadro le elenca e le chiude tutte con un tocco (senza contarle; le sfide
+  del giorno già iniziate contano come perse). Nel profilo *Salva le partite in corso* si può spegnere: uscendo da
+  una partita la si chiude e la volta dopo si ricomincia da capo (le sfide del giorno restano).
 - **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
   a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
 - Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
@@ -279,6 +282,7 @@ src/features/
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
   notifications/ invites/    Notifiche push e inviti mostrati nella lobby
+  inProgress/                Partite in corso: elenco, chiusura di tutte, preferenza «Salva le partite in corso»
   chat/                      Chat delle stanze online (tutti i giochi)
 supabase/
   migrations/                Schema SQL con Row Level Security

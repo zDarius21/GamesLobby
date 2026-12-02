@@ -9,6 +9,7 @@ import { Toolbar } from '@/features/game/components/Toolbar';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import { useGameTimer } from '@/features/game/hooks/useGameTimer';
 import { useGameStore } from '@/features/game/store/gameStore';
+import { useCloseOnLeave } from '@/features/inProgress/inProgress';
 import { formatTime } from '@/lib/format';
 import { AppText, IconButton, Screen } from '@/ui/components';
 
@@ -18,6 +19,7 @@ export default function PlayScreen() {
   const setPaused = useGameStore((s) => s.setPaused);
   const newGame = useGameStore((s) => s.newGame);
   const cancelGame = useGameStore((s) => s.cancelGame);
+  useCloseOnLeave(() => useGameStore.getState().cancelGame());
   useGameTimer();
   const checkBadges = useBadgeCheck();
   const isWon = session?.status === 'won';

@@ -12,6 +12,7 @@ import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
+import { useCloseOnLeave } from '@/features/inProgress/inProgress';
 import { goalLabel, matchScores } from '@/features/cards/engine/auto';
 import { useAnimFactor } from '@/ui/animationSpeed';
 
@@ -33,6 +34,7 @@ function Play({ game }: { game: CardGameId }) {
   const newGame = useCardStore((s) => s.newGame);
   const abandon = useCardStore((s) => s.abandon);
   const cancel = useCardStore((s) => s.cancel);
+  useCloseOnLeave(() => useCardStore.getState().cancel(game));
   const state = session?.state;
   const animF = useAnimFactor();
   // poker: il riepilogo della mano aspetta che si siano girate le carte

@@ -5,6 +5,7 @@ import { Alert, Share, useWindowDimensions, View } from 'react-native';
 import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
 import { angleShareText, hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
 import { useAngleStore } from '@/features/angles/store';
+import { discardFree, useCloseOnLeave } from '@/features/inProgress/inProgress';
 import { PuzzleMode } from '@/features/puzzle/stats';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
@@ -14,6 +15,10 @@ const safe = (p: Promise<void>) => p.catch(() => {});
 export default function AnglesPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
+  // allenamento: con "Salva le partite in corso" spento si chiude uscendo (le sfide del giorno restano)
+  useCloseOnLeave(() => {
+    if (mode === 'free') discardFree(useAngleStore);
+  });
   const game = useAngleStore((s) => s.games[mode]);
   const openDaily = useAngleStore((s) => s.openDaily);
   const newFree = useAngleStore((s) => s.newFree);

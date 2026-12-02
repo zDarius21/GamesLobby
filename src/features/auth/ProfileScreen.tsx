@@ -9,6 +9,7 @@ import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useJumpscarePrefs } from '@/features/game/jumpscare';
+import { closeInProgress, listInProgress, useInProgressPrefs } from '@/features/inProgress/inProgress';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
 import { ThemePreference, useTheme } from '@/ui/theme';
@@ -152,6 +153,11 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
       />
 
       <AppText variant="heading" className="mb-3 mt-8">
+        Partite
+      </AppText>
+      <KeepGamesRow />
+
+      <AppText variant="heading" className="mb-3 mt-8">
         Sudoku
       </AppText>
       <JumpscareRow />
@@ -170,6 +176,46 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         <Button title="Esci" variant="danger" icon="log-out-outline" onPress={confirmSignOut} className="mt-8" />
       )}
     </Screen>
+  );
+}
+
+/** "Salva le partite in corso": spento, uscendo da una partita la si chiude (e non resta "In corso"). */
+function KeepGamesRow() {
+  const keep = useInProgressPrefs((p) => p.keep);
+  const setKeep = useInProgressPrefs((p) => p.setKeep);
+  const toggle = (value: boolean) => {
+    if (value) return setKeep(true);
+    const open = listInProgress().filter((g) => !g.daily);
+    if (open.length === 0) return setKeep(false);
+    Alert.alert(
+      open.length === 1 ? 'Chiudere la partita in corso?' : `Chiudere le ${open.length} partite in corso?`,
+      `${open.map((g) => `• ${g.name}`).join('\n')}\n\nNon contano nelle statistiche.`,
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Chiudi e disattiva',
+          style: 'destructive',
+          onPress: () => {
+            setKeep(false);
+            closeInProgress({ daily: false });
+          },
+        },
+      ],
+    );
+  };
+  return (
+    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
+      <Ionicons name="time-outline" size={22} color="#6366f1" />
+      <View className="flex-1">
+        <AppText className="font-semibold">Salva le partite in corso</AppText>
+        <AppText variant="caption" className="text-sm">
+          {keep
+            ? 'Se esci da una partita la ritrovi dopo, segnata «In corso»'
+            : 'Uscendo da una partita (Sudoku, scacchi, carte, allenamenti) la chiudi e la prossima volta ricominci da capo. Le sfide del giorno restano finché non le finisci'}
+        </AppText>
+      </View>
+      <Switch value={keep} onValueChange={toggle} accessibilityLabel="Salva le partite in corso" />
+    </View>
   );
 }
 
