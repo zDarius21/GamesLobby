@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
+import { AngleHint } from '@/features/angles/engine';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
-import { countryOf, findCountry, FlagGame, MAX_GUESSES, suggest } from '@/features/flags/engine';
+import { countryOf, findCountry, FlagGame, suggest } from '@/features/flags/engine';
 import { useMarkColors, WordBoard, WordKeyboard } from '@/features/words/components';
 import { keyboardMarksFrom, LetterMark, MAX_WORD_GUESSES, parseMarks, WORD_LENGTH } from '@/features/words/engine';
 import { useAnimFactor } from '@/ui/animationSpeed';
@@ -12,10 +14,27 @@ import { Avatar } from '@/ui/Avatar';
 import { AppText, Button } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
 import { useTheme } from '@/ui/theme';
-import { PuzzleRoomPlayer, PuzzleRoomState, puzzleErrorMessage, puzzleGuess, puzzleRanking, rematchPuzzleRoom } from './online';
+import {
+  answerLabel,
+  PUZZLE_MAX_GUESSES,
+  PUZZLE_ONLINE_TAB,
+  PuzzleGameId,
+  PuzzleRoomPlayer,
+  PuzzleRoomState,
+  puzzleErrorMessage,
+  puzzleGuess,
+  puzzleNextRound,
+  puzzleRanking,
+  rematchPuzzleRoom,
+  RoundResult,
+} from './online';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 const REVEAL_MS = (WORD_LENGTH - 1) * 260 + 400;
+const WON = '#16a34a';
+const LOST = '#dc2626';
+
+const points = (n: number) => `${n} ${n === 1 ? 'punto' : 'punti'}`;
 
 /** "1:23" dal tempo tra inizio e fine. */
 function duration(from: string | null, to: string | null): string {
@@ -25,14 +44,14 @@ function duration(from: string | null, to: string | null): string {
 }
 
 function proxColor(p: number): string {
-  if (p >= 100) return '#16a34a';
+  if (p >= 100) return WON;
   if (p >= 90) return '#d97706';
   if (p >= 70) return '#f59e0b';
   return '#64748b';
 }
 
-/** Progressi di un giocatore, senza svelare niente: colori dei tentativi (parole) o vicinanza (bandiere). */
-function Pattern({ game, p }: { game: 'flags' | 'words'; p: PuzzleRoomPlayer }) {
+/** Progressi di un giocatore nel round in corso, senza svelare niente: colori (parole) o vicinanza (bandiere, angoli). */
+function Pattern({ game, p }: { game: PuzzleGameId; p: PuzzleRoomPlayer }) {
   const c = useMarkColors();
   if (game === 'words') {
     return (
@@ -56,9 +75,37 @@ function Pattern({ game, p }: { game: 'flags' | 'words'; p: PuzzleRoomPlayer }) 
   );
 }
 
-/** Gli avversari, in alto: tentativi fatti e come stanno andando. */
+/** Un pallino per round: verde indovinato, rosso no, vuoto ancora da giocare. */
+function RoundDots({ results, rounds }: { results: RoundResult[]; rounds: number }) {
+  const { isDark } = useTheme();
+  const won = results.filter((r) => r.s === 'won').length;
+  return (
+    <View accessibilityLabel={`${won} round indovinati su ${results.length} giocati`} style={{ flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: rounds }, (_, i) => {
+        const r = results[i];
+        return (
+          <View
+            key={i}
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: 5,
+              backgroundColor: r ? (r.s === 'won' ? WON : LOST) : 'transparent',
+              borderWidth: r ? 0 : 1.5,
+              borderColor: isDark ? '#525252' : '#cbd5e1',
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** Gli avversari, in alto: punti, round in corso e come sta andando. */
 export function OpponentsBar({ state, me }: { state: PuzzleRoomState; me: string }) {
-  const max = state.room.game === 'words' ? MAX_WORD_GUESSES : MAX_GUESSES;
+  const { colors } = useTheme();
+  const max = PUZZLE_MAX_GUESSES[state.room.game];
+  const { rounds } = state.room;
   const others = state.players.filter((p) => p.user_id !== me);
   return (
     <View className="flex-row flex-wrap justify-center gap-2 pb-1">
@@ -66,34 +113,90 @@ export function OpponentsBar({ state, me }: { state: PuzzleRoomState; me: string
         <View key={p.user_id} className="min-w-[45%] flex-1 flex-row items-center gap-2 rounded-2xl bg-slate-100 px-2 py-1.5 dark:bg-neutral-900">
           <Avatar url={p.avatar_url} name={p.username ?? '?'} size={26} />
           <View className="flex-1">
-            <AppText className="text-xs font-semibold" numberOfLines={1}>
-              @{p.username}
-            </AppText>
+            <View className="flex-row items-center gap-1">
+              <AppText className="flex-1 text-xs font-semibold" numberOfLines={1}>
+                @{p.username}
+              </AppText>
+              <AppText className="text-xs font-bold">{p.score} pt</AppText>
+            </View>
             <AppText variant="caption" numberOfLines={1}>
-              {p.left
-                ? 'Ha abbandonato'
-                : p.status === 'won'
-                  ? `Indovinato in ${p.attempts}`
-                  : p.status === 'lost'
-                    ? 'Non indovinato'
-                    : `${p.attempts}/${max} tentativi`}
+              {p.left ? 'Ha abbandonato' : p.done ? 'Ha finito' : `Round ${p.round}/${rounds} · ${p.attempts}/${max}`}
             </AppText>
           </View>
-          {p.status === 'won' ? <Ionicons name="checkmark-circle" size={18} color="#16a34a" /> : <Pattern game={state.room.game} p={p} />}
+          {p.left ? (
+            <Ionicons name="exit-outline" size={18} color={colors.muted} />
+          ) : p.done ? (
+            <Ionicons name="checkmark-done-circle" size={18} color={colors.muted} />
+          ) : p.status === 'won' ? (
+            <Ionicons name="checkmark-circle" size={18} color={WON} />
+          ) : p.status === 'lost' ? (
+            <Ionicons name="close-circle" size={18} color={LOST} />
+          ) : (
+            <Pattern game={state.room.game} p={p} />
+          )}
         </View>
       ))}
     </View>
   );
 }
 
-/** Classifica a fine sfida (o mentre gli altri finiscono), con "Rigioca". */
+function Answer({ game, target }: { game: PuzzleGameId; target: string }) {
+  return (
+    <View className="flex-row items-center justify-center gap-2">
+      {game === 'flags' && <MiniFlag code={target} width={40} height={28} />}
+      <AppText className="font-semibold">Era {answerLabel(game, target)}</AppText>
+    </View>
+  );
+}
+
+/** Fine di un round (non l'ultimo): com'è andata, i punti e il tasto per passare al successivo. */
+function RoundDone({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const mine = state.players.find((p) => p.user_id === me);
+  if (!mine) return null;
+  const won = mine.status === 'won';
+  const gained = mine.results[mine.results.length - 1]?.p ?? 0;
+
+  const next = async () => {
+    setBusy(true);
+    try {
+      await puzzleNextRound(state.room.id);
+    } catch (e) {
+      const msg = puzzleErrorMessage(e);
+      // doppio tocco: il round successivo è già partito
+      if (!msg.includes('ancora in corso')) Alert.alert('Errore', msg);
+    } finally {
+      await reload();
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
+      <AppText variant="heading" className="text-center">
+        {won
+          ? `Indovinato in ${mine.attempts} ${mine.attempts === 1 ? 'tentativo' : 'tentativi'}: +${points(gained)}`
+          : 'Non indovinato: 0 punti'}
+      </AppText>
+      {state.target && <Answer game={state.room.game} target={state.target} />}
+      <AppText variant="muted" className="text-center text-sm">
+        Round {mine.round} di {state.room.rounds} · {points(mine.score)} in totale
+      </AppText>
+      <Button title="Round successivo" icon="arrow-forward" onPress={next} loading={busy} />
+    </View>
+  );
+}
+
+/** Classifica a fine sfida (o mentre gli altri finiscono), con le soluzioni dei round e "Rigioca". */
 export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; me: string; onExit: () => void }) {
   const { room } = state;
   const [busy, setBusy] = useState(false);
   const finished = room.status === 'finished';
   const ranking = puzzleRanking(state.players);
+  const mine = state.players.find((p) => p.user_id === me);
   const byName = room.rematch_id && room.rematch_by !== me ? state.players.find((p) => p.user_id === room.rematch_by)?.username : null;
-  const winner = ranking[0]?.status === 'won' ? ranking[0] : null;
+  const top = ranking[0];
+  const winner = finished && top && !top.left && top.score > 0 ? top : null;
 
   const rematch = async () => {
     setBusy(true);
@@ -107,7 +210,6 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
     }
   };
 
-  const target = state.target;
   return (
     <View className="gap-3 rounded-3xl bg-slate-100 p-4 dark:bg-neutral-900">
       <AppText variant="heading" className="text-center">
@@ -117,36 +219,56 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
             ? winner.user_id === me
               ? 'Hai vinto la sfida!'
               : `Ha vinto @${winner.username}`
-            : 'Nessuno ha indovinato'}
+            : 'Nessuno ha fatto punti'}
       </AppText>
-      {target && (
-        <View className="flex-row items-center justify-center gap-2">
-          {room.game === 'flags' && <MiniFlag code={target} width={40} height={28} />}
-          <AppText className="font-semibold">
-            Era {room.game === 'flags' ? countryOf(target).name : target.toUpperCase()}
-          </AppText>
-        </View>
-      )}
       <View className="gap-1.5">
         {ranking.map((p, i) => (
-          <View key={p.user_id} className="min-h-11 flex-row items-center gap-2 rounded-2xl bg-white px-3 py-1.5 dark:bg-neutral-800">
-            <AppText className="w-5 font-bold">{p.status === 'won' ? i + 1 : '–'}</AppText>
-            <Avatar url={p.avatar_url} name={p.username ?? '?'} size={26} />
-            <AppText className="flex-1 font-medium" numberOfLines={1}>
-              {p.user_id === me ? 'Tu' : `@${p.username}`}
-            </AppText>
-            <AppText variant="caption">
-              {p.left
-                ? 'Abbandonato'
-                : p.status === 'won'
-                  ? `${p.attempts} ${p.attempts === 1 ? 'tentativo' : 'tentativi'} · ${duration(room.started_at, p.finished_at)}`
-                  : p.status === 'lost'
-                    ? 'Non indovinato'
-                    : 'Sta giocando…'}
-            </AppText>
+          <View key={p.user_id} className="min-h-14 flex-row items-center gap-2 rounded-2xl bg-white px-3 py-2 dark:bg-neutral-800">
+            <AppText className="w-5 font-bold">{p.left ? '–' : i + 1}</AppText>
+            <Avatar url={p.avatar_url} name={p.username ?? '?'} size={28} />
+            <View className="flex-1 gap-1">
+              <AppText className="font-medium" numberOfLines={1}>
+                {p.user_id === me ? 'Tu' : `@${p.username}`}
+              </AppText>
+              <RoundDots results={p.results} rounds={room.rounds} />
+            </View>
+            <View className="items-end">
+              <AppText className="font-bold">{points(p.score)}</AppText>
+              <AppText variant="caption">
+                {p.left ? 'Abbandonato' : p.done ? duration(room.started_at, p.done_at) : `Round ${p.round}/${room.rounds}…`}
+              </AppText>
+            </View>
           </View>
         ))}
       </View>
+      {state.solutions.length > 0 && (
+        <View className="gap-1">
+          <AppText className="font-semibold">{state.solutions.length === 1 ? 'La soluzione' : 'Le soluzioni'}</AppText>
+          {state.solutions.map((s, i) => {
+            const r = mine?.results[i];
+            return (
+              <View key={i} className="min-h-8 flex-row items-center gap-2">
+                <AppText variant="caption" className="w-14">
+                  Round {i + 1}
+                </AppText>
+                {room.game === 'flags' && <MiniFlag code={s} width={24} height={16} />}
+                <AppText className="flex-1 font-medium" numberOfLines={1}>
+                  {answerLabel(room.game, s)}
+                </AppText>
+                {r?.s === 'won' && <AppText variant="caption">+{r.p}</AppText>}
+                {r && (
+                  <Ionicons
+                    name={r.s === 'won' ? 'checkmark-circle' : 'close-circle'}
+                    size={18}
+                    color={r.s === 'won' ? WON : LOST}
+                    accessibilityLabel={r.s === 'won' ? 'Indovinato' : 'Non indovinato'}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
       {finished && byName && <AppText className="text-center font-semibold">@{byName} vuole rigiocare</AppText>}
       <View className="gap-2">
         {finished && (
@@ -163,6 +285,15 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
   );
 }
 
+/** Classifica a tutto schermo, quando ho finito tutti i round. */
+function FinalResults({ state, me }: { state: PuzzleRoomState; me: string }) {
+  return (
+    <ScrollView className="flex-1" contentContainerClassName="pb-4 pt-2">
+      <OnlineResults state={state} me={me} onExit={() => router.replace(PUZZLE_ONLINE_TAB[state.room.game])} />
+    </ScrollView>
+  );
+}
+
 // ---------- Indovina la parola ----------
 
 export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
@@ -173,14 +304,28 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
   const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
   const [boardH, setBoardH] = useState(0);
-  const [revealing, setRevealing] = useState(false);
-  const seen = useRef<number | null>(null);
 
   const rows = state.me.guesses as { w: string; m: string }[];
   const guesses = rows.map((g) => g.w);
   const marks: LetterMark[][] = useMemo(() => rows.map((g) => parseMarks(g.m)), [rows]);
   const mine = state.players.find((p) => p.user_id === me);
   const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
+  const round = mine?.round ?? 0;
+  const n = guesses.length;
+
+  // righe già girate nel round (quelle che c'erano quando si è aperta la stanza non si girano)
+  const [shown, setShown] = useState({ round, n });
+  const shownN = shown.round === round ? shown.n : 0;
+  // la riga appena valutata dal server si gira; finché non ha finito non si scrive
+  const revealing = n > shownN;
+  const settled = !revealing;
+
+  useEffect(() => {
+    if (!revealing) return;
+    const t = setTimeout(() => setShown({ round, n }), REVEAL_MS * f);
+    return () => clearTimeout(t);
+  }, [revealing, round, n, f]);
 
   useEffect(() => {
     if (!message) return;
@@ -188,26 +333,12 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
     return () => clearTimeout(t);
   }, [message]);
 
-  // la riga appena valutata dal server si gira
-  const n = guesses.length;
-  useEffect(() => {
-    if (seen.current === null || n < seen.current) {
-      seen.current = n;
-      return;
-    }
-    if (n > seen.current) {
-      seen.current = n;
-      setRevealing(true);
-      const t = setTimeout(() => setRevealing(false), REVEAL_MS * f);
-      return () => clearTimeout(t);
-    }
-  }, [n, f]);
-
-  const settled = !revealing;
   const kbMarks = keyboardMarksFrom(settled ? guesses : guesses.slice(0, -1), marks);
 
+  if (done && settled) return <FinalResults state={state} me={me} />;
+
   const onKey = async (k: string) => {
-    if (!playing || busy || revealing) return;
+    if (!playing || busy || !settled) return;
     if (k === '<<') return setCurrent('');
     if (k === '<') return setCurrent((c) => c.slice(0, -1));
     if (k === '>') {
@@ -247,6 +378,7 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
       </View>
       <View className="flex-1 items-center justify-center" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
         <WordBoard
+          key={round}
           guesses={guesses}
           marks={marks}
           current={current}
@@ -267,7 +399,7 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
         </View>
       ) : (
         <View className="pb-2 pt-2">
-          <OnlineResults state={state} me={me} onExit={() => router.replace('/words/online')} />
+          <RoundDone state={state} me={me} reload={reload} />
         </View>
       )}
     </View>
@@ -286,6 +418,7 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
   const codes = rows.map((g) => g.c);
   const mine = state.players.find((p) => p.user_id === me);
   const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
   const options = useMemo(() => suggest(text, codes, 4), [text, codes]);
   const target = state.target;
   if (!target) return null;
@@ -329,7 +462,7 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
     <View className="gap-2">
       <OpponentsBar state={state} me={me} />
       <View className="items-center py-2">
-        <HiddenFlag game={flagGame} maxW={Math.min(screenW, 520) - 32} maxH={Math.min(200, screenH * 0.24)} />
+        <HiddenFlag key={mine?.round ?? 0} game={flagGame} maxW={Math.min(screenW, 520) - 32} maxH={Math.min(200, screenH * 0.24)} />
       </View>
       {playing ? (
         <View className="gap-2">
@@ -370,8 +503,10 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
             </View>
           )}
         </View>
+      ) : done ? (
+        <OnlineResults state={state} me={me} onExit={() => router.replace(PUZZLE_ONLINE_TAB.flags)} />
       ) : (
-        <OnlineResults state={state} me={me} onExit={() => router.replace('/flags/online')} />
+        <RoundDone state={state} me={me} reload={reload} />
       )}
       <View className="gap-2 pt-1">
         {codes.map((c) => (
@@ -379,6 +514,107 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
         ))}
         {playing && <EmptyRows used={codes.length} />}
       </View>
+    </View>
+  );
+}
+
+// ---------- Indovina l'angolo ----------
+
+export function AnglesOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const [value, setValue] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [figureBox, setFigureBox] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 1800);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  const guesses = (state.me.guesses as { v: number; h: AngleHint }[]).map((g) => g.v);
+  const mine = state.players.find((p) => p.user_id === me);
+  const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
+
+  if (done) return <FinalResults state={state} me={me} />;
+  if (state.target === null) return null;
+  const angle = Number(state.target);
+
+  const onKey = async (k: string) => {
+    if (!playing || busy) return;
+    if (k === '<<') return setValue('');
+    if (k === '<') {
+      setValue((v) => v.slice(0, -1));
+      safe(Haptics.selectionAsync());
+      return;
+    }
+    if (k === '>') {
+      if (!value) return;
+      const n = Number(value);
+      if (guesses.includes(n)) {
+        setMessage("L'hai già provato");
+        safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+        return;
+      }
+      setBusy(true);
+      try {
+        await puzzleGuess(state.room.id, value);
+        setValue('');
+        safe(
+          n === angle
+            ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+            : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+        );
+        await reload();
+      } catch (e) {
+        setMessage(puzzleErrorMessage(e));
+        safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    const next = (value + k).replace(/^0+(?=\d)/, '');
+    if (next.length > 3 || Number(next) > 360) {
+      setMessage('Al massimo 360°');
+      return;
+    }
+    setValue(next);
+    safe(Haptics.selectionAsync());
+  };
+
+  // qui sopra ci sono anche gli avversari: tasti un po' più bassi che nel gioco da soli
+  const padW = Math.min(screenW - 32, 420);
+  const keyH = Math.round(Math.max(40, Math.min(52, (screenH - 700) / 4 + 44)));
+  const figure = Math.max(110, Math.min(figureBox.w, figureBox.h, 320));
+  const round = mine?.round ?? 0;
+
+  return (
+    <View className="flex-1">
+      <OpponentsBar state={state} me={me} />
+      <View
+        className="flex-1 items-center justify-center py-1"
+        onLayout={(e) => setFigureBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height - 8 })}
+      >
+        {figureBox.h > 0 && (
+          <AngleFigure key={round} angle={angle} rotation={state.rotation ?? 0} guesses={guesses} size={figure} showValue={!playing} />
+        )}
+      </View>
+      <AngleGuessRow key={round} guesses={guesses} angle={angle} />
+      {playing ? (
+        <View className="items-center gap-2 pb-2">
+          <View className="h-8 items-center justify-center">
+            <Toast message={message} tone="error" />
+          </View>
+          <DegreePad width={padW} value={value} onKey={onKey} canSend={value.length > 0 && !busy} keyHeight={keyH} />
+        </View>
+      ) : (
+        <View className="pb-2">
+          <RoundDone state={state} me={me} reload={reload} />
+        </View>
+      )}
     </View>
   );
 }

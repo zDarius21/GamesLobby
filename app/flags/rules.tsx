@@ -1,5 +1,6 @@
 import { COLOR_REVEAL, FLAGS_TITLE, MAX_GUESSES, RANDOM_REVEAL, START_BLOCK } from '@/features/flags/engine';
 import { PuzzleRulesScreen } from '@/features/puzzle/components';
+import { puzzleOnlineRule } from '@/features/puzzle/online';
 
 const RULES: { title: string; body: string }[] = [
   {
@@ -22,6 +23,7 @@ const RULES: { title: string; body: string }[] = [
     title: 'Modalità',
     body: 'Bandiera del giorno: una sola al giorno, uguale per tutti, con la serie di giorni consecutivi. Allenamento: bandiere a caso senza limiti. Arrendersi conta come partita persa.',
   },
+  puzzleOnlineRule('flags'),
 ];
 
 export default function FlagsRulesScreen() {

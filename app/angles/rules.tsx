@@ -1,5 +1,6 @@
 import { ANGLE_TITLE, MAX_ANGLE, MAX_ANGLE_GUESSES, MIN_ANGLE, TOLERANCE } from '@/features/angles/engine';
 import { PuzzleRulesScreen } from '@/features/puzzle/components';
+import { puzzleOnlineRule } from '@/features/puzzle/online';
 
 const RULES = [
   {
@@ -22,6 +23,7 @@ const RULES = [
     title: 'Modalità',
     body: 'Angolo del giorno: uno solo al giorno, uguale per tutti, con la serie di giorni consecutivi. Allenamento: angoli a caso senza limiti. Arrendersi conta come partita persa.',
   },
+  puzzleOnlineRule('angles'),
 ];
 
 export default function AnglesRulesScreen() {

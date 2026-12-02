@@ -1,27 +1,28 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { FlagsOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
+import { AnglesOnlineGame, FlagsOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
 import { PuzzleLobby } from '@/features/puzzle/OnlineLobby';
-import { leavePuzzleRoom, PUZZLE_GAME_NAMES, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
+import { leavePuzzleRoom, PUZZLE_GAME_NAMES, PUZZLE_ONLINE_TAB, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
-/** Stanza online di "Indovina la parola" o "Indovina la bandiera": sala d'attesa, partita e classifica. */
+/** Stanza online di "Indovina la parola", "Indovina la bandiera" o "Indovina l'angolo": sala d'attesa, round e classifica. */
 export default function PuzzleRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { state, error, closed, reload } = usePuzzleRoom(id);
   const { colors } = useTheme();
 
-  const onlineTab = state?.room.game === 'flags' ? '/flags/online' : '/words/online';
+  const onlineTab = PUZZLE_ONLINE_TAB[state?.room.game ?? 'words'];
   const back = () => (router.canGoBack() ? router.back() : router.replace(onlineTab));
 
   if (!user) return null;
 
   const status = state?.room.status;
   const mine = state?.players.find((p) => p.user_id === user.id);
-  const stillPlaying = status === 'playing' && mine?.status === 'playing';
+  // anche tra un round e l'altro si è ancora in gioco
+  const stillPlaying = status === 'playing' && !!mine && !mine.done;
 
   const leave = () => {
     if (!state) return back();
@@ -38,7 +39,7 @@ export default function PuzzleRoomScreen() {
       return;
     }
     if (stillPlaying) {
-      Alert.alert('Abbandonare la sfida?', 'Conterà come non indovinata.', [
+      Alert.alert('Abbandonare la sfida?', 'Il round in corso e quelli che mancano varranno zero punti.', [
         { text: 'Continua', style: 'cancel' },
         {
           text: 'Abbandona',
@@ -75,12 +76,20 @@ export default function PuzzleRoomScreen() {
     body = <PuzzleLobby state={state} me={user.id} onLeave={leave} />;
   } else if (state.room.game === 'words') {
     body = <WordsOnlineGame state={state} me={user.id} reload={reload} />;
+  } else if (state.room.game === 'angles') {
+    body = <AnglesOnlineGame state={state} me={user.id} reload={reload} />;
   } else {
     body = <FlagsOnlineGame state={state} me={user.id} reload={reload} />;
   }
 
-  // le parole occupano tutto lo schermo (tastiera in basso); sala d'attesa e bandiere scorrono
+  // parole e angoli occupano tutto lo schermo (tastiera in basso); sala d'attesa e bandiere scorrono
   const scroll = !state || state.room.status === 'lobby' || state.room.game === 'flags';
+
+  let caption = '';
+  if (state?.room.status === 'lobby') caption = 'Sala d’attesa';
+  else if (state && mine && !mine.done) {
+    caption = `Round ${mine.round} di ${state.room.rounds} · ${mine.score} ${mine.score === 1 ? 'punto' : 'punti'}`;
+  } else if (state) caption = `Sfida online · codice ${state.room.code}`;
 
   return (
     <Screen scroll={scroll} edges={['top', 'bottom', 'left', 'right']}>
@@ -88,9 +97,7 @@ export default function PuzzleRoomScreen() {
         <IconButton icon="chevron-back" label="Indietro" onPress={leave} className="-ml-3" />
         <View className="flex-1 items-center">
           <AppText variant="heading">{state ? PUZZLE_GAME_NAMES[state.room.game] : 'Stanza'}</AppText>
-          <AppText variant="caption">
-            {state?.room.status === 'lobby' ? 'Sala d’attesa' : state ? `Sfida online · codice ${state.room.code}` : ''}
-          </AppText>
+          <AppText variant="caption">{caption}</AppText>
         </View>
         <View className="w-12" />
       </View>

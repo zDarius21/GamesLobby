@@ -69,7 +69,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
           {room.code}
         </Text>
         <AppText variant="muted" className="text-center text-sm">
-          {name} · sfida: vince chi indovina con meno tentativi
+          {name} · {room.rounds} round, vince chi fa più punti
         </AppText>
         <Button title="Condividi codice" icon="share-social-outline" variant="secondary" onPress={share} className="mt-2 self-stretch" />
       </Card>

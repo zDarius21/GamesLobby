@@ -36,9 +36,9 @@ Gioca contro il computer o online con gli amici.
 | Gioco | Mazzo | Giocatori | Note |
 |---|---|---|---|
 | 🧩 **Sudoku** | – | 1 · online 2–4 | 4 difficoltà classificate per tecnica, gara e cooperativa online, badge e classifiche |
-| 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; bandiera del giorno e allenamento |
-| 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno e allenamento |
-| 📐 **Indovina l'angolo** | – | 1 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno e allenamento |
+| 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; bandiera del giorno, allenamento e sfida online a 5 round |
+| 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno, allenamento e sfida online a 5 round |
+| 📐 **Indovina l'angolo** | – | 1 · online 2–4 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno, allenamento e sfida online a 5 round |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
@@ -140,7 +140,8 @@ Serve per account, Sudoku online, classifiche, carte e scacchi online.
    scegliere la lunghezza della partita (Briscola 2 su 3, Tresette ai 31) nelle stanze di carte.
    `20261204000001_invite_push.sql` aggiunge le notifiche push per gli inviti a carte e scacchi,
    `20261205000001_puzzle_online.sql` e poi `20261205000002_puzzle_data.sql` (parole e bandiere, generata da
-   `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera.
+   `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera;
+   `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo.
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -182,6 +183,7 @@ solo senza notifiche.
    Con la build gratuita (`IOS_FREE_SIGNING=1`) le notifiche sono disattivate.
 5. Ricompila l'app. Al primo accesso chiede il permesso per le notifiche.
 
+Con l'app aperta le notifiche non compaiono (inviti e richieste si vedono già nell'app, in tempo reale).
 Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte o
 degli scacchi (con l'invito da accettare), oppure gli amici.
 </details>

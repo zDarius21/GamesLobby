@@ -15,12 +15,13 @@ import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
-// Con l'app aperta l'invito si vede comunque come banner.
+// Con l'app aperta le notifiche non si mostrano: inviti e richieste d'amicizia si vedono già nell'app,
+// in tempo reale. Arrivano solo quando l'app è chiusa o in background.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
+    shouldShowBanner: false,
+    shouldShowList: false,
+    shouldPlaySound: false,
     shouldSetBadge: false,
   }),
 });

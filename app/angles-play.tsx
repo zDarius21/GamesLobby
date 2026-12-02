@@ -1,17 +1,13 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Share, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { AngleFigure, DegreePad, hintColor } from '@/features/angles/components';
-import { angleShareText, closeness, hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
+import { Alert, Share, useWindowDimensions, View } from 'react-native';
+import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
+import { angleShareText, hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
 import { useAngleStore } from '@/features/angles/store';
 import { PuzzleMode } from '@/features/puzzle/stats';
-import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
-import { useTheme } from '@/ui/theme';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 
@@ -23,8 +19,6 @@ export default function AnglesPlayScreen() {
   const newFree = useAngleStore((s) => s.newFree);
   const guess = useAngleStore((s) => s.guess);
   const giveUp = useAngleStore((s) => s.giveUp);
-  const f = useAnimFactor();
-  const { isDark } = useTheme();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const [value, setValue] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -121,40 +115,7 @@ export default function AnglesPlayScreen() {
         )}
       </View>
 
-      {/* tentativi */}
-      <View className="my-2 flex-row justify-center gap-2">
-        {Array.from({ length: MAX_ANGLE_GUESSES }, (_, i) => {
-          const g = game.guesses[i];
-          if (g === undefined) {
-            return (
-              <View
-                key={i}
-                className="h-14 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-neutral-700"
-              >
-                <Text style={{ color: isDark ? '#737373' : '#94a3b8', fontWeight: '700' }}>{i + 1}</Text>
-              </View>
-            );
-          }
-          const h = hintFor(g, game.angle);
-          return (
-            <Animated.View
-              key={i}
-              entering={FadeIn.duration(250 * f)}
-              className="h-14 flex-1 items-center justify-center rounded-2xl"
-              style={{ backgroundColor: hintColor(h) }}
-            >
-              <View className="flex-row items-center gap-1">
-                <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{g}°</Text>
-                <Ionicons name={h === 'ok' ? 'checkmark' : h === 'up' ? 'arrow-up' : 'arrow-down'} size={18} color="#fff" />
-              </View>
-              {/* la vicinanza serve solo per i tentativi sbagliati */}
-              {h !== 'ok' && (
-                <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>{closeness(g, game.angle)}%</Text>
-              )}
-            </Animated.View>
-          );
-        })}
-      </View>
+      <AngleGuessRow guesses={game.guesses} angle={game.angle} />
 
       {playing ? (
         <View className="items-center gap-2 pb-2">

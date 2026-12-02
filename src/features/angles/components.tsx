@@ -4,7 +4,7 @@ import { KeyButton } from '@/ui/KeyButton';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { useTheme } from '@/ui/theme';
-import { AngleHint, hintFor } from './engine';
+import { AngleHint, closeness, hintFor, MAX_ANGLE_GUESSES } from './engine';
 
 const HINT_COLORS: Record<AngleHint, string> = { ok: '#16a34a', up: '#d97706', down: '#2563eb' };
 export const hintColor = (h: AngleHint) => HINT_COLORS[h];
@@ -139,6 +139,47 @@ export function AngleFigure({
           <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>{angle}°</Text>
         </Animated.View>
       )}
+    </View>
+  );
+}
+
+/** I tentativi in fila: valore, freccia (più alto / più basso) e vicinanza; le caselle vuote sono numerate. */
+export function AngleGuessRow({ guesses, angle }: { guesses: number[]; angle: number }) {
+  const f = useAnimFactor();
+  const { isDark } = useTheme();
+  return (
+    <View className="my-2 flex-row justify-center gap-2">
+      {Array.from({ length: MAX_ANGLE_GUESSES }, (_, i) => {
+        const g = guesses[i];
+        if (g === undefined) {
+          return (
+            <View
+              key={i}
+              className="h-14 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-300 dark:border-neutral-700"
+            >
+              <Text style={{ color: isDark ? '#737373' : '#94a3b8', fontWeight: '700' }}>{i + 1}</Text>
+            </View>
+          );
+        }
+        const h = hintFor(g, angle);
+        return (
+          <Animated.View
+            key={i}
+            entering={FadeIn.duration(250 * f)}
+            className="h-14 flex-1 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: hintColor(h) }}
+          >
+            <View className="flex-row items-center gap-1">
+              <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{g}°</Text>
+              <Ionicons name={h === 'ok' ? 'checkmark' : h === 'up' ? 'arrow-up' : 'arrow-down'} size={18} color="#fff" />
+            </View>
+            {/* la vicinanza serve solo per i tentativi sbagliati */}
+            {h !== 'ok' && (
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' }}>{closeness(g, angle)}%</Text>
+            )}
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }

@@ -15,12 +15,15 @@ import {
   myPuzzleRooms,
   MyPuzzleRoom,
   PUZZLE_GAME_NAMES,
+  PUZZLE_MAX_GUESSES,
+  PUZZLE_ROUNDS,
+  PUZZLE_SAME,
   PuzzleGameId,
   PuzzleInvite,
   puzzleErrorMessage,
 } from './online';
 
-/** Scheda Online di "Indovina la parola" / "Indovina la bandiera". */
+/** Scheda Online di "Indovina la parola" / "Indovina la bandiera" / "Indovina l'angolo". */
 export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
   const { user, profile, configured } = useAuth();
   const { colors } = useTheme();
@@ -67,7 +70,7 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
           <Ionicons name="people" size={36} color={colors.accent} />
           <AppText variant="heading">Sfida gli amici</AppText>
           <AppText variant="muted">
-            Fino a 4 giocatori con la stessa {game === 'words' ? 'parola' : 'bandiera'}: vince chi indovina con meno tentativi. Serve un account.
+            Fino a 4 giocatori, {PUZZLE_ROUNDS} round con {PUZZLE_SAME[game]} per tutti: vince chi fa più punti. Serve un account.
           </AppText>
           {configured && <Button title="Accedi" icon="log-in-outline" onPress={() => router.push('/login')} />}
         </Card>
@@ -109,7 +112,9 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
     <Screen scroll>
       <View className="pb-4 pt-8">
         <AppText variant="title">Online</AppText>
-        <AppText variant="caption">{name} · sfida fino a 4 giocatori</AppText>
+        <AppText variant="caption">
+          {name} · sfida fino a 4 giocatori in {PUZZLE_ROUNDS} round
+        </AppText>
       </View>
 
       {needUsername && (
@@ -174,8 +179,9 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
       <Card className="mb-4 gap-3">
         <AppText variant="heading">Crea una sfida</AppText>
         <AppText variant="muted" className="text-sm">
-          Tutti hanno la stessa {game === 'words' ? 'parola' : 'bandiera'} e giocano ognuno per conto suo: vince chi indovina con
-          meno tentativi, a parità chi ci mette meno. Vedi i progressi degli altri senza scoprire le loro risposte.
+          {PUZZLE_ROUNDS} round: in ognuno tutti hanno {PUZZLE_SAME[game]} e giocano ognuno per conto suo. Più in fretta
+          indovini, più punti prendi ({PUZZLE_MAX_GUESSES[game]} al primo tentativo, 1 all&apos;ultimo); vince chi ne fa di più, a
+          parità chi finisce prima. Vedi i progressi degli altri senza scoprire le loro risposte.
         </AppText>
         <Button title="Crea stanza" icon="add" onPress={create} loading={busy === 'create'} disabled={needUsername} />
       </Card>
