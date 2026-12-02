@@ -90,6 +90,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Tavolo a schermo intero** con animazioni morbide: carte lanciate dal posto di chi gioca, pescate dal mazzo,
   prese che volano verso chi le vince, carte raccolte a fine mano, carte del poker e carta coperta del banco che
   si girano.
+- **Tempo per tirare** nei giochi a prese e nella Scopa (anche online): 6 secondi con una barra che si accorcia,
+  poi si tira una carta a caso tra quelle valide. Si spegne dal profilo.
 - **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
 - **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
 - **Tavolo del poker** con panno verde e bordo imbottito, pile di fiches accanto ai giocatori, puntate davanti ai posti,

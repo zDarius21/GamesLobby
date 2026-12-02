@@ -27,6 +27,7 @@ import {
 } from '../engine/trick';
 import { FlyIn, FROM_DECK_TO_HAND, FROM_DECK_TO_TOP, seatVector, tiltFor, Vec } from './CardMotion';
 import { ITALIAN_RATIO, PlayingCard } from './PlayingCard';
+import { pickRandom, TurnTimer } from './TurnTimer';
 import { useAnimFactor } from '@/ui/animationSpeed';
 
 // ---------- Elementi comuni ----------
@@ -442,6 +443,16 @@ export function TrickTable({
           ))}
         </View>
       )}
+      <TurnTimer
+        turnKey={myTurn ? `${state.handNo}-${state.redeals ?? 0}-${capturedCards}-${state.trick.length}` : null}
+        onExpire={() => {
+          // tempo scaduto: si tira una carta a caso tra quelle valide (senza segnale)
+          const card = pickRandom(legal);
+          if (!card) return;
+          setArmed(null);
+          onPlay(card);
+        }}
+      />
       <MyHand
         cards={hand}
         playable={playable}
@@ -1029,6 +1040,17 @@ export function ScopaTable({
         </Animated.View>
       )}
       <StatusLine text={status} />
+      <TurnTimer
+        turnKey={myTurn ? moveKey : null}
+        onExpire={() => {
+          // tempo scaduto: carta a caso (o quella già scelta) e presa a caso tra quelle possibili
+          const card = choosing?.card ?? pickRandom(hand);
+          if (!card) return;
+          const options = choosing?.options ?? captureOptions(state.table, card, state.game === 'scopa-accusa');
+          setChoosing(null);
+          onMove({ card, take: pickRandom(options) ?? [] });
+        }}
+      />
       {choosing ? (
         <View className="w-full gap-2 pb-1">
           {choosing.options.map((opt) => (

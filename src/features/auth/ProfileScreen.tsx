@@ -7,6 +7,7 @@ import { myBadges } from '@/features/daily/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { TURN_SECONDS, useTurnTimerPrefs } from '@/features/cards/components/TurnTimer';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useJumpscarePrefs } from '@/features/game/jumpscare';
 import { closeInProgress, listInProgress, useInProgressPrefs } from '@/features/inProgress/inProgress';
@@ -166,6 +167,9 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         Carte italiane
       </AppText>
       <DeckPicker />
+      <View className="mt-3">
+        <TurnTimerRow />
+      </View>
 
       <AppText variant="heading" className="mb-3 mt-8">
         Scacchi
@@ -176,6 +180,24 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         <Button title="Esci" variant="danger" icon="log-out-outline" onPress={confirmSignOut} className="mt-8" />
       )}
     </Screen>
+  );
+}
+
+/** Tempo per tirare una carta nei giochi a prese e nella Scopa. */
+function TurnTimerRow() {
+  const enabled = useTurnTimerPrefs((p) => p.enabled);
+  const setEnabled = useTurnTimerPrefs((p) => p.setEnabled);
+  return (
+    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
+      <Ionicons name="timer-outline" size={22} color="#ef4444" />
+      <View className="flex-1">
+        <AppText className="font-semibold">Tempo per tirare: {TURN_SECONDS} secondi</AppText>
+        <AppText variant="caption" className="text-sm">
+          Briscola, 151, Tresette e Scopa: allo scadere si tira una carta a caso
+        </AppText>
+      </View>
+      <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel={`Tempo per tirare una carta: ${TURN_SECONDS} secondi`} />
+    </View>
   );
 }
 
