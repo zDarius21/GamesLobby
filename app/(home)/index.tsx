@@ -15,6 +15,7 @@ import { useFlagStore } from '@/features/flags/store';
 import { useWordStore } from '@/features/words/store';
 import { useAngleStore } from '@/features/angles/store';
 import { REFLEX_TAGLINE, REFLEX_TITLE } from '@/features/reflex/engine';
+import { UpdateBanner } from '@/features/updates/UpdateBanner';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -48,6 +49,7 @@ export default function LobbyScreen() {
         </Pressable>
       </View>
 
+      <UpdateBanner />
       <LobbyInvites />
       <InProgressBar />
 
