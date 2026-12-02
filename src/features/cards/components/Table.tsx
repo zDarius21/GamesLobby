@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { LayoutChangeEvent, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
@@ -804,7 +804,38 @@ export function ScopaTable({
   }, [moveKey]);
   const handEnd = state.phase !== 'playing' && state.table.length === 0 && state.lastTaker !== null;
   const showing = landed !== moveKey && newMove && !!lm && (lm.take.length > 0 || handEnd) && tableBefore.length > 0;
-  const shownTable = showing ? [...tableBefore.filter((c) => c !== lm!.card), lm!.card] : state.table;
+  // Presa: le carte prese si raggruppano (al posto della prima) e la carta giocata si posa sopra di loro.
+  const before = showing ? tableBefore.filter((c) => c !== lm!.card) : [];
+  const taken = showing ? before.filter((c) => lm!.take.includes(c)) : [];
+  const capturing = showing && lm!.take.length > 0 && taken.length > 0;
+  let shownTable = state.table;
+  if (capturing) {
+    const rest = before.filter((c) => !lm!.take.includes(c));
+    const first = before.findIndex((c) => lm!.take.includes(c));
+    shownTable = [...rest.slice(0, first), ...taken, ...rest.slice(first)];
+  } else if (showing) {
+    shownTable = [...before, lm!.card];
+  }
+  // posizione di ogni carta in tavola (per sapere dove posare la carta che prende)
+  const [boxes, setBoxes] = useState<Record<Card, { x: number; y: number; w: number; h: number }>>({});
+  const measure = (c: Card) => (e: LayoutChangeEvent) => {
+    const { x, y, width: w, height: h } = e.nativeEvent.layout;
+    setBoxes((b) => (b[c] && b[c].x === x && b[c].y === y && b[c].w === w && b[c].h === h ? b : { ...b, [c]: { x, y, w, h } }));
+  };
+  const takenBoxes = capturing ? taken.map((c) => boxes[c]).filter(Boolean) : [];
+  const overPos = takenBoxes.length
+    ? (() => {
+        const x0 = Math.min(...takenBoxes.map((b) => b.x));
+        const x1 = Math.max(...takenBoxes.map((b) => b.x + b.w));
+        const y0 = Math.min(...takenBoxes.map((b) => b.y));
+        const y1 = Math.max(...takenBoxes.map((b) => b.y + b.h));
+        const h = Math.round(tableW * ITALIAN_RATIO);
+        // un po' spostata in basso a destra, così sotto si vede ancora cosa prende
+        return { left: (x0 + x1) / 2 - tableW / 2 + tableW * 0.22, top: (y0 + y1) / 2 - h / 2 + h * 0.14 };
+      })()
+    : null;
+  // senza misure (capita solo al primo istante) la carta si posa in fila come prima
+  if (capturing && !overPos) shownTable = [...shownTable, lm!.card];
   const takenNow = (c: Card) => showing && (lm!.take.includes(c) || (c === lm!.card && lm!.take.length > 0));
   const exitFor = (c: Card): Vec | null =>
     !showing ? null : takenNow(c) ? seatVector(lm!.player, state.numPlayers) : handEnd ? seatVector(state.lastTaker!, state.numPlayers) : null;
@@ -866,11 +897,26 @@ export function ScopaTable({
                     from={lm && lm.card === c ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
                     exitTo={exitFor(c)}
                     exitDelay={takenNow(c) && c === lm!.card ? 40 : 0}
+                    onLayout={measure(c)}
                   >
                     <View style={{ transform: [{ rotate: `${tiltFor(c, 5)}deg` }] }}>{card}</View>
                   </FlyIn>
                 );
               })
+            )}
+            {capturing && overPos && (
+              // la carta giocata vola sopra le carte che prende, poi vanno via tutte insieme
+              <FlyIn
+                key={lm!.card}
+                from={seatVector(lm!.player, state.numPlayers)}
+                exitTo={seatVector(lm!.player, state.numPlayers)}
+                exitDelay={40}
+                style={{ position: 'absolute', left: overPos.left, top: overPos.top, zIndex: 10 }}
+              >
+                <View style={{ transform: [{ rotate: `${tiltFor(lm!.card, 5) + 6}deg` }] }}>
+                  <PlayingCard card={lm!.card} width={tableW} highlighted />
+                </View>
+              </FlyIn>
             )}
           </View>
 

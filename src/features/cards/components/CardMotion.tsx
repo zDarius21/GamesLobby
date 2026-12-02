@@ -7,7 +7,7 @@
  * - a fine mano le carte rimaste sul tavolo vengono raccolte e scivolano via (`sweepOut`).
  */
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { View, ViewStyle } from 'react-native';
+import { LayoutChangeEvent, View, ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   LinearTransition,
@@ -139,6 +139,7 @@ export function FlyIn({
   exitDelay = 0,
   collect,
   style,
+  onLayout,
 }: {
   from: Vec;
   children: ReactNode;
@@ -150,6 +151,8 @@ export function FlyIn({
   /** Uscita come presa (vince su `exitTo`). */
   collect?: { to: Vec; offset: Vec; index: number } | null;
   style?: ViewStyle;
+  /** Posizione e misure nel contenitore (per mettere altre carte sopra questa). */
+  onLayout?: (e: LayoutChangeEvent) => void;
 }) {
   const { x, y } = from;
   const f = useAnimFactor();
@@ -198,7 +201,7 @@ export function FlyIn({
   );
   const layout = useMemo(() => slide(f), [f]);
   return (
-    <Animated.View entering={entering} exiting={exiting} layout={layout} style={style}>
+    <Animated.View entering={entering} exiting={exiting} layout={layout} style={style} onLayout={onLayout}>
       {children}
     </Animated.View>
   );
