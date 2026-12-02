@@ -7,6 +7,7 @@ import { myBadges } from '@/features/daily/api';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { TablePicker } from '@/features/cards/components/TablePicker';
 import { TURN_SECONDS, useTurnTimerPrefs } from '@/features/cards/components/TurnTimer';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useJumpscarePrefs } from '@/features/game/jumpscare';
@@ -170,6 +171,11 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
       <View className="mt-3">
         <TurnTimerRow />
       </View>
+
+      <AppText variant="heading" className="mb-3 mt-8">
+        Tavolo da gioco
+      </AppText>
+      <TablePicker />
 
       <AppText variant="heading" className="mb-3 mt-8">
         Scacchi

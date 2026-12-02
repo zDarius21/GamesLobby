@@ -5,6 +5,7 @@ import { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/ui/components';
+import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
 
 /**
  * Partita a schermo intero: il tappeto verde copre tutto lo schermo e le barre di sistema
@@ -34,11 +35,13 @@ export function TableShell({
   extra?: ReactNode;
   children: ReactNode;
 }) {
-  const bg = THEMES[theme];
+  const background = useCardPrefs((p) => p.tableBackground);
+  const bg = theme === 'felt' ? (TABLE_BACKGROUNDS[background] ?? TABLE_BACKGROUNDS.verde) : THEMES[theme];
   return (
     <View style={{ flex: 1, backgroundColor: bg.base }}>
       <StatusBar hidden />
       <NavigationBar hidden />
+      {'grain' in bg && bg.grain && <WoodGrain />}
       {/* luce al centro del tavolo, per dare profondità al panno */}
       <View
         pointerEvents="none"
@@ -90,6 +93,24 @@ export function TableShell({
 
         <View className="flex-1 items-center">{children}</View>
       </SafeAreaView>
+    </View>
+  );
+}
+
+/** Venature del legno: strisce orizzontali appena più chiare o più scure. */
+function WoodGrain() {
+  const bands = [0.06, -0.08, 0.04, -0.05, 0.09, -0.04, 0.05, -0.09, 0.03, -0.06, 0.07, -0.05, 0.04, -0.07];
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+      {bands.map((o, i) => (
+        <View
+          key={i}
+          style={{
+            flex: i % 3 === 0 ? 1.6 : 1,
+            backgroundColor: o > 0 ? `rgba(255,214,170,${o})` : `rgba(0,0,0,${-o})`,
+          }}
+        />
+      ))}
     </View>
   );
 }

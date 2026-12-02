@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
+import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
@@ -123,6 +124,7 @@ function LastCaptureButton({
   footer?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const panelColor = useCardPrefs((p) => (TABLE_BACKGROUNDS[p.tableBackground] ?? TABLE_BACKGROUNDS.verde).base);
   const cardW = items && items.length > 5 ? 46 : 58;
   return (
     <>
@@ -162,7 +164,7 @@ function LastCaptureButton({
         >
           <View
             className="items-center gap-3 rounded-3xl px-5 py-4"
-            style={{ backgroundColor: '#065f46', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
+            style={{ backgroundColor: panelColor, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
           >
             <AppText className="text-center text-base font-bold text-white">{title}</AppText>
             <View className="flex-row flex-wrap justify-center gap-3">
@@ -555,6 +557,7 @@ function SignalBanner({ names, play }: { names: string[]; play: Play }) {
  */
 function AccusiButton({ names, accusi, revealed }: { names: string[]; accusi: TresetteAccuso[]; revealed: boolean }) {
   const [open, setOpen] = useState(false);
+  const panelColor = useCardPrefs((p) => (TABLE_BACKGROUNDS[p.tableBackground] ?? TABLE_BACKGROUNDS.verde).base);
   const shown = revealed ? accusi : accusi.filter((a) => a.player === 0);
   return (
     <>
@@ -588,7 +591,7 @@ function AccusiButton({ names, accusi, revealed }: { names: string[]; accusi: Tr
         >
           <View
             className="items-center gap-3 rounded-3xl px-5 py-4"
-            style={{ backgroundColor: '#065f46', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
+            style={{ backgroundColor: panelColor, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
           >
             <AppText className="text-center text-base font-bold text-white">Accusi di questa smazzata</AppText>
             {shown.length === 0 ? (

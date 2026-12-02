@@ -6,9 +6,20 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 export type ItalianDeck = 'napoletane' | 'piacentine';
 export const ITALIAN_DECK_LABELS: Record<ItalianDeck, string> = { napoletane: 'Napoletane', piacentine: 'Piacentine' };
 
+/** Sfondo del tavolo dei giochi di carte (il poker ha la sua sala da casinò). */
+export type TableBackground = 'verde' | 'blu' | 'bordeaux' | 'legno';
+export const TABLE_BACKGROUNDS: Record<TableBackground, { label: string; base: string; glow: string; grain?: boolean }> = {
+  verde: { label: 'Verde', base: '#065f46', glow: '#047857' },
+  blu: { label: 'Blu', base: '#0c3b5e', glow: '#155e8c' },
+  bordeaux: { label: 'Bordeaux', base: '#5a1426', glow: '#7f1d37' },
+  legno: { label: 'Legno', base: '#4a2f1b', glow: '#6b4528', grain: true },
+};
+
 interface Prefs {
   italianDeck: ItalianDeck;
   setItalianDeck: (d: ItalianDeck) => void;
+  tableBackground: TableBackground;
+  setTableBackground: (b: TableBackground) => void;
 }
 
 export const useCardPrefs = create<Prefs>()(
@@ -16,6 +27,8 @@ export const useCardPrefs = create<Prefs>()(
     (set) => ({
       italianDeck: 'napoletane',
       setItalianDeck: (italianDeck) => set({ italianDeck }),
+      tableBackground: 'verde',
+      setTableBackground: (tableBackground) => set({ tableBackground }),
     }),
     { name: 'cards.prefs.v1', storage: createJSONStorage(() => AsyncStorage) },
   ),
