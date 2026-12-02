@@ -85,6 +85,28 @@ function BackFan({ count, width = 30 }: { count: number; width?: number }) {
   );
 }
 
+/** Mano coperta di un avversario seduto di lato: carte coricate, una sopra l'altra. */
+function SideFan({ count, width = 22 }: { count: number; width?: number }) {
+  const len = Math.round(width * ITALIAN_RATIO);
+  if (count === 0) return <View style={{ width: len, height: width }} />;
+  // al massimo circa 110 punti di altezza, anche con 10 carte
+  const step = count > 1 ? Math.min(width * 0.45, 110 / (count - 1)) : 0;
+  return (
+    <View style={{ width: len, height: width + step * (count - 1) }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View
+          key={i}
+          style={{ position: 'absolute', top: i * step, left: 0, width: len, height: width, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <View style={{ transform: [{ rotate: '90deg' }] }}>
+            <PlayingCard faceDown width={width} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * Tasto in alto a sinistra sul tavolo per rivedere l'ultima presa: apre una finestra con le carte
  * (evidenziata quella di chi ha preso / la carta giocata). Si chiude toccando ovunque.
@@ -310,6 +332,29 @@ export function TrickTable({
   }, [drawsKey]);
   const showDraws = drawsKey !== null && visibleDraws === drawsKey;
 
+  // Tresette: gli accusi si mostrano alla seconda presa per 3 secondi (poi restano nel tasto "Accusi").
+  const accusiKey = (state.accusi ?? []).length > 0 && capturedCards === state.numPlayers ? `${state.handNo}-${state.redeals ?? 0}` : null;
+  const [visibleAccusi, setVisibleAccusi] = useState<string | null>(null);
+  useEffect(() => {
+    if (!accusiKey) return;
+    setVisibleAccusi(accusiKey);
+    const t = setTimeout(() => setVisibleAccusi((k) => (k === accusiKey ? null : k)), 3000);
+    return () => clearTimeout(t);
+  }, [accusiKey]);
+  const showAccusi = accusiKey !== null && visibleAccusi === accusiKey;
+
+  // Tresette a coppie: anche l'avviso di busso, striscio o volo resta 3 secondi.
+  const lead = state.trick[0];
+  const signalKey = lead?.signal ? `${state.handNo}-${capturedCards}-${lead.player}-${lead.card}-${lead.signal}` : null;
+  const [visibleSignal, setVisibleSignal] = useState<string | null>(null);
+  useEffect(() => {
+    if (!signalKey) return;
+    setVisibleSignal(signalKey);
+    const t = setTimeout(() => setVisibleSignal((k) => (k === signalKey ? null : k)), 3000);
+    return () => clearTimeout(t);
+  }, [signalKey]);
+  const showSignal = signalKey !== null && visibleSignal === signalKey;
+
   const lastTrickWinner = state.lastTrickWinner;
   const hasLastTrick = !!state.lastTrick && lastTrickWinner !== null;
   const lastTrickView = (
@@ -380,11 +425,9 @@ export function TrickTable({
         )}
               </Felt>
       {/* Tresette a coppie: segnale di chi ha aperto la presa, visto da tutti */}
-      {state.trick[0]?.signal && <SignalBanner names={names} play={state.trick[0]} />}
+      {showSignal && <SignalBanner names={names} play={lead!} />}
       {/* Tresette: accusi della distribuzione, scoperti alla seconda presa */}
-      {(state.accusi ?? []).length > 0 && capturedCards === state.numPlayers && (
-        <TresetteAccusiBanner names={names} accusi={state.accusi!} />
-      )}
+      {showAccusi && <TresetteAccusiBanner names={names} accusi={state.accusi!} />}
       <StatusLine text={status} />
       {signaling && (
         <View className="flex-row gap-2 pb-2">
@@ -722,7 +765,8 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
         <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
       </View>
       <View className="flex-row items-center justify-between px-2">
-        <View className="w-20 items-start">
+        <View className="w-20 items-center gap-1.5">
+          <SideFan count={state.hands[3].length} />
           <SeatLabel compact name={names[3]} cards={state.hands[3].length} active={active(3)} />
         </View>
         <View className="items-center">
@@ -733,7 +777,8 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
           </View>
           {slot(0)}
         </View>
-        <View className="w-20 items-end">
+        <View className="w-20 items-center gap-1.5">
+          <SideFan count={state.hands[1].length} />
           <SeatLabel compact name={names[1]} cards={state.hands[1].length} active={active(1)} />
         </View>
       </View>
