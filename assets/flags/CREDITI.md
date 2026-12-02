@@ -10,6 +10,6 @@ Le coordinate indicative di ogni stato (usate per distanza e direzione) vengono 
 `src/features/flags/countries.ts` è generato da queste immagini: per ogni bandiera contiene le dimensioni
 e il colore prevalente di ogni casella della griglia 8×5, usato per scoprire le caselle dello stesso colore.
 
-La cartina del mondo (`world-map.png`) e i riquadri degli stati (`src/features/flags/countryBoxes.ts`) sono
-disegnati da `scripts/build-world-map.js` a partire dai confini di [Natural Earth](https://www.naturalearthdata.com)
+La cartina del mondo (`src/features/flags/worldShapes.ts`, vettoriale) e i riquadri degli stati
+(`src/features/flags/countryBoxes.ts`) sono generati da `scripts/build-world-map.js` a partire dai confini di [Natural Earth](https://www.naturalearthdata.com)
 (`ne_50m_admin_0_countries`), di pubblico dominio.

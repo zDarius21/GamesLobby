@@ -70,7 +70,7 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   tutti, allenamento senza limiti, statistiche con serie e distribuzione dei tentativi, risultato da condividere a
   emoji. Online, sfide da 2 a 4 amici in 5 round con punti in base ai tentativi, progressi degli altri in tempo reale
   (senza vedere le loro risposte) e classifica finale. In Indovina la bandiera, a fine round, una cartina mostra dove
-  si trova lo stato e dove erano quelli provati.
+  si trova lo stato e dove erano quelli provati; si sposta trascinando e si ingrandisce pizzicando.
 - **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile.
   - Nei giochi a prese e nella Scopa il Difficile **simula la smazzata**: immagina più volte le carte che non vede
     (rispettando le carte uscite, i semi che un giocatore ha dimostrato di non avere, le accuse e le carte pescate
@@ -259,7 +259,7 @@ src/features/
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store,
-                             cartina finale (LocationMap, riquadri degli stati in countryBoxes, generato)
+                             cartina finale (LocationMap; forme in worldShapes e riquadri in countryBoxes, generati)
   words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
   angles/                    Indovina l'angolo: regole (engine), disegno e tastierino, store
   puzzle/                    Parti comuni dei giochi del giorno (data, statistiche, menu, regole) e il loro online
@@ -274,7 +274,7 @@ supabase/
   functions/                 Funzioni impacchettate, pronte da pubblicare
 assets/
   cards/                     Mazzi Napoletane e Piacentine
-  flags/                     197 bandiere e cartina del mondo
+  flags/                     197 bandiere
   sounds/                    Voce di vittoria e pianto del Sudoku
 scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
                              dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
