@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Modal, Pressable, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, Share, Text, View } from 'react-native';
+import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { CARD_GAMES } from '@/features/cards/catalog';
@@ -339,7 +340,7 @@ function RoomGame({
   }, [room.players, userId]);
   useEffect(() => {
     if (!leftNames.length) return;
-    const t = setTimeout(() => setLeftNames([]), 5000);
+    const t = setTimeout(() => setLeftNames([]), 4000);
     return () => clearTimeout(t);
   }, [leftNames]);
   const [rematching, setRematching] = useState(false);
@@ -478,27 +479,36 @@ function RoomGame({
           }}
         />
       )}
-      <Modal visible={leftNames.length > 0 && !leaving} transparent animationType="fade" onRequestClose={() => setLeftNames([])}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Chiudi"
-          onPress={() => setLeftNames([])}
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 28 }}
+      {leftNames.length > 0 && !leaving && (
+        // avviso discreto in alto, sopra il tavolo: sparisce da solo (o con un tocco)
+        <Animated.View
+          entering={FadeInUp.duration(250)}
+          exiting={FadeOutUp.duration(250)}
+          style={{ position: 'absolute', top: 4, left: 0, right: 0, alignItems: 'center', zIndex: 40 }}
+          pointerEvents="box-none"
         >
-          <View style={{ width: '100%', maxWidth: 360, alignItems: 'center', gap: 8, borderRadius: 24, backgroundColor: '#ffffff', padding: 22 }}>
-            <View style={{ width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fef3c7' }}>
-              <Ionicons name="exit-outline" size={28} color="#b45309" />
+          <Pressable accessibilityRole="button" accessibilityLabel="Chiudi l'avviso" onPress={() => setLeftNames([])}>
+            <View
+              accessibilityLiveRegion="polite"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                maxWidth: 340,
+                borderRadius: 999,
+                backgroundColor: 'rgba(15,23,42,0.82)',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+              }}
+            >
+              <Ionicons name="exit-outline" size={15} color="#fcd34d" />
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600', flexShrink: 1 }} numberOfLines={2}>
+                {leftNames.map((n) => `@${n}`).join(', ')} {leftNames.length === 1 ? 'ha' : 'hanno'} abbandonato · gioca il computer
+              </Text>
             </View>
-            <Text style={{ color: '#0f172a', fontSize: 18, fontWeight: '800', textAlign: 'center' }}>
-              {leftNames.map((n) => `@${n}`).join(', ')} {leftNames.length === 1 ? 'ha' : 'hanno'} abbandonato la partita
-            </Text>
-            <Text style={{ color: '#475569', fontSize: 14, textAlign: 'center' }}>
-              {leftNames.length === 1 ? 'Al suo posto' : 'Al loro posto'} gioca il computer.
-            </Text>
-            <Text style={{ color: '#94a3b8', fontSize: 12 }}>Tocca per chiudere</Text>
-          </View>
-        </Pressable>
-      </Modal>
+          </Pressable>
+        </Animated.View>
+      )}
     </TableShell>
   );
 }

@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Animated, { FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
 import { LayoutChangeEvent, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
@@ -796,6 +798,15 @@ export function ScopaTable({
   }
   const tableBefore = track.key === moveKey ? track.before : track.table;
   const newMove = track.key === moveKey ? track.newMove : lmSig !== track.sig;
+  // Scopa appena fatta: piccolo popup sul tavolo per qualche istante
+  const [scopaToast, setScopaToast] = useState<{ sig: string; who: string } | null>(null);
+  useEffect(() => {
+    if (!lm?.scopa || !newMove) return;
+    setScopaToast({ sig: lmSig, who: lm.player === 0 ? 'Tu' : names[lm.player] });
+    const t = setTimeout(() => setScopaToast(null), 1900 * animF);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmSig]);
   const [landed, setLanded] = useState(moveKey);
   useEffect(() => {
     const t = setTimeout(() => setLanded(moveKey), 560 * animF);
@@ -943,6 +954,35 @@ export function ScopaTable({
           </View>
         </View>
       </Felt>
+      {scopaToast && (
+        <Animated.View
+          key={scopaToast.sig}
+          pointerEvents="none"
+          entering={ZoomIn.springify().damping(12)}
+          exiting={FadeOut.duration(250)}
+          style={{ position: 'absolute', top: '40%', alignSelf: 'center', zIndex: 30 }}
+        >
+          <View
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={`${scopaToast.who === 'Tu' ? 'Hai fatto' : `${scopaToast.who} ha fatto`} scopa`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              borderRadius: 999,
+              borderWidth: 2,
+              borderColor: '#ffffff',
+              backgroundColor: '#fbbf24',
+              paddingHorizontal: 16,
+              paddingVertical: 7,
+            }}
+          >
+            <MaterialCommunityIcons name="broom" size={22} color="#000" />
+            <Text style={{ color: '#000', fontSize: 20, fontWeight: '900', letterSpacing: 1 }}>SCOPA!</Text>
+            <Text style={{ color: '#000', fontSize: 14, fontWeight: '700' }}>{scopaToast.who}</Text>
+          </View>
+        </Animated.View>
+      )}
       <StatusLine text={status} />
       {choosing ? (
         <View className="w-full gap-2 pb-1">
