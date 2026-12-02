@@ -3,7 +3,7 @@
  * sia dal server (partite online). Nessuna dipendenza da React Native.
  */
 import type { Rng } from '@/features/game/engine/rng';
-import { BjAction, blackjackAct, blackjackOutcome, BlackjackState, createBlackjackGame, dealerStep } from './blackjack';
+import { BjAction, blackjackAct, blackjackOutcome, BjOptions, BlackjackState, createBlackjackGame, dealerStep } from './blackjack';
 import type { AiLevel, Card, CardGameId } from './deck';
 import type { FCard } from './french';
 import { createPokerGame, nextPokerHand, PokerAction, pokerAct, pokerOutcome, PokerState } from './poker';
@@ -126,11 +126,19 @@ export function matchScores(state: CardState): number[] {
 /**
  * `level`: per il Blackjack sceglie le regole del tavolo (per gli altri giochi conta solo per il computer).
  * `goal`: lunghezza della partita (vedi `goalOptions`).
+ * `blackjack`: fiches iniziali e obiettivo del Blackjack.
  */
-export function createCardState(game: CardGameId, seed: number, players?: number, level?: AiLevel, goal?: number): CardState {
+export function createCardState(
+  game: CardGameId,
+  seed: number,
+  players?: number,
+  level?: AiLevel,
+  goal?: number,
+  blackjack?: BjOptions,
+): CardState {
   switch (game) {
     case 'blackjack':
-      return createBlackjackGame(seed, level);
+      return createBlackjackGame(seed, level, blackjack);
     case 'scopa':
     case 'scopone':
     case 'scopa-accusa':

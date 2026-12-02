@@ -116,7 +116,7 @@ function Play({ game }: { game: CardGameId }) {
   const subtitle =
     AI_LEVEL_LABELS[session.level] +
     (state.kind === 'blackjack'
-      ? ` · mano ${state.handNo} · obiettivo ${state.target}`
+      ? ` · mano ${state.handNo}${state.target > 0 ? ` · obiettivo ${state.target}` : ' · senza obiettivo'}`
       : state.kind === 'poker'
       ? ` · mano ${state.handNo}`
       : state.kind === 'scala40'

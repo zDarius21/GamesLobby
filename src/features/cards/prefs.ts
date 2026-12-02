@@ -24,6 +24,11 @@ interface Prefs {
   setItalianDeck: (d: ItalianDeck) => void;
   tableBackground: TableBackground;
   setTableBackground: (b: TableBackground) => void;
+  /** Blackjack: fiches iniziali e obiettivo (0 = senza obiettivo) della prossima partita. */
+  bjStartChips: number;
+  bjTarget: number;
+  setBjStartChips: (n: number) => void;
+  setBjTarget: (n: number) => void;
 }
 
 export const useCardPrefs = create<Prefs>()(
@@ -33,6 +38,10 @@ export const useCardPrefs = create<Prefs>()(
       setItalianDeck: (italianDeck) => set({ italianDeck }),
       tableBackground: 'verde',
       setTableBackground: (tableBackground) => set({ tableBackground }),
+      bjStartChips: 1000,
+      bjTarget: 2500,
+      setBjStartChips: (bjStartChips) => set({ bjStartChips }),
+      setBjTarget: (bjTarget) => set({ bjTarget }),
     }),
     { name: 'cards.prefs.v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

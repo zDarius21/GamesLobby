@@ -1,3 +1,4 @@
+import { bjLimits } from '../engine/blackjack';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Modal, ScrollView, View } from 'react-native';
 import { AppText, Button } from '@/ui/components';
@@ -260,7 +261,7 @@ export function GameOverModal({
       : state.kind === 'poker'
         ? `${info.name} · ${state.handNo} mani`
         : state.kind === 'blackjack'
-          ? `${state.chips} fiches (${state.chips >= 1000 ? '+' : ''}${state.chips - 1000}) · ${state.handNo} mani`
+          ? `${state.chips} fiches (${state.chips >= bjLimits(state).start ? '+' : ''}${state.chips - bjLimits(state).start}) · ${state.handNo} mani`
         : `${info.name} · ${state.handNo} ${state.handNo === 1 ? 'smazzata' : 'smazzate'}`;
   return (
     <Sheet>

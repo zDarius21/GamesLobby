@@ -4,7 +4,7 @@ import { AppText } from '@/ui/components';
 import {
   basicStrategy,
   BJ_BET_STEP,
-  BJ_MIN_BET,
+  BJ_CHIP_VALUES,
   BjAction,
   BjAdvice,
   BjHand,
@@ -16,6 +16,7 @@ import {
   canSurrender,
   handTotal,
   maxBet,
+  minBet,
 } from '../engine/blackjack';
 import type { FCard } from '../engine/french';
 import { FlipIn, FlyIn } from './CardMotion';
@@ -363,8 +364,14 @@ const CHIP_COLORS: Record<number, { bg: string; edge: string }> = {
   50: { bg: '#dc2626', edge: '#7f1d1d' },
   100: { bg: '#18181b', edge: '#000000' },
   500: { bg: '#7c3aed', edge: '#4c1d95' },
+  1000: { bg: '#ca8a04', edge: '#713f12' },
+  5000: { bg: '#0f766e', edge: '#134e4a' },
+  10000: { bg: '#be185d', edge: '#831843' },
 };
-const CHIP_VALUES = [500, 100, 50, 10];
+/** Dalla più grande, per comporre le pile. */
+const CHIP_VALUES = [...BJ_CHIP_VALUES].reverse();
+/** Scritta sulla fiche: 1K, 5K, 10K per le più grandi. */
+const chipLabel = (v: number) => (v >= 1000 ? `${v / 1000}K` : String(v));
 
 /** Una fiche da casinò: bordo con le tacche bianche e anello interno col valore. */
 export function Chip({ value, size = 44 }: { value: number; size?: number }) {
@@ -406,7 +413,7 @@ export function Chip({ value, size = 44 }: { value: number; size?: number }) {
           justifyContent: 'center',
         }}
       >
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * (value >= 100 ? 0.24 : 0.28) }}>{value}</Text>
+        <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * (chipLabel(value).length >= 3 ? 0.24 : 0.28) }}>{chipLabel(value)}</Text>
       </View>
     </View>
   );
@@ -441,6 +448,9 @@ function ChipStack({ amount, size = 30 }: { amount: number; size?: number }) {
 
 function BettingControls({ s, onDeal }: { s: BlackjackState; onDeal: (bet: number) => void }) {
   const max = maxBet(s);
+  const min = minBet(s);
+  // fiches da toccare: le quattro più piccole tra la puntata minima e il limite del tavolo
+  const values = BJ_CHIP_VALUES.filter((v) => v >= min && v <= Math.max(min, max)).slice(0, 4);
   const [bet, setBet] = useState(Math.min(s.bet, max));
   useEffect(() => setBet(Math.min(s.bet, max)), [s.bet, s.handNo, max]);
   const add = (v: number) => setBet((b) => Math.min(max, b + v));
@@ -464,7 +474,7 @@ function BettingControls({ s, onDeal }: { s: BlackjackState; onDeal: (bet: numbe
           {bet > 0 ? <ChipStack amount={bet} size={30} /> : <AppText className="text-xs text-white/60">Punta</AppText>}
         </View>
         <View className="gap-1">
-          <AppText className="text-xs text-white/70">Puntata da {BJ_MIN_BET} a {max}</AppText>
+          <AppText className="text-xs text-white/70">Puntata da {min} a {max}</AppText>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Azzera la puntata"
@@ -476,7 +486,7 @@ function BettingControls({ s, onDeal }: { s: BlackjackState; onDeal: (bet: numbe
         </View>
       </View>
       <View className="flex-row justify-center gap-3">
-        {[10, 50, 100, 500].map((v) => {
+        {values.map((v) => {
           const disabled = bet + v > max && bet >= max;
           return (
             <Pressable
@@ -497,10 +507,10 @@ function BettingControls({ s, onDeal }: { s: BlackjackState; onDeal: (bet: numbe
         accessibilityRole="button"
         accessibilityLabel={`Distribuisci con puntata ${bet}`}
         onPress={() => onDeal(bet)}
-        disabled={bet < BJ_MIN_BET || bet % BJ_BET_STEP !== 0}
+        disabled={bet < min || bet % BJ_BET_STEP !== 0}
         style={{
           backgroundColor: GOLD,
-          opacity: bet < BJ_MIN_BET ? 0.45 : 1,
+          opacity: bet < min ? 0.45 : 1,
           borderRadius: 18,
           minHeight: 52,
           alignItems: 'center',

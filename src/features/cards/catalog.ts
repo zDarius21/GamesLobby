@@ -338,7 +338,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     id: 'blackjack',
     name: 'Blackjack',
     tagline: 'Batti il banco senza superare 21',
-    players: 'Tu contro il banco · 1000 fiches, obiettivo 2500',
+    players: 'Tu contro il banco',
     icon: 'cards-playing-spade-multiple',
     deck: 'francesi',
     color: '#0f766e',
@@ -350,7 +350,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Scopo',
-        body: 'Fare un punteggio più alto del banco senza superare 21. Parti con 1000 fiches: la partita finisce quando arrivi a 2500, quando resti senza fiches o quando lasci il tavolo (vinci se ne hai più di 1000).',
+        body: "Fare un punteggio più alto del banco senza superare 21. Prima di iniziare scegli le fiches iniziali (da 100 a 50.000, di solito 1000) e l'obiettivo (fino a 150.000, di solito due volte e mezzo le fiches iniziali) oppure nessun obiettivo. La partita finisce quando arrivi all'obiettivo, quando resti senza fiches o quando lasci il tavolo: vinci se hai più fiches di quante ne avevi all'inizio.",
       },
       {
         title: 'Valori',
@@ -358,7 +358,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'La mano',
-        body: 'Punti (da 10 a 500, a multipli di 10) e ricevi due carte scoperte; il banco ne ha una scoperta e una coperta. Puoi chiedere carta, stare, raddoppiare (una sola carta in più e puntata doppia), dividere una coppia o arrenderti. Poi il banco scopre la carta e pesca finché ha meno di 17.',
+        body: 'Punti (a multipli di 10, tra la puntata minima e massima del tavolo: da 10 a 500 con 1000 fiches e obiettivo 2500; con più fiches o un obiettivo più lontano i limiti salgono) e ricevi due carte scoperte; il banco ne ha una scoperta e una coperta. Puoi chiedere carta, stare, raddoppiare (una sola carta in più e puntata doppia), dividere una coppia o arrenderti. Poi il banco scopre la carta e pesca finché ha meno di 17.',
       },
       {
         title: 'Pagamenti',

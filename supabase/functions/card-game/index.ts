@@ -41,14 +41,34 @@ function newFrenchDeck(rng, copies = 1, jokers = 0) {
 
 // src/features/cards/engine/blackjack.ts
 var BJ_START_CHIPS = 1e3;
-var BJ_TARGET = 2500;
 var BJ_MIN_BET = 10;
 var BJ_MAX_BET = 500;
+var BJ_MIN_START = 100;
+var BJ_MAX_START = 5e4;
+var BJ_MAX_TARGET = 15e4;
+var NICE = [10, 20, 50, 100, 200, 500, 1e3, 2e3, 5e3, 1e4, 2e4, 5e4];
+var niceFloor = (v) => NICE.filter((n) => n <= v).pop() ?? NICE[0];
+var roundTo10 = (v) => Math.round(v / 10) * 10;
+var bjNormalizeStart = (v) => Math.min(BJ_MAX_START, Math.max(BJ_MIN_START, roundTo10(v || BJ_START_CHIPS)));
+function bjNormalizeTarget(target, start) {
+  if (!target) return 0;
+  return Math.min(BJ_MAX_TARGET, Math.max(roundTo10(target), start + 10));
+}
+var bjDefaultTarget = (start) => Math.min(BJ_MAX_TARGET, roundTo10(start * 2.5));
+function bjTableLimits(start, target) {
+  const min = niceFloor(start / 100);
+  const base = target > 0 ? Math.max(start / 2, (target - start) / 3) : start / 2;
+  const max = Math.max(min * 5, niceFloor(base));
+  return { min, max };
+}
 var BJ_BET_STEP = 10;
 var BJ_MAX_HANDS = 4;
 function bjRulesFor(level) {
   if (level === "hard") return { decks: 8, hitSoft17: true, hints: false };
   return { decks: 6, hitSoft17: false, hints: level === "easy" };
+}
+function bjLimits(s) {
+  return { start: s.startChips ?? BJ_START_CHIPS, min: s.betMin ?? BJ_MIN_BET, max: s.betMax ?? BJ_MAX_BET };
 }
 var cardValue = (c) => {
   const r = fRank(c);
@@ -69,16 +89,20 @@ function handTotal(cards) {
 }
 var isNatural = (cards) => cards.length === 2 && handTotal(cards).total === 21;
 var handIsBlackjack = (h) => !h.fromSplit && isNatural(h.cards);
-function createBlackjackGame(seed, level = "medium") {
+function createBlackjackGame(seed, level = "medium", options = {}) {
   const rules = bjRulesFor(level);
+  const start = bjNormalizeStart(options.startChips ?? BJ_START_CHIPS);
+  const target = options.target === void 0 ? bjDefaultTarget(start) : bjNormalizeTarget(options.target, start);
+  const limits = bjTableLimits(start, target);
   const base = {
     kind: "blackjack",
     game: "blackjack",
     numPlayers: 1,
     phase: "betting",
     rules,
-    chips: BJ_START_CHIPS,
-    bet: 50,
+    chips: start,
+    // puntata proposta: circa il 5% delle fiches
+    bet: Math.min(limits.max, Math.max(limits.min, niceFloor(start / 20))),
     shoe: [],
     shoeSize: rules.decks * 52,
     shoeNo: 0,
@@ -91,9 +115,12 @@ function createBlackjackGame(seed, level = "medium") {
     lastRound: null,
     cashedOut: false,
     handNo: 0,
-    scores: [BJ_START_CHIPS],
-    target: BJ_TARGET,
-    seed
+    scores: [start],
+    target,
+    seed,
+    startChips: start,
+    betMin: limits.min,
+    betMax: limits.max
   };
   return newShoe(base);
 }
@@ -147,8 +174,9 @@ function blackjackAct(s, action) {
 function deal(s, bet) {
   check(s.phase === "betting", "La mano \xE8 gi\xE0 in corso");
   check(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
-  check(bet >= BJ_MIN_BET, `Puntata minima ${BJ_MIN_BET}`);
-  check(bet <= BJ_MAX_BET, `Puntata massima ${BJ_MAX_BET}`);
+  const { min, max } = bjLimits(s);
+  check(bet >= min, `Puntata minima ${min}`);
+  check(bet <= max, `Puntata massima ${max}`);
   check(bet <= s.chips, "Non hai abbastanza fiches");
   let st = s;
   const reshuffled = needsReshuffle(st);
@@ -317,8 +345,9 @@ function settle(s) {
     staked += s.insurance;
   }
   const chips = s.chips + returned;
-  const over = chips < BJ_MIN_BET || chips >= s.target;
-  const bet = Math.max(BJ_MIN_BET, Math.min(s.bet, BJ_MAX_BET, Math.floor(chips / BJ_BET_STEP) * BJ_BET_STEP));
+  const { min, max } = bjLimits(s);
+  const over = chips < min || s.target > 0 && chips >= s.target;
+  const bet = Math.max(min, Math.min(s.bet, max, Math.floor(chips / BJ_BET_STEP) * BJ_BET_STEP));
   return {
     ...s,
     hands,
@@ -2164,10 +2193,10 @@ function perdereAi(s, p, legal, level) {
 }
 
 // src/features/cards/engine/auto.ts
-function createCardState(game, seed, players, level, goal) {
+function createCardState(game, seed, players, level, goal, blackjack) {
   switch (game) {
     case "blackjack":
-      return createBlackjackGame(seed, level);
+      return createBlackjackGame(seed, level, blackjack);
     case "scopa":
     case "scopone":
     case "scopa-accusa":

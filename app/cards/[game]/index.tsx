@@ -9,6 +9,8 @@ import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/card
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { AppText, Button, Card, Screen, SegmentedControl } from '@/ui/components';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
+import { BlackjackSetup } from '@/features/cards/components/BlackjackSetup';
+import { useCardPrefs } from '@/features/cards/prefs';
 import { GameHeader } from '@/ui/GameHeader';
 import { useTheme } from '@/ui/theme';
 
@@ -37,7 +39,9 @@ function Home({ game }: { game: CardGameId }) {
 
   const start = (level: AiLevel) => {
     const go = () => {
-      newGame(game, level, players, goal);
+      // Blackjack: fiches iniziali e obiettivo scelti qui sotto
+      const { bjStartChips, bjTarget } = useCardPrefs.getState();
+      newGame(game, level, players, goal, game === 'blackjack' ? { startChips: bjStartChips, target: bjTarget } : undefined);
       play();
     };
     if (inProgress) {
@@ -117,6 +121,7 @@ function Home({ game }: { game: CardGameId }) {
           />
         </View>
       )}
+      {game === 'blackjack' && <BlackjackSetup />}
       {goals.length > 0 && (
         <View className="mb-2">
           <SegmentedControl

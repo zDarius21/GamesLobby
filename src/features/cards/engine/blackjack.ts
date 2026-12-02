@@ -16,10 +16,46 @@ import { mulberry32 } from '@/features/game/engine/rng';
 import type { AiLevel } from './deck';
 import { FCard, fRank, newFrenchDeck } from './french';
 
+/** Valori predefiniti (e del tavolo classico): 1000 fiches, obiettivo 2500, puntate da 10 a 500. */
 export const BJ_START_CHIPS = 1000;
 export const BJ_TARGET = 2500;
 export const BJ_MIN_BET = 10;
 export const BJ_MAX_BET = 500;
+/** Fiches iniziali a scelta: da 100 a 50.000. */
+export const BJ_MIN_START = 100;
+export const BJ_MAX_START = 50000;
+/** Obiettivo a scelta: fino a 150.000, oppure nessuno (0). */
+export const BJ_MAX_TARGET = 150000;
+/** Valori delle fiches, dalla più piccola. */
+export const BJ_CHIP_VALUES = [10, 50, 100, 500, 1000, 5000, 10000];
+
+/** Cifre "da tavolo" per i limiti delle puntate (tutte multipli di 10: 3 a 2 e metà puntata restano cifre tonde). */
+const NICE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+const niceFloor = (v: number) => NICE.filter((n) => n <= v).pop() ?? NICE[0];
+const roundTo10 = (v: number) => Math.round(v / 10) * 10;
+
+/** Fiches iniziali valide (tra 100 e 50.000, a multipli di 10). */
+export const bjNormalizeStart = (v: number) => Math.min(BJ_MAX_START, Math.max(BJ_MIN_START, roundTo10(v || BJ_START_CHIPS)));
+
+/** Obiettivo valido per quelle fiches iniziali: 0 = senza obiettivo, altrimenti più delle fiches iniziali e al massimo 150.000. */
+export function bjNormalizeTarget(target: number, start: number): number {
+  if (!target) return 0;
+  return Math.min(BJ_MAX_TARGET, Math.max(roundTo10(target), start + 10));
+}
+
+/** Obiettivo proposto per delle fiches iniziali: due volte e mezzo (come 1000 → 2500), al massimo 150.000. */
+export const bjDefaultTarget = (start: number) => Math.min(BJ_MAX_TARGET, roundTo10(start * 2.5));
+
+/**
+ * Limiti del tavolo: la puntata minima è circa l'1% delle fiches iniziali; la massima metà delle fiches iniziali
+ * o, se l'obiettivo è lontano, un terzo della strada da fare (così 1000 → 2500 dà 10–500 come il tavolo classico).
+ */
+export function bjTableLimits(start: number, target: number): { min: number; max: number } {
+  const min = niceFloor(start / 100);
+  const base = target > 0 ? Math.max(start / 2, (target - start) / 3) : start / 2;
+  const max = Math.max(min * 5, niceFloor(base));
+  return { min, max };
+}
 /** Le puntate vanno a multipli di 10: così 3 a 2, assicurazione e resa sono sempre cifre tonde. */
 export const BJ_BET_STEP = 10;
 export const BJ_MAX_HANDS = 4;
@@ -100,8 +136,19 @@ export interface BlackjackState {
   handNo: number;
   /** Fiches (per riepiloghi e statistiche). */
   scores: number[];
+  /** Obiettivo di fiches (0 = senza obiettivo: si gioca finché si lascia il tavolo o si resta senza fiches). */
   target: number;
   seed: number;
+  /** Fiches iniziali (partite salvate prima di questa opzione: 1000). */
+  startChips?: number;
+  /** Puntata minima e massima del tavolo (partite salvate prima: 10 e 500). */
+  betMin?: number;
+  betMax?: number;
+}
+
+/** Fiches iniziali e limiti del tavolo di una partita. */
+export function bjLimits(s: BlackjackState): { start: number; min: number; max: number } {
+  return { start: s.startChips ?? BJ_START_CHIPS, min: s.betMin ?? BJ_MIN_BET, max: s.betMax ?? BJ_MAX_BET };
 }
 
 // ---------- Valori ----------
@@ -131,16 +178,26 @@ const handIsBlackjack = (h: BjHand) => !h.fromSplit && isNatural(h.cards);
 
 // ---------- Partita ----------
 
-export function createBlackjackGame(seed: number, level: AiLevel = 'medium'): BlackjackState {
+/** Opzioni della partita: fiches iniziali e obiettivo (0 = senza obiettivo). */
+export interface BjOptions {
+  startChips?: number;
+  target?: number;
+}
+
+export function createBlackjackGame(seed: number, level: AiLevel = 'medium', options: BjOptions = {}): BlackjackState {
   const rules = bjRulesFor(level);
+  const start = bjNormalizeStart(options.startChips ?? BJ_START_CHIPS);
+  const target = options.target === undefined ? bjDefaultTarget(start) : bjNormalizeTarget(options.target, start);
+  const limits = bjTableLimits(start, target);
   const base: BlackjackState = {
     kind: 'blackjack',
     game: 'blackjack',
     numPlayers: 1,
     phase: 'betting',
     rules,
-    chips: BJ_START_CHIPS,
-    bet: 50,
+    chips: start,
+    // puntata proposta: circa il 5% delle fiches
+    bet: Math.min(limits.max, Math.max(limits.min, niceFloor(start / 20))),
     shoe: [],
     shoeSize: rules.decks * 52,
     shoeNo: 0,
@@ -153,9 +210,12 @@ export function createBlackjackGame(seed: number, level: AiLevel = 'medium'): Bl
     lastRound: null,
     cashedOut: false,
     handNo: 0,
-    scores: [BJ_START_CHIPS],
-    target: BJ_TARGET,
+    scores: [start],
+    target,
     seed,
+    startChips: start,
+    betMin: limits.min,
+    betMax: limits.max,
   };
   return newShoe(base);
 }
@@ -186,9 +246,13 @@ export function onTable(s: BlackjackState): number {
   return s.hands.reduce((a, h) => a + h.bet, 0) + s.insurance;
 }
 
+/** Puntata massima possibile adesso: il limite del tavolo, o meno se le fiches non bastano. */
 export function maxBet(s: BlackjackState): number {
-  return Math.min(BJ_MAX_BET, Math.floor(s.chips / BJ_BET_STEP) * BJ_BET_STEP);
+  return Math.min(bjLimits(s).max, Math.floor(s.chips / BJ_BET_STEP) * BJ_BET_STEP);
 }
+
+/** Puntata minima del tavolo. */
+export const minBet = (s: BlackjackState) => bjLimits(s).min;
 
 // ---------- Mosse ----------
 
@@ -242,8 +306,9 @@ export function blackjackAct(s: BlackjackState, action: BjAction): BlackjackStat
 function deal(s: BlackjackState, bet: number): BlackjackState {
   check(s.phase === 'betting', 'La mano è già in corso');
   check(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
-  check(bet >= BJ_MIN_BET, `Puntata minima ${BJ_MIN_BET}`);
-  check(bet <= BJ_MAX_BET, `Puntata massima ${BJ_MAX_BET}`);
+  const { min, max } = bjLimits(s);
+  check(bet >= min, `Puntata minima ${min}`);
+  check(bet <= max, `Puntata massima ${max}`);
   check(bet <= s.chips, 'Non hai abbastanza fiches');
   let st = s;
   const reshuffled = needsReshuffle(st);
@@ -428,9 +493,10 @@ function settle(s: BlackjackState): BlackjackState {
     staked += s.insurance;
   }
   const chips = s.chips + returned;
-  const over = chips < BJ_MIN_BET || chips >= s.target;
+  const { min, max } = bjLimits(s);
+  const over = chips < min || (s.target > 0 && chips >= s.target);
   // si ripropone la stessa puntata, se ci sono abbastanza fiches
-  const bet = Math.max(BJ_MIN_BET, Math.min(s.bet, BJ_MAX_BET, Math.floor(chips / BJ_BET_STEP) * BJ_BET_STEP));
+  const bet = Math.max(min, Math.min(s.bet, max, Math.floor(chips / BJ_BET_STEP) * BJ_BET_STEP));
   return {
     ...s,
     hands,
@@ -444,7 +510,8 @@ function settle(s: BlackjackState): BlackjackState {
 }
 
 export function blackjackOutcome(s: BlackjackState): 'won' | 'lost' | 'draw' {
-  return s.chips > BJ_START_CHIPS ? 'won' : s.chips === BJ_START_CHIPS ? 'draw' : 'lost';
+  const start = bjLimits(s).start;
+  return s.chips > start ? 'won' : s.chips === start ? 'draw' : 'lost';
 }
 
 // ---------- Strategia di base (per i consigli) ----------

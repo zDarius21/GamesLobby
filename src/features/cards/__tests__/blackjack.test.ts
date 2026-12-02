@@ -1,6 +1,10 @@
 import {
   basicStrategy,
+  BJ_MAX_START,
+  BJ_MAX_TARGET,
   BJ_START_CHIPS,
+  bjLimits,
+  bjTableLimits,
   blackjackAct,
   BlackjackState,
   canDouble,
@@ -9,6 +13,7 @@ import {
   createBlackjackGame,
   dealerStep,
   handTotal,
+  maxBet,
 } from '../engine/blackjack';
 import { viewFor, HIDDEN } from '../engine/views';
 
@@ -282,5 +287,57 @@ describe('Blackjack: simulazione', () => {
     // valore teorico ~0,4-0,6%: con 40000 mani l'incertezza è circa ±1,1%
     expect(edge).toBeGreaterThan(-0.02);
     expect(edge).toBeLessThan(0.025);
+  });
+});
+
+describe('Blackjack: fiches iniziali e obiettivo', () => {
+  it('le impostazioni di sempre restano 1000 fiches, obiettivo 2500, puntate da 10 a 500', () => {
+    const s = createBlackjackGame(1);
+    expect(s.chips).toBe(1000);
+    expect(s.target).toBe(2500);
+    expect(bjLimits(s)).toEqual({ start: 1000, min: 10, max: 500 });
+    expect(s.bet).toBe(50);
+  });
+
+  it('i limiti delle puntate seguono fiches iniziali e obiettivo', () => {
+    expect(bjTableLimits(10000, 25000)).toEqual({ min: 100, max: 5000 });
+    expect(bjTableLimits(50000, 0)).toEqual({ min: 500, max: 20000 });
+    // obiettivo lontano: puntate più alte
+    expect(bjTableLimits(1000, 100000).max).toBeGreaterThan(bjTableLimits(1000, 2500).max);
+    for (const [start, target] of [[100, 0], [500, 1250], [1000, 150000], [50000, 150000], [7350, 0]]) {
+      const { min, max } = bjTableLimits(start, target);
+      expect(min % 10).toBe(0);
+      expect(max % 10).toBe(0);
+      expect(max).toBeGreaterThanOrEqual(min * 5);
+    }
+  });
+
+  it('valori fuori dai limiti vengono riportati dentro', () => {
+    const big = createBlackjackGame(1, 'medium', { startChips: 999999, target: 999999 });
+    expect(big.chips).toBe(BJ_MAX_START);
+    expect(big.target).toBe(BJ_MAX_TARGET);
+    const low = createBlackjackGame(1, 'medium', { startChips: 5000, target: 3000 });
+    expect(low.target).toBeGreaterThan(5000);
+    expect(createBlackjackGame(1, 'medium', { startChips: 1234 }).chips).toBe(1230);
+  });
+
+  it('le puntate rispettano i limiti del tavolo', () => {
+    const s = createBlackjackGame(1, 'medium', { startChips: 10000, target: 25000 });
+    expect(maxBet(s)).toBe(5000);
+    expect(() => blackjackAct(s, { type: 'deal', bet: 50 })).toThrow();
+    expect(() => blackjackAct(s, { type: 'deal', bet: 6000 })).toThrow();
+    expect(() => blackjackAct(s, { type: 'deal', bet: 2000 })).not.toThrow();
+  });
+
+  it('senza obiettivo non si vince arrivando a una cifra: si gioca finché si lascia il tavolo', () => {
+    let s: BlackjackState = { ...createBlackjackGame(3, 'medium', { startChips: 1000, target: 0 }), chips: 900000 };
+    expect(s.target).toBe(0);
+    s = blackjackAct(s, { type: 'deal', bet: 500 });
+    for (let i = 0; i < 30 && s.phase !== 'betting' && s.phase !== 'gameOver'; i++) {
+      s = s.phase === 'insurance' ? blackjackAct(s, { type: 'insurance', take: false }) : s.phase === 'playing' ? blackjackAct(s, { type: 'stand' }) : dealerStep(s);
+    }
+    expect(s.phase).toBe('betting');
+    s = blackjackAct(s, { type: 'cashOut' });
+    expect(s.phase).toBe('gameOver');
   });
 });
