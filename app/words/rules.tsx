@@ -1,5 +1,6 @@
 import { MAX_WORD_GUESSES, WORD_LENGTH, WORDS_TITLE } from '@/features/words/engine';
 import { PuzzleRulesScreen } from '@/features/puzzle/components';
+import { puzzleOnlineRule } from '@/features/puzzle/online';
 
 const RULES: { title: string; body: string }[] = [
   {
@@ -26,6 +27,7 @@ const RULES: { title: string; body: string }[] = [
     title: 'Modalità',
     body: 'Parola del giorno: una sola al giorno, uguale per tutti, con la serie di giorni consecutivi. Allenamento: parole a caso senza limiti. Arrendersi conta come partita persa.',
   },
+  puzzleOnlineRule('words'),
 ];
 
 export default function WordsRulesScreen() {

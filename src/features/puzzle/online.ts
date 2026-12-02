@@ -1,25 +1,46 @@
 /**
- * Online di "Indovina la parola" e "Indovina la bandiera" (funzioni SQL in 20261205000001_puzzle_online.sql).
- * Sfida da 2 a 4: stessa parola o bandiera per tutti; vince chi indovina con meno tentativi, poi chi fa prima.
+ * Online di "Indovina la parola", "Indovina la bandiera" e "Indovina l'angolo"
+ * (funzioni SQL in 20261205000001_puzzle_online.sql e 20261206000001_puzzle_rounds.sql).
+ * Sfida da 2 a 4 in 5 round: in ogni round la stessa soluzione per tutti e ognuno va avanti al suo ritmo;
+ * più in fretta si indovina più punti si prendono, a parità vince chi finisce prima.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { AngleHint, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
+import { countryOf, MAX_GUESSES } from '@/features/flags/engine';
 import { mpErrorMessage, rpc } from '@/features/multiplayer/api';
+import { MAX_WORD_GUESSES } from '@/features/words/engine';
 import { supabase } from '@/lib/supabase';
+import { PUZZLE_ROUNDS, PuzzleGameId, roundPoints, RoundResult } from './rounds';
 
-export type PuzzleGameId = 'flags' | 'words';
+export { PUZZLE_ROUNDS, puzzleRanking } from './rounds';
+export type { PuzzleGameId, RoundResult } from './rounds';
 
 export interface PuzzleRoomPlayer {
   user_id: string;
   username: string | null;
   avatar_url: string | null;
+  /** Round in corso (da 1). */
+  round: number;
+  /** Tentativi nel round in corso. */
   attempts: number;
-  /** Parole: esiti per tentativo ("rpa.." r = giusta, p = presente, a = assente); bandiere: vicinanza in %. */
+  /** Progressi nel round in corso: parole = esiti per tentativo ("rpa.."), bandiere e angoli = vicinanza in %. */
   pattern: (string | number)[];
+  /** Esito del round in corso. */
   status: 'playing' | 'won' | 'lost';
   finished_at: string | null;
+  /** Punti dei round finiti. */
+  score: number;
+  /** Un elemento per round finito. */
+  results: RoundResult[];
+  /** Ha finito tutti i round (o ha abbandonato). */
+  done: boolean;
+  done_at: string | null;
   left: boolean;
 }
+
+/** Un mio tentativo: parola {w, m}, bandiera {c, p}, angolo {v, h}. */
+export type PuzzleGuess = { w: string; m: string } | { c: string; p: number } | { v: number; h: AngleHint };
 
 export interface PuzzleRoomState {
   room: {
@@ -28,16 +49,21 @@ export interface PuzzleRoomState {
     game: PuzzleGameId;
     host_id: string;
     status: 'lobby' | 'playing' | 'finished';
+    rounds: number;
     started_at: string | null;
     finished_at: string | null;
     rematch_id: string | null;
     rematch_by: string | null;
   };
   players: PuzzleRoomPlayer[];
-  /** I miei tentativi: parole {w, m}, bandiere {c, p}; caselle scoperte della bandiera. */
-  me: { guesses: ({ w: string; m: string } | { c: string; p: number })[]; revealed: number[] };
-  /** Bandiere: lo stato da indovinare (serve per l'immagine); parole: la soluzione a partita finita. */
+  /** I miei tentativi nel round in corso e le caselle scoperte della bandiera. */
+  me: { guesses: PuzzleGuess[]; revealed: number[] };
+  /** Soluzione del round in corso: bandiera e angolo sempre (servono per il disegno), parola a round finito. */
   target: string | null;
+  /** Angolo: rotazione del disegno, in gradi. */
+  rotation: number | null;
+  /** Soluzioni dei round che ho già finito (tutte a sfida finita). */
+  solutions: string[];
 }
 
 export interface PuzzleInvite {
@@ -59,25 +85,85 @@ export const PUZZLE_MAX_PLAYERS = 4;
 export const PUZZLE_GAME_NAMES: Record<PuzzleGameId, string> = {
   flags: 'Indovina la bandiera',
   words: 'Indovina la parola',
+  angles: "Indovina l'angolo",
 };
+export const PUZZLE_MAX_GUESSES: Record<PuzzleGameId, number> = {
+  flags: MAX_GUESSES,
+  words: MAX_WORD_GUESSES,
+  angles: MAX_ANGLE_GUESSES,
+};
+/** "Tutti hanno …" */
+export const PUZZLE_SAME: Record<PuzzleGameId, string> = {
+  flags: 'la stessa bandiera',
+  words: 'la stessa parola',
+  angles: 'lo stesso angolo',
+};
+/** Scheda Online di ogni gioco. */
+export const PUZZLE_ONLINE_TAB = {
+  flags: '/flags/online',
+  words: '/words/online',
+  angles: '/angles/online',
+} as const satisfies Record<PuzzleGameId, string>;
+
+/** Come si scrive una soluzione: "Italia", "CANTO", "137°". */
+export function answerLabel(game: PuzzleGameId, target: string): string {
+  if (game === 'flags') return countryOf(target).name;
+  if (game === 'angles') return `${target}°`;
+  return target.toUpperCase();
+}
+
+/** Regola "Online" per la pagina delle regole del gioco. */
+export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: string } {
+  const max = PUZZLE_MAX_GUESSES[game];
+  return {
+    title: 'Online',
+    body:
+      `Sfida da 2 a ${PUZZLE_MAX_PLAYERS} amici in ${PUZZLE_ROUNDS} round. In ogni round tutti hanno ${PUZZLE_SAME[game]} ` +
+      'e giocano ognuno per conto suo; finito un round si passa al successivo. ' +
+      `Indovinare dà punti: ${roundPoints(max, 1, true)} al primo tentativo, uno in meno per ogni tentativo in più ` +
+      `(${roundPoints(max, max, true)} all'ultimo). Vince chi fa più punti; a parità, chi finisce prima. ` +
+      'Vedi i progressi degli altri senza scoprire le loro risposte.',
+  };
+}
+
+const MIGRATION_NEEDED = "Per giocare online serve l'ultima migrazione del database (20261206000001_puzzle_rounds.sql)";
 
 const EXTRA: Record<string, string> = {
   unknown_word: 'Parola non presente nel dizionario',
   invalid_word: 'Servono 5 lettere',
   unknown_country: 'Stato sconosciuto',
+  invalid_angle: 'Scrivi un numero da 0 a 360',
   already_tried: "L'hai già provato",
+  round_in_progress: 'Il round è ancora in corso',
   room_not_finished: 'La partita non è ancora finita',
   puzzle_data_missing: 'Mancano parole e bandiere sul server: esegui la migrazione 20261205000002_puzzle_data.sql',
-  invalid_game: 'Gioco non valido',
+  // il server non conosce il gioco (l'angolo è arrivato con la migrazione dei round)
+  invalid_game: MIGRATION_NEEDED,
 };
 
 export function puzzleErrorMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   for (const k of Object.keys(EXTRA)) if (msg.includes(k)) return EXTRA[k];
-  if (/could not find the function|puzzle_/i.test(msg) && /function|relation/i.test(msg)) {
-    return "Per giocare online serve l'ultima migrazione del database (20261205000001_puzzle_online.sql)";
-  }
+  if (/could not find the function|puzzle_/i.test(msg) && /function|relation/i.test(msg)) return MIGRATION_NEEDED;
   return mpErrorMessage(e);
+}
+
+/** Valori predefiniti se il server non ha ancora la migrazione dei round (stanze di un round solo). */
+function normalize(s: PuzzleRoomState): PuzzleRoomState {
+  return {
+    ...s,
+    room: { ...s.room, rounds: s.room.rounds ?? 1 },
+    players: s.players.map((p) => ({
+      ...p,
+      round: p.round ?? 1,
+      score: p.score ?? 0,
+      results: p.results ?? [],
+      done: p.done ?? p.status !== 'playing',
+      done_at: p.done_at ?? p.finished_at,
+    })),
+    rotation: s.rotation ?? null,
+    solutions: s.solutions ?? (s.target && s.room.game === 'words' ? [s.target] : []),
+  };
 }
 
 export const createPuzzleRoom = (game: PuzzleGameId) => rpc<string>('create_puzzle_room', { p_game: game });
@@ -90,20 +176,9 @@ export const dismissPuzzleInvite = (room: string) => rpc<void>('dismiss_puzzle_i
 export const myPuzzleInvites = () => rpc<PuzzleInvite[]>('my_puzzle_invites');
 export const myPuzzleRooms = (game: PuzzleGameId) => rpc<MyPuzzleRoom[]>('my_puzzle_rooms', { p_game: game });
 export const puzzleGuess = (room: string, value: string) => rpc<void>('puzzle_guess', { p_room: room, p_value: value });
+export const puzzleNextRound = (room: string) => rpc<void>('puzzle_next_round', { p_room: room });
 export const rematchPuzzleRoom = (room: string) => rpc<string>('rematch_puzzle_room', { p_room: room });
-export const getPuzzleRoom = (room: string) => rpc<PuzzleRoomState>('get_puzzle_room', { p_room: room });
-
-/** Classifica: prima chi ha indovinato (meno tentativi, poi chi ha fatto prima), poi gli altri. */
-export function puzzleRanking(players: PuzzleRoomPlayer[]): PuzzleRoomPlayer[] {
-  const t = (p: PuzzleRoomPlayer) => (p.finished_at ? Date.parse(p.finished_at) : Infinity);
-  return [...players].sort((a, b) => {
-    const wa = a.status === 'won' ? 0 : 1;
-    const wb = b.status === 'won' ? 0 : 1;
-    if (wa !== wb) return wa - wb;
-    if (a.status === 'won') return a.attempts - b.attempts || t(a) - t(b);
-    return b.attempts - a.attempts;
-  });
-}
+export const getPuzzleRoom = async (room: string) => normalize(await rpc<PuzzleRoomState>('get_puzzle_room', { p_room: room }));
 
 /** Stato della stanza aggiornato in tempo reale (stanza e progressi dei giocatori). */
 export function usePuzzleRoom(roomId: string) {

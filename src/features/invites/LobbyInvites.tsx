@@ -1,5 +1,5 @@
 /**
- * Inviti ricevuti per tutti i giochi (Sudoku, carte, scacchi, parole e bandiere), mostrati nella lobby:
+ * Inviti ricevuti per tutti i giochi (Sudoku, carte, scacchi, parole, bandiere e angoli), mostrati nella lobby:
  * si accettano da qui ed entrano direttamente nella stanza.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,7 +14,14 @@ import { chessErrorMessage, dismissChessInvite, joinChessGame, myChessInvites, t
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import { dismissInvite, joinRoom, mpErrorMessage, myInvites } from '@/features/multiplayer/api';
 import { MODE_LABELS } from '@/features/multiplayer/types';
-import { dismissPuzzleInvite, joinPuzzleRoom, myPuzzleInvites, PUZZLE_GAME_NAMES, puzzleErrorMessage } from '@/features/puzzle/online';
+import {
+  dismissPuzzleInvite,
+  joinPuzzleRoom,
+  myPuzzleInvites,
+  PUZZLE_GAME_NAMES,
+  PuzzleGameId,
+  puzzleErrorMessage,
+} from '@/features/puzzle/online';
 import { supabase } from '@/lib/supabase';
 import { AppText, Button } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -35,6 +42,13 @@ interface LobbyInvite {
 }
 
 const TABLES = ['room_invites', 'card_room_invites', 'chess_invites', 'puzzle_room_invites'] as const;
+
+/** Icona e colore dei giochi a indovinelli (gli stessi delle schede della lobby). */
+const PUZZLE_LOOK: Record<PuzzleGameId, { icon: McIcon; color: string }> = {
+  flags: { icon: 'flag-variant', color: '#0d9488' },
+  words: { icon: 'alphabetical-variant', color: '#16a34a' },
+  angles: { icon: 'angle-acute', color: '#7c3aed' },
+};
 
 export function LobbyInvites() {
   const { user } = useAuth();
@@ -107,13 +121,15 @@ export function LobbyInvites() {
     }
     if (puzzles.status === 'fulfilled') {
       for (const i of puzzles.value) {
+        const look = PUZZLE_LOOK[i.game];
+        if (!look) continue;
         list.push({
           key: `p-${i.room_id}`,
           from: i.from_username,
           game: PUZZLE_GAME_NAMES[i.game],
           detail: `Sfida · codice ${i.code}`,
-          icon: i.game === 'flags' ? 'flag-variant' : 'alphabetical-variant',
-          color: i.game === 'flags' ? '#0d9488' : '#16a34a',
+          icon: look.icon,
+          color: look.color,
           createdAt: i.created_at,
           accept: async () => ({ pathname: '/puzzle-room/[id]', params: { id: await joinPuzzleRoom(i.code) } }),
           dismiss: () => dismissPuzzleInvite(i.room_id),
