@@ -14,8 +14,12 @@ import {
   legalMoves,
   Play,
   sevenOfTrump,
+  canSignal,
+  signalsFor,
   strength,
   TresetteAccuso,
+  TresetteSignal,
+  TRESETTE_SIGNALS,
   TrickState,
   trickWinner,
 } from '../engine/trick';
@@ -256,7 +260,8 @@ export function TrickTable({
 }: {
   game: CardGameId;
   state: TrickState;
-  onPlay: (c: Card) => void;
+  /** `signal`: Tresette a coppie, segnale al compagno dato aprendo la presa. */
+  onPlay: (c: Card, signal?: TresetteSignal) => void;
   /** 151: scambia il 7 di briscola con la briscola scoperta. */
   onSwap?: () => void;
   /** Tresette in due: rimischia e ridà le carte. */
@@ -266,6 +271,13 @@ export function TrickTable({
   const myTurn = state.phase === 'playing' && state.turn === 0;
   const legal = myTurn ? legalMoves(state, 0) : [];
   const hand = sortHand(state.hands[0], (c) => strength(state.game, c));
+  // Tresette a coppie: segnale scelto prima di giocare la carta che apre la presa
+  const [armed, setArmed] = useState<TresetteSignal | null>(null);
+  useEffect(() => setArmed(null), [state.turn, state.trick.length, state.handNo]);
+  const signaling = canSignal(state, 0);
+  const signalCards = (k: TresetteSignal) => legal.filter((c) => signalsFor(state, 0, c).includes(k));
+  const playable = (c: Card) => legal.includes(c) && (!armed || signalsFor(state, 0, c).includes(armed));
+  const capturedCards = state.captured.reduce((a, c) => a + c.length, 0);
   const winner = state.phase === 'trickDone' ? trickWinner(state, state.trick) : null;
   const active = (p: number) => state.phase === 'playing' && state.turn === p;
   const takenCount = (p: number) => state.captured[p].length;
@@ -275,7 +287,9 @@ export function TrickTable({
   else if (myTurn) {
     // 151 a mazzo finito: si risponde al seme, altrimenti si gioca briscola
     const obliged = state.trick.length > 0 && (!hasTrump(state.game) || (state.game === 'centocinquantuno' && state.stock.length === 0));
-    status = !obliged
+    status = armed
+      ? `${SIGNAL_TEXT[armed].label}: scegli la carta da giocare`
+      : !obliged
       ? 'Tocca a te'
       : hasTrump(state.game)
         ? 'Tocca a te: rispondi al seme, se non puoi gioca briscola'
@@ -320,6 +334,7 @@ export function TrickTable({
   return (
     <View className="flex-1 items-center">
       {lastTrickView}
+      {state.game === 'tresette' && <AccusiButton names={names} accusi={state.accusi ?? []} revealed={capturedCards > 0} />}
       <Felt>
         {state.numPlayers === 2 ? (
           <View className="flex-1 items-center justify-between py-3">
@@ -362,17 +377,189 @@ export function TrickTable({
           <FourSeats state={state} names={names} winner={winner} />
         )}
               </Felt>
-      {/* Tresette: accusi della distribuzione, visibili fino alla prima presa */}
-      {(state.accusi ?? []).length > 0 && state.captured.every((c) => c.length === 0) && (
+      {/* Tresette a coppie: segnale di chi ha aperto la presa, visto da tutti */}
+      {state.trick[0]?.signal && <SignalBanner names={names} play={state.trick[0]} />}
+      {/* Tresette: accusi della distribuzione, scoperti alla seconda presa */}
+      {(state.accusi ?? []).length > 0 && capturedCards === state.numPlayers && (
         <TresetteAccusiBanner names={names} accusi={state.accusi!} />
       )}
       <StatusLine text={status} />
-      <MyHand cards={hand} playable={(c) => legal.includes(c)} onPlay={onPlay} />
+      {signaling && (
+        <View className="flex-row gap-2 pb-2">
+          {TRESETTE_SIGNALS.map((k) => (
+            <SignalButton
+              key={k}
+              signal={k}
+              armed={armed === k}
+              disabled={signalCards(k).length === 0}
+              onPress={() => setArmed((a) => (a === k ? null : k))}
+            />
+          ))}
+        </View>
+      )}
+      <MyHand
+        cards={hand}
+        playable={playable}
+        onPlay={(c) => {
+          setArmed(null);
+          onPlay(c, armed ?? undefined);
+        }}
+      />
     </View>
   );
 }
 
 const ACCUSO_LABEL: Record<TresetteAccuso['kind'], string> = { napoletana: 'napoli', tris: 'bongioco', poker: 'super bongioco' };
+
+const SIGNAL_TEXT: Record<
+  TresetteSignal,
+  { label: string; you: string; verb: string; meaning: string; mine: string; icon: keyof typeof Ionicons.glyphMap }
+> = {
+  busso: {
+    label: 'Busso',
+    you: 'Bussi',
+    verb: 'bussa',
+    meaning: 'ha il Tre o il Due: prendi e torna a questo seme',
+    mine: 'hai il Tre o il Due: il compagno prende e torna a questo seme',
+    icon: 'hand-left-outline',
+  },
+  striscio: {
+    label: 'Striscio',
+    you: 'Strisci',
+    verb: 'striscia',
+    meaning: 'ha ancora altre carte di questo seme',
+    mine: 'hai ancora altre carte di questo seme',
+    icon: 'reorder-three-outline',
+  },
+  volo: {
+    label: 'Volo',
+    you: 'Voli',
+    verb: 'vola',
+    meaning: "era l'ultima carta di questo seme",
+    mine: "era l'ultima carta di questo seme",
+    icon: 'paper-plane-outline',
+  },
+};
+
+/** Tresette a coppie: pulsante per dare un segnale con la carta che apre la presa. */
+function SignalButton({ signal, armed, disabled, onPress }: { signal: TresetteSignal; armed: boolean; disabled: boolean; onPress: () => void }) {
+  const t = SIGNAL_TEXT[signal];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={disabled ? `${t.label}: non hai carte adatte` : `${t.label}: ${t.mine}`}
+      accessibilityState={{ disabled, selected: armed }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ flex: 1 }}
+    >
+      {({ pressed }) => (
+        <View
+          style={{
+            height: 42,
+            borderRadius: 999,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            backgroundColor: armed ? '#fbbf24' : 'rgba(0,0,0,0.3)',
+            borderWidth: 1,
+            borderColor: armed ? '#fbbf24' : 'rgba(255,255,255,0.3)',
+            opacity: disabled ? 0.35 : pressed ? 0.75 : 1,
+          }}
+        >
+          <Ionicons name={t.icon} size={17} color={armed ? '#000' : '#fff'} />
+          <Text style={{ color: armed ? '#000' : '#fff', fontSize: 14, fontWeight: '700' }}>{t.label}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Tresette a coppie: avviso del segnale dato da chi ha aperto la presa. */
+function SignalBanner({ names, play }: { names: string[]; play: Play }) {
+  const t = SIGNAL_TEXT[play.signal!];
+  return (
+    <View className="mt-1 flex-row items-center gap-2.5 rounded-3xl bg-amber-400/95 px-4 py-2">
+      <Ionicons name={t.icon} size={20} color="#000" />
+      <PlayingCard card={play.card} width={26} />
+      <View className="shrink">
+        <Text style={{ color: '#000', fontSize: 15, fontWeight: '800' }}>
+          {play.player === 0 ? t.you : `${names[play.player]} ${t.verb}`}
+        </Text>
+        <Text style={{ color: '#000', fontSize: 12 }}>{play.player === 0 ? t.mine : t.meaning}</Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Tresette: tasto in alto a destra per rivedere gli accusi della smazzata in corso.
+ * Prima della seconda presa si vedono solo i propri (quelli degli altri si scoprono dopo).
+ */
+function AccusiButton({ names, accusi, revealed }: { names: string[]; accusi: TresetteAccuso[]; revealed: boolean }) {
+  const [open, setOpen] = useState(false);
+  const shown = revealed ? accusi : accusi.filter((a) => a.player === 0);
+  return (
+    <>
+      <View pointerEvents="box-none" style={{ position: 'absolute', right: -8, top: 2, zIndex: 10 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Vedi gli accusi di questa smazzata" onPress={() => setOpen(true)} hitSlop={8}>
+          {({ pressed }) => (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                borderRadius: 999,
+                backgroundColor: 'rgba(0,0,0,0.3)',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                opacity: pressed ? 0.7 : 1,
+              }}
+            >
+              <Ionicons name="megaphone-outline" size={16} color="#fff" />
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>Accusi{shown.length ? ` (${shown.length})` : ''}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Chiudi"
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        >
+          <View
+            className="items-center gap-3 rounded-3xl px-5 py-4"
+            style={{ backgroundColor: '#065f46', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', maxWidth: 520 }}
+          >
+            <AppText className="text-center text-base font-bold text-white">Accusi di questa smazzata</AppText>
+            {shown.length === 0 ? (
+              <AppText className="text-center text-sm text-white/85">{revealed ? 'Nessun accuso' : 'Non hai accusi'}</AppText>
+            ) : (
+              shown.map((a) => (
+                <View key={a.player + a.cards.join()} className="flex-row flex-wrap items-center justify-center gap-2">
+                  <AppText className="text-sm font-bold text-white">
+                    {a.player === 0 ? 'Tu' : names[a.player]}: {ACCUSO_LABEL[a.kind]}
+                  </AppText>
+                  {a.cards.map((c) => (
+                    <PlayingCard key={c} card={c} width={30} />
+                  ))}
+                  <AppText className="text-sm font-extrabold text-amber-300">+{a.points}</AppText>
+                </View>
+              ))
+            )}
+            {!revealed && (
+              <AppText className="text-center text-xs text-white/70">Gli accusi degli altri si scoprono alla seconda mano</AppText>
+            )}
+            <AppText className="text-[11px] text-white/60">Tocca per chiudere</AppText>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
 
 /** Tresette: accusi fatti alla distribuzione. */
 function TresetteAccusiBanner({ names, accusi }: { names: string[]; accusi: TresetteAccuso[] }) {

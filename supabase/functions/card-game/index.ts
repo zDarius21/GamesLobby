@@ -1755,11 +1755,24 @@ function trickWinner(s, trick) {
   }
   return best.player;
 }
-function playCard(s, player, card) {
+function canSignal(s, player) {
+  return s.game === "tresette" && s.numPlayers === 4 && s.phase === "playing" && s.turn === player && s.trick.length === 0 && s.captured.some((c) => c.length > 0);
+}
+function signalsFor(s, player, card) {
+  if (!canSignal(s, player) || !s.hands[player].includes(card)) return [];
+  const rest = s.hands[player].filter((c) => c !== card && suitOf(c) === suitOf(card));
+  const out = [];
+  if (rest.some((c) => rankOf(c) === 3 || rankOf(c) === 2)) out.push("busso");
+  if (rest.length >= 2) out.push("striscio");
+  if (rest.length === 0) out.push("volo");
+  return out;
+}
+function playCard(s, player, card, signal) {
   if (s.phase !== "playing" || s.turn !== player) throw new Error("Non \xE8 il tuo turno");
   if (!legalMoves(s, player).includes(card)) throw new Error("Mossa non valida");
+  if (signal && !signalsFor(s, player, card).includes(signal)) throw new Error("Segnale non valido con questa carta");
   const hands = s.hands.map((h, i) => i === player ? h.filter((c) => c !== card) : h);
-  const trick = [...s.trick, { player, card }];
+  const trick = [...s.trick, signal ? { player, card, signal } : { player, card }];
   const voids = trackVoids(s, player, card);
   const shown = s.shown?.some((c) => c.includes(card)) ? s.shown.map((c, i) => i === player ? c.filter((x) => x !== card) : c) : s.shown;
   if (trick.length === s.numPlayers) return { ...s, hands, trick, voids, shown, phase: "trickDone" };
@@ -2195,7 +2208,12 @@ function autoStep(state, level, rng) {
       if (canSwapSeven(state, state.turn) && strength(state.game, state.trump) > strength(state.game, sevenOfTrump(state))) {
         return swapSeven(state, state.turn);
       }
-      return playCard(state, state.turn, chooseTrickCard(state, state.turn, level, rng));
+      {
+        const card = chooseTrickCard(state, state.turn, level, rng);
+        const signals = signalsFor(state, state.turn, card);
+        const signal = ["busso", "volo", "striscio"].find((k) => signals.includes(k));
+        return playCard(state, state.turn, card, signal);
+      }
     case "scopa":
       return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
     case "scala40":
@@ -2216,7 +2234,7 @@ function applyMove(state, seat, m) {
       if (m.kind === "swap7") return swapSeven(state, seat);
       if (m.kind === "ammonta") return ammontare(state, seat);
       if (m.kind !== "card") break;
-      return playCard(state, seat, m.card);
+      return playCard(state, seat, m.card, m.signal);
     case "scopa":
       if (m.kind !== "scopa") break;
       return applyScopaMove(state, seat, m.move);
@@ -2300,7 +2318,8 @@ function viewFor(state, seat) {
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         lastAmmonto: s.lastAmmonto && { ...s.lastAmmonto, player: P(s.lastAmmonto.player) },
-        accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
+        // gli accusi degli altri si scoprono alla seconda presa
+        accusi: s.accusi?.filter((a) => a.player === seat || s.captured.some((c) => c.length > 0)).map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
         // le carte pescate nel Tresette in due sono mostrate a tutti
         lastDraws: s.lastDraws?.map((d) => ({ ...d, player: P(d.player) })) ?? null,

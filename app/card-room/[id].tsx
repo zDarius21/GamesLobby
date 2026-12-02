@@ -360,7 +360,7 @@ function RoomGame({
           game={room.game}
           state={shown}
           names={names}
-          onPlay={(card) => moveAlert({ kind: 'card', card })}
+          onPlay={(card, signal) => moveAlert({ kind: 'card', card, signal })}
           onSwap={() => moveAlert({ kind: 'swap7' })}
           onAmmonta={() => moveAlert({ kind: 'ammonta' })}
         />

@@ -38,6 +38,8 @@ import {
   trickGoalOptions,
   trickOutcome,
   trickPlayerOptions,
+  signalsFor,
+  TresetteSignal,
   TrickState,
 } from './trick';
 import { chooseTrickCard } from './trickAi';
@@ -47,7 +49,8 @@ export type Outcome = 'won' | 'lost' | 'draw';
 
 /** Mossa di un giocatore, indipendente dal posto a tavola. */
 export type CardMove =
-  | { kind: 'card'; card: Card }
+  /** `signal`: Tresette a coppie, segnale al compagno di chi apre la presa. */
+  | { kind: 'card'; card: Card; signal?: TresetteSignal }
   /** 151: scambia il 7 di briscola con la briscola scoperta. */
   | { kind: 'swap7' }
   /** Tresette in due: rimischia e ridà le carte (mano con al massimo 1 punto e ⅓). */
@@ -191,7 +194,13 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
       if (canSwapSeven(state, state.turn) && strength(state.game, state.trump!) > strength(state.game, sevenOfTrump(state)!)) {
         return swapSeven(state, state.turn);
       }
-      return playCard(state, state.turn, chooseTrickCard(state, state.turn, level, rng));
+      {
+        const card = chooseTrickCard(state, state.turn, level, rng);
+        // Tresette a coppie: il computer dà il segnale che le sue carte permettono (busso, poi volo, poi striscio).
+        const signals = signalsFor(state, state.turn, card);
+        const signal = (['busso', 'volo', 'striscio'] as const).find((k) => signals.includes(k));
+        return playCard(state, state.turn, card, signal);
+      }
     case 'scopa':
       return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
     case 'scala40':
@@ -216,7 +225,7 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
       if (m.kind === 'swap7') return swapSeven(state, seat);
       if (m.kind === 'ammonta') return ammontare(state, seat);
       if (m.kind !== 'card') break;
-      return playCard(state, seat, m.card);
+      return playCard(state, seat, m.card, m.signal);
     case 'scopa':
       if (m.kind !== 'scopa') break;
       return applyScopaMove(state, seat, m.move);

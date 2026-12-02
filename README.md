@@ -45,7 +45,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
 | 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto, ai 21 |
 | 👥 **Scopone scientifico** | italiane | 4 a coppie | 10 carte a testa, tavola vuota |
-| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco), ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
+| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco, scoperti alla seconda mano), in quattro busso, striscio e volo, ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |

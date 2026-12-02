@@ -27,7 +27,6 @@ function Play({ game }: { game: CardGameId }) {
   const info = CARD_GAMES[game];
   const session = useCardStore((s) => s.sessions[game]);
   const step = useCardStore((s) => s.step);
-  const playHumanCard = useCardStore((s) => s.playHumanCard);
   const playHumanScopa = useCardStore((s) => s.playHumanScopa);
   const nextHand = useCardStore((s) => s.nextHand);
   const humanMove = useCardStore((s) => s.humanMove);
@@ -149,7 +148,7 @@ function Play({ game }: { game: CardGameId }) {
         <TrickTable
           game={game}
           state={state}
-          onPlay={(c) => playHumanCard(game, c)}
+          onPlay={(c, signal) => humanMove(game, { kind: 'card', card: c, signal })}
           onSwap={() => humanMove(game, { kind: 'swap7' })}
           onAmmonta={() => humanMove(game, { kind: 'ammonta' })}
         />

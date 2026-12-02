@@ -49,7 +49,10 @@ export function viewFor(state: CardState, seat: number): CardState {
         lastMarriages: s.lastMarriages?.map((m) => ({ ...m, player: P(m.player) })),
         lastSwap: s.lastSwap && { ...s.lastSwap, player: P(s.lastSwap.player) },
         lastAmmonto: s.lastAmmonto && { ...s.lastAmmonto, player: P(s.lastAmmonto.player) },
-        accusi: s.accusi?.map((a) => ({ ...a, player: P(a.player) })),
+        // gli accusi degli altri si scoprono alla seconda presa
+        accusi: s.accusi
+          ?.filter((a) => a.player === seat || s.captured.some((c) => c.length > 0))
+          .map((a) => ({ ...a, player: P(a.player) })),
         voids: s.voids && rotPlayers(s.voids),
         // le carte pescate nel Tresette in due sono mostrate a tutti
         lastDraws: s.lastDraws?.map((d) => ({ ...d, player: P(d.player) })) ?? null,

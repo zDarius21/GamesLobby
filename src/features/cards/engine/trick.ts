@@ -26,9 +26,19 @@ export interface TresetteAccuso {
   points: number;
 }
 
+/**
+ * Tresette a coppie: segnale al compagno di chi apre la presa.
+ * busso = ho ancora il Tre o il Due di questo seme, prendi e torna; striscio = ne ho ancora (almeno altre due);
+ * volo = era l'ultima di questo seme.
+ */
+export type TresetteSignal = 'busso' | 'striscio' | 'volo';
+export const TRESETTE_SIGNALS: TresetteSignal[] = ['busso', 'striscio', 'volo'];
+
 export interface Play {
   player: number;
   card: Card;
+  /** Tresette a coppie: segnale dato aprendo la presa. */
+  signal?: TresetteSignal;
 }
 
 export interface TrickHandResult {
@@ -353,11 +363,38 @@ export function trickWinner(s: Pick<TrickState, 'game' | 'trump'>, trick: Play[]
   return best.player;
 }
 
-export function playCard(s: TrickState, player: number, card: Card): TrickState {
+/**
+ * Tresette a coppie: chi apre la presa può dare un segnale al compagno, una volta, giocando la carta.
+ * Non alla prima presa della smazzata (è quella degli accusi).
+ */
+export function canSignal(s: TrickState, player: number): boolean {
+  return (
+    s.game === 'tresette' &&
+    s.numPlayers === 4 &&
+    s.phase === 'playing' &&
+    s.turn === player &&
+    s.trick.length === 0 &&
+    s.captured.some((c) => c.length > 0)
+  );
+}
+
+/** Segnali che si possono dare giocando `card`, in base alle altre carte dello stesso seme in mano. */
+export function signalsFor(s: TrickState, player: number, card: Card): TresetteSignal[] {
+  if (!canSignal(s, player) || !s.hands[player].includes(card)) return [];
+  const rest = s.hands[player].filter((c) => c !== card && suitOf(c) === suitOf(card));
+  const out: TresetteSignal[] = [];
+  if (rest.some((c) => rankOf(c) === 3 || rankOf(c) === 2)) out.push('busso');
+  if (rest.length >= 2) out.push('striscio');
+  if (rest.length === 0) out.push('volo');
+  return out;
+}
+
+export function playCard(s: TrickState, player: number, card: Card, signal?: TresetteSignal): TrickState {
   if (s.phase !== 'playing' || s.turn !== player) throw new Error('Non è il tuo turno');
   if (!legalMoves(s, player).includes(card)) throw new Error('Mossa non valida');
+  if (signal && !signalsFor(s, player, card).includes(signal)) throw new Error('Segnale non valido con questa carta');
   const hands = s.hands.map((h, i) => (i === player ? h.filter((c) => c !== card) : h));
-  const trick = [...s.trick, { player, card }];
+  const trick: Play[] = [...s.trick, signal ? { player, card, signal } : { player, card }];
   const voids = trackVoids(s, player, card);
   // una carta pescata e mostrata, una volta giocata, non è più "da ricordare"
   const shown = s.shown?.some((c) => c.includes(card)) ? s.shown.map((c, i) => (i === player ? c.filter((x) => x !== card) : c)) : s.shown;
