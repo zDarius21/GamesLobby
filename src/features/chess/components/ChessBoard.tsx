@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
+import { Animated, Image, PanResponder, Pressable, Text, View } from 'react-native';
 import type { UiMove } from '../engine/game';
 import { animFactor } from '@/ui/animationSpeed';
+import { BOARD_TEXTURES } from '../boardTextures';
 import { BOARD_COLORS, useChessPrefs } from '../prefs';
 import { ChessPiece } from './ChessPiece';
 
@@ -37,6 +38,8 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
   const sq = size / 8;
   const theme = useChessPrefs((p) => p.board);
   const { light: BOARD_LIGHT, dark: BOARD_DARK } = BOARD_COLORS[theme] ?? BOARD_COLORS.legno;
+  // con una texture le case sono trasparenti e sotto c'è l'immagine della scacchiera
+  const texture = BOARD_TEXTURES[theme];
   // Selezione, promozione e trascinamento si azzerano a ogni nuova posizione.
   const posKey = `${ply}:${moves.length}`;
   const [selected, setSelected] = useKeyedState<number | null>(posKey, null);
@@ -165,7 +168,7 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
     const col = flipped ? 7 - (s & 7) : s & 7;
     const row = flipped ? s >> 3 : 7 - (s >> 3);
     squares.push(
-      <View key={s} style={{ position: 'absolute', left: x, top: y, width: sq, height: sq, backgroundColor: dark ? BOARD_DARK : BOARD_LIGHT }}>
+      <View key={s} style={{ position: 'absolute', left: x, top: y, width: sq, height: sq, backgroundColor: texture ? undefined : dark ? BOARD_DARK : BOARD_LIGHT }}>
         {hl && <View style={{ position: 'absolute', inset: 0, backgroundColor: hl }} />}
         {checkSquare === s && (
           <View style={{ position: 'absolute', inset: sq * 0.04, borderRadius: sq, backgroundColor: 'rgba(220, 38, 38, 0.7)' }} />
@@ -227,6 +230,7 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
         style={{ width: size, height: size }}
       >
         <View pointerEvents="none" style={{ width: size, height: size }}>
+          {texture && <Image source={texture} style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }} />}
           {squares}
           {pieces}
           {hints}

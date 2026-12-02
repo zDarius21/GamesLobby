@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { TABLE_TEXTURES } from '../tableTextures';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/ui/components';
 import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
@@ -37,25 +38,32 @@ export function TableShell({
 }) {
   const background = useCardPrefs((p) => p.tableBackground);
   const bg = theme === 'felt' ? (TABLE_BACKGROUNDS[background] ?? TABLE_BACKGROUNDS.verde) : THEMES[theme];
+  const texture = theme === 'felt' ? TABLE_TEXTURES[background] : undefined;
   return (
     <View style={{ flex: 1, backgroundColor: bg.base }}>
       <StatusBar hidden />
       <NavigationBar hidden />
       {'grain' in bg && bg.grain && <WoodGrain />}
+      {/* texture: stirata a tutto schermo (così la cucitura della pelle resta sempre visibile) */}
+      {texture && (
+        <Image source={texture} resizeMode="stretch" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} />
+      )}
       {/* luce al centro del tavolo, per dare profondità al panno */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: '-20%',
-          right: '-20%',
-          top: '12%',
-          bottom: '12%',
-          borderRadius: 9999,
-          backgroundColor: bg.glow,
-          opacity: 0.55,
-        }}
-      />
+      {!texture && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: '-20%',
+            right: '-20%',
+            top: '12%',
+            bottom: '12%',
+            borderRadius: 9999,
+            backgroundColor: bg.glow,
+            opacity: 0.55,
+          }}
+        />
+      )}
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, paddingHorizontal: 12 }}>
         <View className="h-12 flex-row items-center justify-between">
           <RoundButton icon="chevron-back" label="Indietro" onPress={onBack} />

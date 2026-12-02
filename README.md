@@ -39,7 +39,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; a fine partita la cartina mostra dove si trova; bandiera del giorno, allenamento e sfida online a 5 round |
 | 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno, allenamento e sfida online a 5 round |
 | 📐 **Indovina l'angolo** | – | 1 · online 2–4 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno, allenamento e sfida online a 5 round |
-| ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 3 stili di pezzi e 3 scacchiere |
+| ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 6 stili di pezzi e 6 scacchiere (anche in legno, marmo e pietra) |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
 | 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
@@ -62,8 +62,9 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   materiale insufficiente), scacchiera a tocco o trascinamento, notazione italiana, suggerimenti e mosse annullabili
   contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
   d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
-  Elo e classifica. Tre stili di pezzi (Classici, Moderni, Antichi) e tre scacchiere (Legno, Torneo, Ghiaccio),
-  da scegliere nel menu degli scacchi o nel profilo. Il computer è pensato per essere battibile: il Facile guarda
+  Elo e classifica. Sei stili di pezzi (Classici, Moderni, Antichi, Eleganti, Fantasia, Intagliati) e sei
+  scacchiere (Legno, Torneo, Ghiaccio e, con texture, Noce, Marmo, Pietra), da scegliere nel menu degli scacchi o nel
+  profilo. Il computer è pensato per essere battibile: il Facile guarda
   solo la mossa successiva e sbaglia spesso, il Medio pensa due mosse avanti e ogni tanto si distrae, il Difficile
   calcola qualche mossa in più ma può ancora sbagliare.
 - **Giochi del giorno** (Indovina la bandiera, Indovina la parola, Indovina l'angolo): una sfida al giorno uguale per
@@ -97,7 +98,8 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Tavolo del poker** con panno verde e bordo imbottito, pile di fiches accanto ai giocatori, puntate davanti ai posti,
   pulsanti grandi per le azioni e un'animazione finale che scopre le mani rimaste e mette in risalto chi vince.
 - **Mazzi Napoletane o Piacentine** a scelta.
-- **Quattro tavoli** a scelta nel profilo: panno verde, blu o bordeaux, oppure legno (il poker ha la sua sala da casinò).
+- **Sette tavoli** a scelta nel profilo: panno verde, blu o bordeaux e legno a tinta unita, oppure con texture feltro,
+  doghe di noce e pelle cucita (il poker ha la sua sala da casinò).
 - **Partite in corso**: nella lobby un riquadro le elenca e le chiude tutte con un tocco (senza contarle; le sfide
   del giorno già iniziate contano come perse). Nel profilo *Salva le partite in corso* si può spegnere: uscendo da
   una partita la si chiude e la volta dopo si ricomincia da capo (le sfide del giorno restano).
@@ -293,11 +295,14 @@ supabase/
   functions/                 Funzioni impacchettate, pronte da pubblicare
 assets/
   cards/                     Mazzi Napoletane e Piacentine
+  chess/                     Pezzi disegnati (SVG originali e PNG) e texture delle scacchiere
+  tables/                    Texture dei tavoli da gioco
   flags/                     197 bandiere
   sounds/                    Voce di vittoria e pianto del Sudoku
 scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
                              dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
-                             download Piacentine, icone e banca dei Sudoku
+                             texture di scacchiere e tavoli (build-textures), pezzi degli scacchi
+                             (build-chess-pieces), download Piacentine, icone e banca dei Sudoku
 IOS.md                       Come compilare e installare l'app su iPhone
 ```
 
@@ -340,5 +345,8 @@ classifica delle sfide online.
   ([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0), tentativi validi anche da
   [napolux/paroleitaliane](https://github.com/napolux/paroleitaliane) (MIT).
 - **Suoni del Sudoku**: generati per l'app (voce sintetica e suoni sintetizzati).
+- **Pezzi degli scacchi** Eleganti e Fantasia: set "celtic" e "fantasy" di Maurizio Monge (MIT); Intagliati: set
+  "rhosgfx" di RhosGFX (CC0), presi dal repository di lichess. Texture di scacchiere e tavoli disegnate dall'app.
 
-Dettagli in [`assets/cards/CREDITI.md`](assets/cards/CREDITI.md) e [`assets/flags/CREDITI.md`](assets/flags/CREDITI.md).
+Dettagli in [`assets/cards/CREDITI.md`](assets/cards/CREDITI.md), [`assets/flags/CREDITI.md`](assets/flags/CREDITI.md) e
+[`assets/chess/CREDITI.md`](assets/chess/CREDITI.md).

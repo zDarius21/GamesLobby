@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { BOARD_TEXTURES } from '../boardTextures';
 import { AppText } from '@/ui/components';
 import {
   BOARD_COLORS,
@@ -18,8 +19,11 @@ const PREVIEW = ['bQ', 'wN', 'bP', 'wK'];
 
 function MiniBoard({ theme, set }: { theme: BoardTheme; set: PieceSet }) {
   const colors = BOARD_COLORS[theme];
+  const texture = BOARD_TEXTURES[theme];
   return (
     <View style={{ width: SQ * 2, height: SQ * 2, flexDirection: 'row', flexWrap: 'wrap', borderRadius: 6, overflow: 'hidden' }}>
+      {/* texture: si vede l'angolo in alto a sinistra della scacchiera (2 case per lato) */}
+      {texture && <Image source={texture} style={{ position: 'absolute', left: 0, top: 0, width: SQ * 8, height: SQ * 8 }} />}
       {PREVIEW.map((code, i) => (
         <View
           key={i}
@@ -28,7 +32,7 @@ function MiniBoard({ theme, set }: { theme: BoardTheme; set: PieceSet }) {
             height: SQ,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: (Math.floor(i / 2) + i) % 2 === 0 ? colors.light : colors.dark,
+            backgroundColor: texture ? undefined : (Math.floor(i / 2) + i) % 2 === 0 ? colors.light : colors.dark,
           }}
         >
           <ChessPiece code={code} size={SQ * 0.86} set={set} />
@@ -45,7 +49,8 @@ function Option({ label, active, onPress, children }: { label: string; active: b
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       onPress={onPress}
-      className={`flex-1 items-center gap-2 rounded-3xl p-3 active:opacity-70 ${
+      style={{ width: '30%', flexGrow: 1 }}
+      className={`items-center gap-2 rounded-3xl p-3 active:opacity-70 ${
         active
           ? 'border-2 border-indigo-600 bg-indigo-50 dark:border-sky-400 dark:bg-neutral-800'
           : 'border-2 border-transparent bg-slate-100 dark:bg-neutral-900'
@@ -70,7 +75,7 @@ export function ChessStylePicker() {
       <AppText variant="caption" className="text-sm">
         Pezzi
       </AppText>
-      <View className="flex-row gap-3">
+      <View className="flex-row flex-wrap gap-3">
         {PIECE_SETS.map((s) => (
           <Option key={s} label={PIECE_SET_LABELS[s]} active={s === pieces} onPress={() => setPieces(s)}>
             <MiniBoard theme={board} set={s} />
@@ -80,7 +85,7 @@ export function ChessStylePicker() {
       <AppText variant="caption" className="mt-1 text-sm">
         Scacchiera
       </AppText>
-      <View className="flex-row gap-3">
+      <View className="flex-row flex-wrap gap-3">
         {BOARD_THEMES.map((t) => (
           <Option key={t} label={BOARD_THEME_LABELS[t]} active={t === board} onPress={() => setBoard(t)}>
             <MiniBoard theme={t} set={pieces} />

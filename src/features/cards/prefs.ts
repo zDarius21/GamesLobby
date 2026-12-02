@@ -7,12 +7,16 @@ export type ItalianDeck = 'napoletane' | 'piacentine';
 export const ITALIAN_DECK_LABELS: Record<ItalianDeck, string> = { napoletane: 'Napoletane', piacentine: 'Piacentine' };
 
 /** Sfondo del tavolo dei giochi di carte (il poker ha la sua sala da casinò). */
-export type TableBackground = 'verde' | 'blu' | 'bordeaux' | 'legno';
+export type TableBackground = 'verde' | 'blu' | 'bordeaux' | 'legno' | 'feltro' | 'noce' | 'pelle';
 export const TABLE_BACKGROUNDS: Record<TableBackground, { label: string; base: string; glow: string; grain?: boolean }> = {
   verde: { label: 'Verde', base: '#065f46', glow: '#047857' },
   blu: { label: 'Blu', base: '#0c3b5e', glow: '#155e8c' },
   bordeaux: { label: 'Bordeaux', base: '#5a1426', glow: '#7f1d37' },
   legno: { label: 'Legno', base: '#4a2f1b', glow: '#6b4528', grain: true },
+  // con texture (vedi tableTextures.ts): `base` è il colore medio, usato per i riquadri
+  feltro: { label: 'Feltro', base: '#0b5e43', glow: '#0c6b4b' },
+  noce: { label: 'Noce', base: '#5e3a20', glow: '#6e4426' },
+  pelle: { label: 'Pelle', base: '#4f241a', glow: '#5e2c20' },
 };
 
 interface Prefs {

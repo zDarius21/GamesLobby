@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { TABLE_TEXTURES } from '../tableTextures';
 import { AppText } from '@/ui/components';
 import { TABLE_BACKGROUNDS, TableBackground, useCardPrefs } from '../prefs';
 
@@ -10,6 +11,7 @@ export function TablePicker() {
     <View className="flex-row flex-wrap gap-3">
       {(Object.keys(TABLE_BACKGROUNDS) as TableBackground[]).map((k) => {
         const bg = TABLE_BACKGROUNDS[k];
+        const texture = TABLE_TEXTURES[k];
         const active = k === current;
         return (
           <Pressable
@@ -31,9 +33,13 @@ export function TablePicker() {
                   ))}
                 </View>
               )}
-              <View
-                style={{ position: 'absolute', left: '10%', right: '10%', top: '18%', bottom: '18%', borderRadius: 999, backgroundColor: bg.glow, opacity: 0.55 }}
-              />
+              {texture ? (
+                <Image source={texture} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }} />
+              ) : (
+                <View
+                  style={{ position: 'absolute', left: '10%', right: '10%', top: '18%', bottom: '18%', borderRadius: 999, backgroundColor: bg.glow, opacity: 0.55 }}
+                />
+              )}
               {/* due carte coperte, per farsi un'idea */}
               <View style={{ position: 'absolute', top: 12, left: '50%', marginLeft: -20, flexDirection: 'row' }}>
                 {[0, 1].map((i) => (

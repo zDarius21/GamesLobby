@@ -2,7 +2,8 @@ import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import FontAwesome6 from '@expo/vector-icons/FontAwesome6';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo, ReactNode } from 'react';
-import { TextStyle, View } from 'react-native';
+import { Image, TextStyle, View } from 'react-native';
+import { PIECE_IMAGES } from '../pieceImages';
 import { PieceSet, useChessPrefs } from '../prefs';
 
 type Kind = 'K' | 'Q' | 'R' | 'B' | 'N' | 'P';
@@ -33,7 +34,7 @@ interface SetSpec {
   edge: 'line' | number;
 }
 
-const SETS: Record<PieceSet, SetSpec> = {
+const SETS: Partial<Record<PieceSet, SetSpec>> = {
   // Come nei diagrammi: pezzi pieni con il contorno e i dettagli disegnati sopra.
   classici: {
     scale: 0.8,
@@ -83,7 +84,18 @@ const DIRS = [
  */
 export const ChessPiece = memo(function ChessPiece({ code, size, set }: { code: string; size: number; set?: PieceSet }) {
   const chosen = useChessPrefs((p) => p.pieces);
-  const spec = SETS[set ?? chosen] ?? SETS.classici;
+  const which = set ?? chosen;
+  const images = PIECE_IMAGES[which];
+  if (images) {
+    // i pezzi disegnati riempiono già la loro casa (con il loro margine): un po' più grandi delle icone
+    const img = size * 1.16;
+    return (
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Image source={images[code] ?? images.wP} style={{ width: img, height: img }} resizeMode="contain" />
+      </View>
+    );
+  }
+  const spec = SETS[which] ?? SETS.classici!;
   const name = NAMES[code[1]?.toUpperCase() as Kind] ?? NAMES.P;
   const c = code[0] === 'w' ? spec.white : spec.black;
   const g = size * spec.scale;
