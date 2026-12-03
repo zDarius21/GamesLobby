@@ -4,7 +4,6 @@ import { Text, View } from 'react-native';
 import { KeyButton } from '@/ui/KeyButton';
 import Animated, {
   Easing,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -68,9 +67,13 @@ function Tile({
       borderColor: half ? markColor : letter ? c.filled : c.border,
     };
   });
-  const textStyle = useAnimatedStyle(() => ({
-    color: interpolateColor(p.value, [0, 0.49, 0.5, 1], [c.text, c.text, '#ffffff', '#ffffff']),
-  }));
+  // Due scritte sovrapposte (scura e bianca) che si scambiano con l'opacità: animare `color` del testo
+  // su iOS fa reimpaginare la scritta e le lettere strette come la "I" sparivano. La larghezza fissa
+  // con il testo centrato evita che il riquadro della lettera venga calcolato troppo stretto.
+  const darkStyle = useAnimatedStyle(() => ({ opacity: p.value >= 0.5 ? 0 : 1 }));
+  const lightStyle = useAnimatedStyle(() => ({ opacity: p.value >= 0.5 ? 1 : 0 }));
+  const text = { position: 'absolute' as const, left: 0, right: 0, textAlign: 'center' as const, fontSize: size * 0.5, fontWeight: '800' as const };
+  const L = letter.toUpperCase();
   return (
     <Animated.View
       style={[
@@ -78,7 +81,8 @@ function Tile({
         style,
       ]}
     >
-      <Animated.Text style={[{ fontSize: size * 0.5, fontWeight: '800' }, textStyle]}>{letter.toUpperCase()}</Animated.Text>
+      <Animated.Text numberOfLines={1} style={[text, { color: c.text }, darkStyle]}>{L}</Animated.Text>
+      <Animated.Text numberOfLines={1} style={[text, { color: '#ffffff' }, lightStyle]}>{L}</Animated.Text>
     </Animated.View>
   );
 }
