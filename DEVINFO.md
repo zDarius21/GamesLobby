@@ -1,0 +1,189 @@
+# INFORMAZIONI PER LO SVILUPPO E TESTING DELL'APP
+
+## Come funziona l'online
+
+Le partite di carte online sono **autoritative lato server**: nessun client vede le carte degli altri.
+
+```mermaid
+flowchart LR
+  A[App] -- mossa --> F["Edge Function<br/>card-game"]
+  F -- stato completo --> G[("card_games<br/>(nessun accesso client)")]
+  F -- "una vista per giocatore<br/>(carte altrui nascoste)" --> V[(card_views)]
+  V -- Realtime --> A
+```
+
+- I **motori dei giochi** (`src/features/cards/engine`) sono TypeScript puro: li usa l'app contro il computer e
+  la Edge Function, impacchettata con esbuild in `supabase/functions/card-game/index.ts`.
+- Ogni mossa è validata dal motore sul server; ogni giocatore riceve una **vista ruotata** (lui è sempre in basso)
+  con le carte avversarie sostituite da `??`.
+- Le mosse del computer avanzano un passo alla volta con controllo di versione, così più client non si pestano i piedi.
+- Le stanze si creano con la funzione SQL `create_card_room`, che riceve anche il numero di posti per i giochi che
+  si possono fare in 2 o in 4 (controllato da `card_game_seats_allowed`).
+
+Gli **scacchi online** seguono lo stesso schema con la Edge Function `chess-game`: la partita (`chess_games`) è
+leggibile dai due giocatori ma la scrive solo il server, che valida ogni mossa con il motore, gestisce gli orologi
+(partono dopo la prima mossa di entrambi) e a fine partita aggiorna l'Elo con la funzione SQL `apply_chess_result`,
+eseguibile solo dal server.
+
+L'online dei **giochi del giorno** usa solo funzioni SQL (`puzzle_guess`, `puzzle_next_round`…), senza Edge Function:
+le soluzioni dei 5 round le sceglie il server, che controlla ogni tentativo e calcola punti e classifica. Agli altri
+arrivano solo i progressi (colori delle lettere, vicinanza), mai le risposte; la parola da indovinare resta sul server
+finché il round non è finito.
+
+## Avvio rapido
+
+Requisiti: Node 20+.
+
+```bash
+npm install
+npm run fetch:piacentine   # scarica le immagini delle carte Piacentine (vedi Crediti)
+npx expo start
+```
+
+Senza file `.env` l'app parte in **modalità ospite**: tutti i giochi contro il computer funzionano offline.
+
+## Configurare Supabase
+
+Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorno online, notifiche push.
+
+1. Crea un progetto su [supabase.com](https://supabase.com) (piano gratuito).
+2. **SQL Editor**: esegui in ordine i file di `supabase/migrations/` (dal più vecchio al più nuovo).
+   Se aggiorni un progetto già configurato, esegui solo i file nuovi: per esempio
+   `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte,
+   `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online, `20261203000001_card_goal.sql` per
+   scegliere la lunghezza della partita (Briscola 2 su 3, Tresette ai 31) nelle stanze di carte.
+   `20261204000001_invite_push.sql` aggiunge le notifiche push per gli inviti a carte e scacchi,
+   `20261205000001_puzzle_online.sql` e poi `20261205000002_puzzle_data.sql` (parole e bandiere, generata da
+   `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera;
+   `20261206000001_puzzle_rounds.sql` porta queste sfide a 5 round e aggiunge l'online di Indovina l'angolo;
+   `20261207000001_room_chat.sql` aggiunge la chat delle stanze e la sostituzione col computer di chi abbandona
+   una partita di carte (serve anche la nuova versione di `card-game`); `20261208000001_reflex_online.sql` aggiunge
+   l'online del Reflex tester; `20261209000001_blackjack_online.sql` le stanze di Blackjack (con la nuova `card-game`); `20261210000001_words_timer.sql`
+   i 3 minuti per ogni parola nelle sfide online di Indovina la parola.
+3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
+   `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
+   Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
+4. Copia `.env.example` in `.env` e inserisci *Project URL* e chiave **publishable/anon** (mai la `service_role`).
+5. **Authentication → URL Configuration → Redirect URLs**: aggiungi `exp://**` e `gameslobby://**`.
+
+<details>
+<summary>Accesso con Google (facoltativo)</summary>
+
+1. [Google Cloud Console](https://console.cloud.google.com) → *Credentials → OAuth client ID* → **Web application**.
+2. *Authorized redirect URIs*: `https://<ref>.supabase.co/auth/v1/callback`.
+3. Supabase → **Authentication → Providers → Google**: abilita e incolla Client ID e Secret.
+</details>
+
+<details>
+<summary>Accesso con Apple (solo iPhone)</summary>
+
+1. Supabase → **Authentication → Providers → Apple**: abilita.
+2. In **Client IDs** inserisci l'identificativo dell'app, `com.gameslobby.app`.
+3. Per l'accesso nativo dell'app non servono chiave segreta né *Services ID*. Dettagli in [IOS.md](IOS.md).
+</details>
+
+<details>
+<summary>Notifiche push (inviti a giocare e richieste di amicizia)</summary>
+
+Il database manda le notifiche al servizio push di Expo (estensione `pg_net`, già attivata dalla migrazione
+`20261118000003_push.sql`); l'app registra il telefono appena accedi. Senza questi passaggi tutto funziona,
+solo senza notifiche.
+
+1. **Progetto EAS** (gratuito): `npx eas-cli login`, poi `npx eas-cli init` (oppure crea il progetto su
+   [expo.dev](https://expo.dev)). Copia il *Project ID* e aggiungi al `.env` la riga `EAS_PROJECT_ID=<id>`.
+2. **Android, Firebase**: su [console.firebase.google.com](https://console.firebase.google.com) crea un progetto,
+   aggiungi un'app Android con pacchetto `com.gameslobby.app` e scarica `google-services.json` nella cartella
+   principale del progetto (viene usato da solo se c'è).
+3. **Android, chiave FCM**: in Firebase → *Impostazioni progetto → Account di servizio → Genera nuova chiave
+   privata*; caricala su expo.dev → progetto → *Credentials → Android → FCM V1 service account key*.
+   Questa chiave è segreta: non metterla nel progetto.
+4. **iPhone**: servono l'Apple Developer Program a pagamento e una build con EAS (la chiave APNs la crea EAS).
+   Con la build gratuita (`IOS_FREE_SIGNING=1`) le notifiche sono disattivate.
+5. Ricompila l'app. Al primo accesso chiede il permesso per le notifiche.
+
+Con l'app aperta le notifiche non compaiono (inviti e richieste si vedono già nell'app, in tempo reale).
+Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte, degli
+scacchi o del gioco del giorno (con l'invito da accettare), oppure gli amici.
+</details>
+
+> Dopo ogni modifica ai motori dei giochi rigenera le funzioni con `npm run build:edge` e ripubblicale
+> (la CI controlla che i file generati siano aggiornati).
+>
+> 
+## Struttura del progetto
+
+```
+app/                         Schermate (Expo Router)
+  (home)/                    Lobby con il menu in basso: Giochi · Amici
+  friends.tsx                Amici aperti dalla scheda Online dei giochi
+  sudoku/                    Menu del Sudoku (Gioca · Online · Statistiche · Profilo)
+  cards/[game]/              Menu di ogni gioco di carte (Gioca · Online · Statistiche · Regole)
+  chess/                     Menu degli scacchi (Gioca · Online · Statistiche · Regole)
+  chess-play.tsx             Scacchiera contro il computer
+  flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
+  words/ · words-play.tsx    Indovina la parola: menu (Gioca · Online · Statistiche · Regole) e partita
+  angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Online · Statistiche · Regole) e partita
+  reflex/ · reflex-play.tsx  Reflex tester: menu (Gioca · Online · Statistiche · Regole) e prova
+  puzzle-room/[id].tsx       Sfida online dei giochi del giorno (attesa, round, classifica)
+  chess-room/[id].tsx        Partita a scacchi online
+  play/[game].tsx            Tavolo contro il computer
+  card-room/[id].tsx         Stanza e tavolo online
+src/features/
+  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, poker, blackjack,
+                             IA (trickAi, scopaAi, scala40Ai, pokerAi), viste online (views), funzioni comuni (auto)
+  cards/components/          Tavoli (Table, Scala40Table, PokerTable, BlackjackTable), carte, animazioni, riepiloghi
+  cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
+  chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
+  chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
+  flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store,
+                             cartina finale (LocationMap; forme in worldShapes e riquadri in countryBoxes, generati)
+  words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
+  angles/                    Indovina l'angolo: regole (engine), disegno e tastierino, store
+  reflex/                    Reflex tester: regole e punti (engine), riquadro del test (ReflexPad), statistiche
+  puzzle/                    Parti comuni dei giochi del giorno (data, statistiche, menu, regole) e il loro online
+                             (stanze, round e punti, attesa, partita)
+  game/                      Sudoku: generatore, solver "umano", regole, store, suoni di vittoria e sconfitta
+  multiplayer/ auth/ stats/  Sudoku online, account, statistiche
+  daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
+  notifications/ invites/    Notifiche push e inviti mostrati nella lobby
+  inProgress/                Partite in corso: elenco, chiusura di tutte, preferenza «Salva le partite in corso»
+  chat/                      Chat delle stanze online (tutti i giochi)
+supabase/
+  migrations/                Schema SQL con Row Level Security
+  functions-src/             Sorgenti delle Edge Function card-game e chess-game
+  functions/                 Funzioni impacchettate, pronte da pubblicare
+assets/
+  cards/                     Mazzi Napoletane e Piacentine
+  chess/                     Pezzi disegnati (SVG originali e PNG) e texture delle scacchiere
+  tables/                    Texture dei tavoli da gioco
+  flags/                     197 bandiere
+  sounds/                    Voce di vittoria e pianto del Sudoku
+scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
+                             dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
+                             texture di scacchiere e tavoli (build-textures), pezzi degli scacchi
+                             (build-chess-pieces), download Piacentine, icone e banca dei Sudoku
+IOS.md                       Come compilare e installare l'app su iPhone
+```
+
+## Test
+
+```bash
+npm test            # motori dei giochi, IA, viste online, Sudoku, giochi del giorno, statistiche
+npm run typecheck   # TypeScript
+```
+
+I test giocano partite complete tra computer per ogni gioco e livello, verificano i punteggi (120 a Briscola anche
+in quattro, 11 o 21 a smazzata nel Tresette più gli accusi, conservazione delle fiches nel poker…) e che nessuna
+vista online mostri carte altrui (tranne quelle pubbliche, come le carte pescate nel Tresette in due).
+Le regole particolari hanno test dedicati: scambio del 7 e obblighi a mazzo finito nel 151, accuse alla
+distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
+Il **Blackjack** è verificato mano per mano con sabot preparati apposta (pagamenti 3 a 2, sbirciata del banco,
+assicurazione, divisioni e assi divisi, raddoppio, resa, banco sul 17 soft) e con una simulazione di decine di
+migliaia di mani giocate con la strategia di base, il cui vantaggio del banco deve restare intorno ai valori teorici
+(circa 0,5%).
+Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione iniziale, Kiwipete e altre) e con partite
+tra livelli del computer, compreso il finale donna contro re portato al matto.
+Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coordinate, nomi che non si confondono,
+parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
+della bandiera a ogni errore, sugli indizi dell'angolo, sulla sfida del giorno uguale per tutti e sui punti e la
+classifica delle sfide online.
