@@ -284,7 +284,13 @@ src/features/messages/
   actions.ts           aprire una chat 1 a 1 (anche da Amici) e creare un gruppo
   store.ts             lista conversazioni, non letti, messaggi decifrati, tempo reale
   components/          intestazione, bolle, invito, riga conversazione, popup
-  invites/             invito a giocare dalla chat
+  invites/             invito a giocare dalla chat:
+    api.ts             send_game_invite e i suoi messaggi d'errore
+    games.ts           giochi condivisibili (icona, colore, scheda Online), stanza per tipo, testo dell'invito
+    join.ts            funzione d'ingresso col codice e mapper degli errori per tipo
+    pendingShare.ts    invito in sospeso (solo in memoria, 10 minuti)
+    GamePicker.tsx     foglio dal basso con i giochi, aperto dal tasto «Gioca» della conversazione
+    ShareToChat.tsx    sezione «Invita in una chat» delle sale d'attesa
 app/(home)/chat.tsx          scheda Chat
 app/chat/[id].tsx            conversazione
 app/chat/new.tsx             nuova chat (?mode=direct|group)
@@ -379,6 +385,26 @@ con la chiave di `name_key_version` e lo ricifra con la chiave nuova.
   fallisce perché la chiave non c'è (`ensureCurrentKey` non lancia), si ricarica `get_conversation` per accorgersene.
 - **Tastiera**: il `KeyboardAvoidingView` della conversazione usa `behavior="padding"` anche su Android, come
   `RoomChat` (con React Native 0.88 Android è edge-to-edge e la finestra non si ridimensiona).
+
+### Invito a giocare dalla chat
+
+Gli inviti non sono cifrati (il server deve controllare che chi invita sia nella stanza).
+
+1. Nella conversazione il tasto «Gioca» (a destra nell'intestazione) apre `GamePicker`: Sudoku, i quattro giochi del
+   giorno, Scacchi e tutti i giochi di `CARD_GAMES`, con icona e colore della lobby. Un tocco salva l'invito in
+   sospeso `{ conversationId, conversationName, setAt }` e apre la scheda Online del gioco.
+2. L'utente crea la stanza come sempre. Nella sala d'attesa `ShareToChat`, al montaggio, prende l'invito in sospeso
+   (se ha meno di 10 minuti; lo cancella comunque, così parte una volta sola), chiama `send_game_invite` e mostra in
+   cima «Invito inviato in <nome chat>», oppure il motivo per cui non è partito.
+3. `ShareToChat` elenca anche le chat (prima i gruppi, poi le 1 a 1, con i nomi già decifrati dallo store) con un
+   tasto «Invia» → «Inviato». Sta subito dopo la sezione «Invita amici» («Invita un amico» negli scacchi), alle stesse
+   condizioni (scacchi: solo chi ha creato la partita). Non compare senza utente, senza la migrazione o senza chat.
+4. Il messaggio d'invito mostra icona e colore del gioco, «@luca ti invita a Briscola» (mio: «Hai invitato a
+   Briscola») e «Codice ABC234». Sugli inviti degli altri «Entra» entra col codice (`join_card_room`,
+   `join_chess_game`, `join_puzzle_room`, `join_room`) e apre la stanza; gli errori vanno in un Alert con i messaggi
+   del gioco. Sui miei «Apri» apre direttamente la stanza con `room_id`. Mentre entra il tasto non si preme due volte.
+
+Il nome di chi invita è già nel testo dell'invito, quindi nei gruppi sopra l'invito non si ripete «@username».
 
 ### Il funzionamento esistente non si tocca
 

@@ -37,6 +37,7 @@ import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 
@@ -174,6 +175,7 @@ function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId
           ))}
         </View>
       )}
+      {isHost && friends.length > 0 && <ShareToChat kind="chess" roomId={game.id} />}
     </Screen>
   );
 }

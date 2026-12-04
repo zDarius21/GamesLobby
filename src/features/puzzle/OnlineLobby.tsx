@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, Share, Text, View } from 'react-na
 import { listFriendships } from '@/features/multiplayer/api';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
+import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { useNewArrivals } from '@/features/multiplayer/useNewArrivals';
 import { Avatar } from '@/ui/Avatar';
 import { JoinPulse } from '@/ui/JoinPulse';
@@ -137,6 +138,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
           )}
         </View>
       )}
+      {players.length < PUZZLE_MAX_PLAYERS && <ShareToChat kind="puzzle" roomId={room.id} />}
 
       <View className="gap-2 pt-2">
         {isHost ? (

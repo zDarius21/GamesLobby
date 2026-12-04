@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { chatErrorText, InvitePayload, isNotMemberError, markConversationRead, sendMessage } from '@/features/messages/api';
 import { ChatHeader } from '@/features/messages/components/ChatHeader';
 import { InviteMessage } from '@/features/messages/components/InviteMessage';
+import { GamePicker } from '@/features/messages/invites/GamePicker';
 import { DaySeparator, MessageBubble, SystemLine } from '@/features/messages/components/MessageBubble';
 import {
   CHAT_TEXT_MAX,
@@ -24,7 +25,7 @@ import { codePointLength, DayItem, dayKey, groupByDay } from '@/features/message
 import { ChatMessage, setPendingCiphertext, useChat } from '@/features/messages/store';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { supabase, uniqueTopic } from '@/lib/supabase';
-import { AppText, Button } from '@/ui/components';
+import { AppText, Button, IconButton } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
 /** Da quanti caratteri si mostra il contatore. */
@@ -48,6 +49,7 @@ export default function ConversationScreen() {
   const [groupName, setGroupName] = useState<string | null>(null);
   const [keyState, setKeyState] = useState<KeyState>('checking');
   const [text, setText] = useState('');
+  const [picking, setPicking] = useState(false);
   const deviceId = useRef<string | null>(null);
   const focused = useRef(false);
 
@@ -274,7 +276,6 @@ export default function ConversationScreen() {
           payload={m.payload as InvitePayload | null}
           mine={mine}
           username={m.username}
-          showName={showNameFor.has(m.key)}
           createdAt={m.created_at}
         />
       );
@@ -309,7 +310,20 @@ export default function ConversationScreen() {
         avatarUrl={other?.avatar_url ?? null}
         online={other ? otherOnline : undefined}
         onInfo={info ? () => router.push({ pathname: '/chat/info/[id]', params: { id } }) : undefined}
+        right={
+          info ? (
+            <IconButton icon="game-controller-outline" label="Gioca: invita la chat in una stanza" onPress={() => setPicking(true)} />
+          ) : undefined
+        }
       />
+      {info && (
+        <GamePicker
+          visible={picking}
+          onClose={() => setPicking(false)}
+          conversationId={id}
+          conversationName={title}
+        />
+      )}
       {/* come RoomChat: "padding" anche su Android, che con React Native 0.88 è edge-to-edge e non ridimensiona la
           finestra. Niente keyboardVerticalOffset: il SafeAreaView parte dal bordo alto dello schermo e la sua
           intestazione è dentro, quindi la posizione del KeyboardAvoidingView nel genitore è già quella sullo schermo */}
