@@ -388,7 +388,7 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
 function FinalResults({ state, me }: { state: PuzzleRoomState; me: string }) {
   return (
     <ScrollView className="flex-1" contentContainerClassName="pb-4 pt-2">
-      <OnlineResults state={state} me={me} onExit={() => router.replace(PUZZLE_ONLINE_TAB[state.room.game])} />
+      <OnlineResults state={state} me={me} onExit={() => router.dismissTo(PUZZLE_ONLINE_TAB[state.room.game])} />
     </ScrollView>
   );
 }
@@ -617,7 +617,7 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
           )}
         </View>
       ) : done ? (
-        <OnlineResults state={state} me={me} onExit={() => router.replace(PUZZLE_ONLINE_TAB.flags)} />
+        <OnlineResults state={state} me={me} onExit={() => router.dismissTo(PUZZLE_ONLINE_TAB.flags)} />
       ) : (
         <RoundDone state={state} me={me} reload={reload} />
       )}

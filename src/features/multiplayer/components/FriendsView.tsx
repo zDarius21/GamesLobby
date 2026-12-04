@@ -13,7 +13,7 @@ import {
   sendFriendRequest,
 } from '@/features/multiplayer/api';
 import type { FriendshipListItem } from '@/lib/database.types';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, Input, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -71,7 +71,7 @@ export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { ti
     if (!supabase || !user) return;
     const sb = supabase;
     const ch = sb
-      .channel(`friends:${user.id}`)
+      .channel(uniqueTopic(`friends:${user.id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `addressee_id=eq.${user.id}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `requester_id=eq.${user.id}` }, refresh)
       .subscribe();

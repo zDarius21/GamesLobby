@@ -15,7 +15,7 @@ import {
 } from '@/features/multiplayer/api';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
 import { ActiveRoom, Invite, MODE_LABELS, RoomMode } from '@/features/multiplayer/types';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { AppText, Button, Card, Input, Screen, SegmentedControl } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
@@ -53,7 +53,7 @@ export default function OnlineScreen() {
     if (!supabase || !user) return;
     const sb = supabase;
     const ch = sb
-      .channel(`online:${user.id}`)
+      .channel(uniqueTopic(`online:${user.id}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_invites', filter: `to_user=eq.${user.id}` }, refresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: `addressee_id=eq.${user.id}` }, refresh)
       .subscribe();

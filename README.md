@@ -93,7 +93,7 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Tavolo a schermo intero** con animazioni morbide: carte lanciate dal posto di chi gioca, pescate dal mazzo,
   prese che volano verso chi le vince, carte raccolte a fine mano, carte del poker e carta coperta del banco che
   si girano.
-- **Tempo per tirare** nei giochi a prese e nella Scopa (anche online): 6 secondi con una barra che si accorcia,
+- **Tempo per tirare** nei giochi a prese e nella Scopa (anche online): 15 secondi con una barra che si accorcia,
   poi si tira una carta a caso tra quelle valide. Si spegne dal profilo.
 - **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
 - **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
@@ -219,7 +219,8 @@ solo senza notifiche.
    Con la build gratuita (`IOS_FREE_SIGNING=1`) le notifiche sono disattivate.
 5. Ricompila l'app. Al primo accesso chiede il permesso per le notifiche.
 
-Con l'app aperta le notifiche non compaiono (inviti e richieste si vedono già nell'app, in tempo reale).
+Con l'app aperta le notifiche non compaiono: un nuovo invito a giocare appare come popup in alto, su qualsiasi
+schermata, con Accetta e Rifiuta; le richieste d'amicizia si vedono negli amici, in tempo reale.
 Toccando la notifica si apre la schermata giusta: la stanza del Sudoku, la scheda Online del gioco di carte, degli
 scacchi o del gioco del giorno (con l'invito da accettare), oppure gli amici.
 </details>
@@ -292,7 +293,7 @@ src/features/
   game/                      Sudoku: generatore, solver "umano", regole, store, suoni di vittoria e sconfitta
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
-  notifications/ invites/    Notifiche push e inviti mostrati nella lobby
+  notifications/ invites/    Notifiche push, inviti nella lobby e popup dei nuovi inviti
   inProgress/                Partite in corso: elenco, chiusura di tutte, preferenza «Salva le partite in corso»
   chat/                      Chat delle stanze online (tutti i giochi)
 supabase/

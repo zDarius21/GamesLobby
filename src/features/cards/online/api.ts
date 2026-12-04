@@ -1,7 +1,7 @@
 /** Stanze online dei giochi di carte: funzioni SQL (attesa, inviti) ed Edge Function "card-game" (partita). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mpErrorMessage, rpc } from '@/features/multiplayer/api';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import type { CardMove, CardState } from '../engine/auto';
 import type { AiLevel, CardGameId } from '../engine/deck';
 
@@ -148,7 +148,7 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
     refreshView();
     if (!supabase || !userId) return;
     const ch = supabase
-      .channel(`card-room-${roomId}`)
+      .channel(uniqueTopic(`card-room-${roomId}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'card_rooms', filter: `id=eq.${roomId}` }, refreshRoom)
       .on(
         'postgres_changes',

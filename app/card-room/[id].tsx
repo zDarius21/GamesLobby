@@ -424,6 +424,12 @@ function RoomGame({
     });
 
   const menu = () => confirmLeave(onBack);
+  // A partita finita: prima si chiude il riquadro del risultato, poi si torna indietro
+  // (su Android navigare con un Modal aperto può chiudere l'app).
+  const leaveAfterGameOver = () => {
+    setLeaving(true);
+    setTimeout(onBack, 50);
+  };
 
   const teamGame = state.scores.length !== n;
   const scoreNames = teamGame ? ['Noi', 'Loro'] : names;
@@ -472,8 +478,8 @@ function RoomGame({
           info={info}
           names={names}
           online
-          onNewGame={onBack}
-          onMenu={onBack}
+          onNewGame={leaveAfterGameOver}
+          onMenu={leaveAfterGameOver}
           rematch={{
             title: rematchBy ? 'Rigioca anche tu' : rematch.id ? 'Torna alla nuova partita' : 'Rigioca',
             note: rematchBy ? `@${rematchBy} vuole rigiocare` : undefined,

@@ -21,7 +21,7 @@ import {
   timeControlLabel,
 } from '@/features/chess/online';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, Input, Screen, SegmentedControl } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -64,7 +64,7 @@ export default function ChessOnlineScreen() {
     if (!supabase || !user) return;
     const sb = supabase;
     const ch = sb
-      .channel(`chess-invites:${user.id}`)
+      .channel(uniqueTopic(`chess-invites:${user.id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chess_invites', filter: `to_user=eq.${user.id}` }, refresh)
       .subscribe();
     return () => {

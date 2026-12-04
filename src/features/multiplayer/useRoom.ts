@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { getRoom, mpErrorMessage } from './api';
 import type { Player, RoomInfo, RoomState, SharedCell } from './types';
 
@@ -38,7 +38,7 @@ export function useRoom(roomId: string) {
     if (!supabase) return;
     const sb = supabase;
     const channel = sb
-      .channel(`room:${roomId}`)
+      .channel(uniqueTopic(`room:${roomId}`))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, (p) => {
         const next = p.new as Partial<RoomInfo>;
         setState((s) => {

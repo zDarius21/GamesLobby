@@ -6,7 +6,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 /** Secondi per tirare una carta nei giochi a prese e nella Scopa; allo scadere se ne tira una a caso. */
-export const TURN_SECONDS = 6;
+export const TURN_SECONDS = 15;
+/** Negli ultimi secondi la barra diventa rossa. */
+const WARN_SECONDS = 3;
 
 interface TurnTimerPrefs {
   enabled: boolean;
@@ -27,7 +29,7 @@ export const useTurnTimerPrefs = create<TurnTimerPrefs>()(
 export const pickRandom = <T,>(arr: T[]): T | undefined => (arr.length ? arr[Math.floor(Math.random() * arr.length)] : undefined);
 
 /**
- * Conto alla rovescia del turno: una barra che si accorcia (rossa negli ultimi 2 secondi) e i secondi rimasti.
+ * Conto alla rovescia del turno: una barra che si accorcia (rossa negli ultimi 3 secondi) e i secondi rimasti.
  * `turnKey`: cambia a ogni turno del giocatore, null quando non tocca a lui. Allo scadere chiama `onExpire` una volta.
  * Occupa sempre lo stesso spazio, così la mano non salta su e giù.
  */
@@ -55,7 +57,7 @@ export function TurnTimer({ turnKey, onExpire }: { turnKey: string | null; onExp
 
   const bar = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
-    backgroundColor: progress.value < 2 / TURN_SECONDS ? '#ef4444' : '#fbbf24',
+    backgroundColor: progress.value < WARN_SECONDS / TURN_SECONDS ? '#ef4444' : '#fbbf24',
   }));
 
   if (!enabled) return null;
@@ -70,7 +72,7 @@ export function TurnTimer({ turnKey, onExpire }: { turnKey: string | null; onExp
           <View style={{ flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.3)' }}>
             <Animated.View style={[{ height: 6, borderRadius: 3 }, bar]} />
           </View>
-          <Text style={{ width: 22, color: left <= 2 ? '#fca5a5' : '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{left}</Text>
+          <Text style={{ width: 22, color: left <= WARN_SECONDS ? '#fca5a5' : '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{left}</Text>
         </View>
       )}
     </View>

@@ -862,10 +862,16 @@ export function ScopaTable({
   useEffect(() => {
     if (!lm?.scopa || !newMove) return;
     setScopaToast({ sig: lmSig, who: lm.player === 0 ? 'Tu' : names[lm.player] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmSig]);
+  // Il tempo dell'avviso dipende solo dall'avviso, non dalle mosse: se la mossa successiva arriva
+  // prima che sparisca (es. il computer risponde subito), l'avviso sparisce lo stesso.
+  useEffect(() => {
+    if (!scopaToast) return;
     const t = setTimeout(() => setScopaToast(null), 1900 * animF);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lmSig]);
+  }, [scopaToast?.sig]);
   const [landed, setLanded] = useState(moveKey);
   useEffect(() => {
     const t = setTimeout(() => setLanded(moveKey), 560 * animF);

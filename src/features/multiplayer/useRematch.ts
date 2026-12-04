@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 
 export interface RematchInfo {
   /** Nuova stanza proposta per rigiocare (null se nessuno l'ha ancora proposta). */
@@ -26,7 +26,7 @@ export function useRematch(table: 'rooms' | 'card_rooms', roomId: string, active
         if (alive && data) setInfo({ id: data.rematch_id ?? null, by: data.rematch_by ?? null });
       });
     const ch = sb
-      .channel(`rematch-${table}-${roomId}`)
+      .channel(uniqueTopic(`rematch-${table}-${roomId}`))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `id=eq.${roomId}` }, (p: any) => {
         const n = p.new ?? {};
         if ('rematch_id' in n) setInfo({ id: n.rematch_id ?? null, by: n.rematch_by ?? null });

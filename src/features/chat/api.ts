@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { rpc } from '@/features/multiplayer/api';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 
 export type ChatKind = 'card' | 'chess' | 'puzzle' | 'sudoku';
 
@@ -74,7 +74,7 @@ export function useRoomChat(kind: ChatKind, roomId: string) {
     if (!supabase) return;
     const sb = supabase;
     const ch = sb
-      .channel(`chat:${roomId}`)
+      .channel(uniqueTopic(`chat:${roomId}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_messages', filter: `room_id=eq.${roomId}` }, (p) => {
         const m = p.new as ChatMessage & { kind?: string };
         if (m && m.kind === kind) merge([m]);

@@ -18,7 +18,7 @@ import {
   MyCardRoom,
 } from '@/features/cards/online/api';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { AppText, Button, Card, Input, Screen, SegmentedControl } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
@@ -64,7 +64,7 @@ function Online({ game }: { game: CardGameId }) {
     if (!supabase || !user) return;
     const sb = supabase;
     const ch = sb
-      .channel(`card-invites:${user.id}`)
+      .channel(uniqueTopic(`card-invites:${user.id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'card_room_invites', filter: `to_user=eq.${user.id}` }, refresh)
       .subscribe();
     return () => {

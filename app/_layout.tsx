@@ -7,6 +7,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { InvitePopup } from '@/features/invites/InvitePopup';
 import { usePushNotifications } from '@/features/notifications/push';
 import { startAutoSync } from '@/features/sync/syncQueue';
 import { ThemeProvider, useTheme } from '@/ui/theme';
@@ -111,6 +112,8 @@ function RootNavigator() {
         <Stack.Screen name="(auth)" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auth/callback" />
       </Stack>
+      {/* nuovo invito a giocare: popup in alto su qualsiasi schermata */}
+      <InvitePopup />
     </>
   );
 }

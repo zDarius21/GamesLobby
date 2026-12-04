@@ -1,7 +1,7 @@
 /** Scacchi online: stanze (funzioni SQL), mosse (Edge Function "chess-game"), aggiornamenti in tempo reale. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mpErrorMessage, rpc } from '@/features/multiplayer/api';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import type { ChessState, Color } from './engine/game';
 
 export interface ChessGameRow {
@@ -182,7 +182,7 @@ export function useChessGame(gameId: string) {
     if (!supabase) return;
     const sb = supabase;
     const ch = sb
-      .channel(`chess-${gameId}`)
+      .channel(uniqueTopic(`chess-${gameId}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chess_games', filter: `id=eq.${gameId}` }, (payload: any) => {
         if (payload.new && payload.new.id) accept(payload.new as ChessGameRow);
       })

@@ -10,7 +10,7 @@ import { AngleHint, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
 import { countryOf, MAX_GUESSES } from '@/features/flags/engine';
 import { mpErrorMessage, rpc } from '@/features/multiplayer/api';
 import { MAX_WORD_GUESSES } from '@/features/words/engine';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { PUZZLE_ROUNDS, PuzzleGameId, roundPoints, RoundResult } from './rounds';
 
 export { PUZZLE_ROUNDS, puzzleRanking } from './rounds';
@@ -240,7 +240,7 @@ export function usePuzzleRoom(roomId: string) {
     if (!supabase) return;
     const sb = supabase;
     const ch = sb
-      .channel(`puzzle-room:${roomId}`)
+      .channel(uniqueTopic(`puzzle-room:${roomId}`))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'puzzle_rooms', filter: `id=eq.${roomId}` }, reload)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'puzzle_rooms' }, (p) => {
         if ((p.old as { id?: string }).id === roomId) setClosed(true);

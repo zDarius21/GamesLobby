@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
-import { supabase } from '@/lib/supabase';
+import { supabase, uniqueTopic } from '@/lib/supabase';
 import { AppText, Button, Card, Input, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import {
@@ -50,7 +50,7 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
     if (!supabase || !user) return;
     const sb = supabase;
     const ch = sb
-      .channel(`puzzle-online:${game}:${user.id}`)
+      .channel(uniqueTopic(`puzzle-online:${game}:${user.id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'puzzle_room_invites', filter: `to_user=eq.${user.id}` }, refresh)
       .subscribe();
     return () => {

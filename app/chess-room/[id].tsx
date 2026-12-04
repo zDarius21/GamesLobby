@@ -394,7 +394,14 @@ function OnlineGame({
             )
           }
           primary={{ title: rematchLabel, onPress: () => run('rematch'), loading: busy, disabled: game.rematch_offer === me }}
-          secondary={{ title: 'Torna al menu', onPress: onBack }}
+          secondary={{
+            title: 'Torna al menu',
+            // prima si chiude il riquadro, poi si torna indietro (su Android navigare con un Modal aperto può chiudere l'app)
+            onPress: () => {
+              setShowResult(false);
+              setTimeout(onBack, 50);
+            },
+          }}
           onClose={() => setShowResult(false)}
         />
       )}

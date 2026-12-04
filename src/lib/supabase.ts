@@ -69,6 +69,17 @@ export const supabase: SupabaseClient<Database> | null = isSupabaseConfigured
     })
   : null;
 
+let channelSeq = 0;
+
+/**
+ * Nome unico per un canale in tempo reale: `supabase.channel(nome)` restituisce il canale già aperto con lo
+ * stesso nome. Se la stessa schermata è montata due volte (es. la scheda Online riaperta sopra quella vecchia),
+ * aggiungere `.on(...)` a un canale già sottoscritto lancia un'eccezione e l'app si chiude; inoltre chiudendo
+ * una delle due schermate si chiuderebbe il canale anche all'altra.
+ * Usiamo solo `postgres_changes` (niente broadcast o presence), quindi il nome non deve coincidere tra i giocatori.
+ */
+export const uniqueTopic = (name: string): string => `${name}:${++channelSeq}`;
+
 // Aggiorna il token solo quando l'app è in primo piano (consigliato da Supabase per React Native).
 if (supabase) {
   AppState.addEventListener('change', (state) => {
