@@ -52,6 +52,12 @@ jest.mock('../crypto', () => ({
   invalidateConversationKeys: jest.fn(),
 }));
 
+const mockEnsureDevice = jest.fn(() => Promise.resolve({ deviceId: 'd1' }));
+const mockDistribute = jest.fn(() => Promise.resolve());
+jest.mock('../crypto/device', () => ({ ensureDevice: (...a: unknown[]) => mockEnsureDevice(...(a as [])) }));
+jest.mock('../crypto/keyring', () => ({ distributePendingKeys: (...a: unknown[]) => mockDistribute(...(a as [])) }));
+
+import { useChatDevice } from '../crypto/useChatDevice';
 import { usePendingShare } from '../invites/pendingShare';
 import { useChat, useChatSync } from '../store';
 
@@ -126,5 +132,24 @@ describe('cambio di account', () => {
     usePendingShare.getState().set('c1', '@luca', 'card', 'briscola');
     useChat.getState().setUser(null); // uscita dall'account
     expect(usePendingShare.getState().pending).toBeNull();
+  });
+});
+
+describe('dispositivo della chat (useChatDevice) senza server o senza utente', () => {
+  it('modalità ospite o nessun utente: niente registrazione, niente chiavi, niente ascoltatori', () => {
+    mockConfig.configured = false;
+    useChatDevice('u1');
+    mockConfig.configured = true;
+    useChatDevice(undefined);
+    expect(mockEnsureDevice).not.toHaveBeenCalled();
+    expect(mockDistribute).not.toHaveBeenCalled();
+    expect(mockAddEventListener).not.toHaveBeenCalled();
+  });
+
+  it('controllo: con server e utente registra il dispositivo', () => {
+    mockConfig.configured = true;
+    useChatDevice('u1');
+    expect(mockEnsureDevice).toHaveBeenCalledWith('u1');
+    expect(mockAddEventListener).toHaveBeenCalled();
   });
 });
