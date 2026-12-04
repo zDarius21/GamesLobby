@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { chatErrorText, InvitePayload, markConversationRead, sendMessage } from '@/features/messages/api';
+import { chatErrorText, InvitePayload, isNotMemberError, markConversationRead, sendMessage } from '@/features/messages/api';
 import { ChatHeader } from '@/features/messages/components/ChatHeader';
 import { InviteMessage } from '@/features/messages/components/InviteMessage';
 import { DaySeparator, MessageBubble, SystemLine } from '@/features/messages/components/MessageBubble';
@@ -58,9 +58,25 @@ export default function ConversationScreen() {
   const keyEpoch = useChat((s) => s.keyEpoch[id] ?? 0);
   const [loadError, setLoadError] = useState(false);
 
+  // --- non più membro (tolto dal gruppo, o gruppo cancellato): avviso, via dalla lista, ritorno alla scheda Chat.
+  // Una volta sola, anche se falliscono insieme più chiamate.
+  const gone = useRef(false);
+  const leaveIfGone = useCallback(
+    (e: unknown): boolean => {
+      if (!isNotMemberError(e)) return false;
+      if (gone.current || !id) return true;
+      gone.current = true;
+      Alert.alert('Non fai più parte di questa chat');
+      useChat.getState().removeConversation(id);
+      router.dismissTo('/chat');
+      return true;
+    },
+    [id],
+  );
+
   // --- conversazione e chiave corrente
   const loadInfo = useCallback(async () => {
-    if (!me || !id) return;
+    if (!me || !id || gone.current) return;
     try {
       const c = await getConversation(id);
       setInfo(c);
@@ -74,30 +90,31 @@ export default function ConversationScreen() {
       const r = await ensureCurrentKey(me, id);
       setKeyState(r ? 'ready' : 'waiting');
     } catch (e) {
+      if (leaveIfGone(e)) return;
       setInfoError(chatErrorText(e));
     }
-  }, [me, id]);
+  }, [me, id, leaveIfGone]);
 
   useEffect(() => {
     void loadInfo();
   }, [loadInfo, keyEpoch]);
 
   const markRead = useCallback(() => {
-    if (!id) return;
+    if (!id || gone.current) return;
     useChat.getState().markReadLocal(id);
-    markConversationRead(id).catch(() => undefined);
-  }, [id]);
+    markConversationRead(id).catch(leaveIfGone);
+  }, [id, leaveIfGone]);
 
   const loadLatest = useCallback(async () => {
-    if (!id) return;
+    if (!id || gone.current) return;
     try {
       await useChat.getState().loadLatest(id);
       setLoadError(false);
       if (focused.current) markRead();
-    } catch {
-      setLoadError(true);
+    } catch (e) {
+      if (!leaveIfGone(e)) setLoadError(true);
     }
-  }, [id, markRead]);
+  }, [id, markRead, leaveIfGone]);
 
   // --- apertura: messaggi, dispositivo, distribuzione delle chiavi
   useEffect(() => {
@@ -186,12 +203,15 @@ export default function ConversationScreen() {
             await loadInfo();
             continue;
           }
+          if (leaveIfGone(e)) return;
           store.markFailed(id, localKey, chatErrorText(e));
+          // ensureCurrentKey non lancia: se la chiave non c'è si controlla se si è ancora membri
+          if (e instanceof Error && e.message === 'key_not_ready') void loadInfo();
           return;
         }
       }
     },
-    [me, id, loadInfo],
+    [me, id, loadInfo, leaveIfGone],
   );
 
   const length = codePointLength(text.trim());
@@ -290,7 +310,10 @@ export default function ConversationScreen() {
         online={other ? otherOnline : undefined}
         onInfo={info ? () => router.push({ pathname: '/chat/info/[id]', params: { id } }) : undefined}
       />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      {/* come RoomChat: "padding" anche su Android, che con React Native 0.88 è edge-to-edge e non ridimensiona la
+          finestra. Niente keyboardVerticalOffset: il SafeAreaView parte dal bordo alto dello schermo e la sua
+          intestazione è dentro, quindi la posizione del KeyboardAvoidingView nel genitore è già quella sullo schermo */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         {keyState === 'preparing' && (
           <Banner icon="key-outline" text="Preparazione della chiave…" />
         )}
@@ -310,7 +333,7 @@ export default function ConversationScreen() {
           keyboardShouldPersistTaps="handled"
           onEndReachedThreshold={0.3}
           onEndReached={() => {
-            if (id && loaded && hasMore) void useChat.getState().loadOlder(id);
+            if (id && loaded && hasMore) useChat.getState().loadOlder(id).catch(leaveIfGone);
           }}
           ListFooterComponent={
             loadingOlder || !loaded ? (

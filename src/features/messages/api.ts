@@ -144,6 +144,12 @@ export function isChatMissingOnServer(e: unknown): boolean {
   );
 }
 
+/** L'utente non fa più parte della conversazione (tolto dal gruppo, o conversazione cancellata). */
+export function isNotMemberError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return msg.includes('not_member');
+}
+
 export function chatErrorText(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   // codice esatto prima, poi contenuto (alcuni errori arrivano con altro testo intorno)

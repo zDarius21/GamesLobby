@@ -373,6 +373,12 @@ con la chiave di `name_key_version` e lo ricifra con la chiave nuova.
 - **Essere tolti da un gruppo** non arriva in tempo reale (la riga di `conversation_members` sparisce e la policy non
   la manda più): la lista si ricarica all'apertura della scheda Chat, al ritorno in primo piano e tirando giù.
 - **Uscita dal gruppo**: dopo `leave_group` si torna alla scheda Chat (`router.dismissTo('/chat')`).
+- **Non più membro** con la conversazione aperta (tolto dal gruppo o gruppo cancellato): alla prima chiamata che dà
+  `not_member` compare «Non fai più parte di questa chat», la conversazione si toglie dallo store e si torna alla
+  scheda Chat (`router.dismissTo('/chat')`), una sola volta anche se falliscono più chiamate insieme. Se l'invio
+  fallisce perché la chiave non c'è (`ensureCurrentKey` non lancia), si ricarica `get_conversation` per accorgersene.
+- **Tastiera**: il `KeyboardAvoidingView` della conversazione usa `behavior="padding"` anche su Android, come
+  `RoomChat` (con React Native 0.88 Android è edge-to-edge e la finestra non si ridimensiona).
 
 ### Il funzionamento esistente non si tocca
 

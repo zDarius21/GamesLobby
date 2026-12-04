@@ -105,6 +105,8 @@ interface ChatState {
   markReadLocal: (conversationId: string) => void;
   setMutedLocal: (conversationId: string, muted: boolean) => void;
   hidePopup: () => void;
+  /** Toglie una conversazione dalla lista e dalla memoria (non se ne fa più parte). */
+  removeConversation: (conversationId: string) => void;
 }
 
 const emptyThread = (): Thread => ({ items: [], loaded: false, hasMore: true, loadingOlder: false });
@@ -283,8 +285,10 @@ export const useChat = create<ChatState>((set, get) => {
           hasMore: rows.length >= PAGE_SIZE,
           loadingOlder: false,
         }));
-      } catch {
+      } catch (e) {
         updateThread(conversationId, (x) => ({ ...x, loadingOlder: false }));
+        // chi chiama decide (es. not_member: la conversazione si chiude)
+        throw e;
       }
     },
 
@@ -424,6 +428,18 @@ export const useChat = create<ChatState>((set, get) => {
       set((s) => ({ list: s.list?.map((c) => (c.id === conversationId ? { ...c, muted } : c)) ?? null })),
 
     hidePopup: () => set({ popup: null }),
+
+    removeConversation: (conversationId) =>
+      set((s) => {
+        const threads = { ...s.threads };
+        delete threads[conversationId];
+        return {
+          list: s.list ? s.list.filter((c) => c.id !== conversationId) : s.list,
+          threads,
+          activeId: s.activeId === conversationId ? null : s.activeId,
+          popup: s.popup?.conversationId === conversationId ? null : s.popup,
+        };
+      }),
   };
 });
 

@@ -4,7 +4,7 @@ import { unreadBadge } from '@/features/messages/format';
 import { useChatUnreadTotal } from '@/features/messages/store';
 import { useTheme } from '@/ui/theme';
 
-/** Lobby con il menu in basso: Giochi e Amici. */
+/** Lobby con il menu in basso: Giochi, Chat e Amici. */
 export default function HomeTabs() {
   const { colors } = useTheme();
   const chatUnread = useChatUnreadTotal();
