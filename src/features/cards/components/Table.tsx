@@ -7,7 +7,7 @@ import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
-import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
+import { Accuso, ACCUSO_POINTS, accusaLabel, accusiCount, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
   canAmmontare,
   canSwapSeven,
@@ -839,11 +839,13 @@ export function ScopaTable({
   let status = myTurn ? 'Tocca a te' : state.phase === 'playing' ? `Tocca a ${names[state.turn]}…` : '';
   if (choosing) status = `Con ${cardName(choosing.card).toLowerCase()} scegli cosa prendere`;
 
+  const accusi = state.lastAccusi ?? [];
+  // accusi annunciati in questa mano e non ancora convalidati da una presa
+  const pendingOf = (p: number) => accusi.filter((a) => a.player === p && a.valid === false).length;
   const captureInfo = (t: number) =>
     `${state.captured[t].length} prese${state.scope[t] ? ` · ${state.scope[t]} scop${state.scope[t] === 1 ? 'a' : 'e'}` : ''}${
       state.accusi?.[t] ? ` · accusi ${state.accusi[t]}` : ''
-    }`;
-  const accusi = state.lastAccusi ?? [];
+    }${pendingOf(t) ? ` · ${accusaLabel(pendingOf(t))} da convalidare` : ''}`;
   const tableW = state.table.length > 8 ? 50 : 58;
   // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
   // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
@@ -998,7 +1000,7 @@ export function ScopaTable({
 
           <View className="items-center gap-2">
             {accusi.length > 0 && Math.max(...state.hands.map((h) => h.length)) === 3 && (
-              <AccusiBanner names={names} accusi={accusi} />
+              <AccusiBanner names={names} accusi={accusi} numPlayers={state.numPlayers} />
             )}
             {lm && <LastMove names={names} move={lm} />}
             <View className="flex-row items-center gap-3">
@@ -1108,22 +1110,30 @@ function LastMove({ names, move }: { names: string[]; move: NonNullable<ScopaSta
       )}
       {move.scopa && <AppText className="ml-1 text-xs font-extrabold text-amber-300">SCOPA!</AppText>}
       {move.aceSweep && <AppText className="ml-1 text-xs font-extrabold text-amber-300">PIGLIA TUTTO</AppText>}
+      {!!move.accusiPoints && <AppText className="ml-1 text-xs font-extrabold text-amber-300">ACCUSA +{move.accusiPoints}</AppText>}
     </View>
   );
 }
 
-/** Accusi della distribuzione appena fatta (Scopa accusa). */
-function AccusiBanner({ names, accusi }: { names: string[]; accusi: Accuso[] }) {
+/**
+ * Accusi della distribuzione appena fatta (Scopa accusa): si annunciano senza mostrare le carte
+ * (accusa, doppia, tripla) e valgono solo con almeno una presa in questa mano.
+ */
+function AccusiBanner({ names, accusi, numPlayers }: { names: string[]; accusi: Accuso[]; numPlayers: number }) {
+  const who = Array.from({ length: numPlayers }, (_, p) => p).filter((p) => accusiCount(accusi, p) > 0);
   return (
-    <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
-      {accusi.map((a, i) => (
-        <View key={i} className="flex-row items-center gap-2">
-          <AppText className="text-base font-bold text-black">{a.player === 0 ? 'Tu' : names[a.player]} accusa</AppText>
-          <PlayingCard card={a.cards[0]} width={28} />
-          <PlayingCard card={a.cards[1]} width={28} />
-          <AppText className="text-base font-extrabold text-black">+{ACCUSO_POINTS}</AppText>
-        </View>
-      ))}
+    <View className="items-center gap-1 rounded-3xl bg-amber-400/90 px-4 py-2.5">
+      {who.map((p) => {
+        const n = accusiCount(accusi, p);
+        const label = accusaLabel(n);
+        return (
+          <AppText key={p} className="text-base font-bold text-black">
+            {p === 0 ? 'Tu: ' : `${names[p]}: `}
+            {label} <AppText className="text-base font-extrabold text-black">+{n * ACCUSO_POINTS}</AppText>
+          </AppText>
+        );
+      })}
+      <AppText className="text-xs font-semibold text-black/70">Vale solo con almeno una presa in questa mano</AppText>
     </View>
   );
 }

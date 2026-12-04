@@ -70,7 +70,12 @@ export function viewFor(state: CardState, seat: number): CardState {
         captured: rotTeams(s.captured),
         scope: rotTeams(s.scope),
         accusi: s.accusi && rotTeams(s.accusi),
-        lastAccusi: (s.lastAccusi ?? []).map((a) => ({ ...a, player: P(a.player) })),
+        // gli accusi si annunciano senza dire quali carte sono: quelle degli altri restano nascoste
+        lastAccusi: (s.lastAccusi ?? []).map((a) => ({
+          ...a,
+          cards: a.player === seat ? a.cards : ([HIDDEN, HIDDEN] as [string, string]),
+          player: P(a.player),
+        })),
         turn: P(s.turn),
         dealer: P(s.dealer),
         lastTaker: s.lastTaker === null ? null : P(s.lastTaker),

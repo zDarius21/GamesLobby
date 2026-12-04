@@ -1,5 +1,5 @@
 import { mulberry32 } from '@/features/game/engine/rng';
-import { viewFor } from '../engine/views';
+import { HIDDEN, viewFor } from '../engine/views';
 import {
   canSwapSeven,
   createTrickGame,
@@ -18,7 +18,7 @@ import { evaluate, createPokerGame, nextPokerHand, pokerAct, PokerState } from '
 import { choosePokerAction } from '../engine/pokerAi';
 import { analyzeMeld, createScala40Game, nextScala40Hand, Scala40State } from '../engine/scala40';
 import { scala40AiDraw, scala40AiPlay } from '../engine/scala40Ai';
-import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, nextScopaHand } from '../engine/scopa';
+import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, nextScopaHand, ScopaState } from '../engine/scopa';
 import { chooseScopaMove } from '../engine/scopaAi';
 
 describe('scopa accusa', () => {
@@ -36,6 +36,64 @@ describe('scopa accusa', () => {
     expect(captureOptions(['5D', '7C', '10S'], '1B', true)).toEqual([['5D', '7C', '10S']]);
     expect(captureOptions(['5D', '1C', '10S'], '1B', true)).toEqual([['1C']]);
     expect(captureOptions([], '1B', true)).toEqual([]);
+  });
+
+  it("l'accusa vale solo con una presa nella stessa mano", () => {
+    const base = createScopaGame('scopa-accusa', 1);
+    const s: ScopaState = {
+      ...base,
+      hands: [
+        ['1D', '1C', '9B'],
+        ['4S', '5S', '6S'],
+      ],
+      stock: ['8D', '8C', '8B', '8S', '9D', '9C'],
+      table: ['9S', '10D', '10C', '7B'],
+      turn: 0,
+      accusi: [0, 0],
+      lastAccusi: findAccusi([
+        ['1D', '1C', '9B'],
+        ['4S', '5S', '6S'],
+      ]),
+    };
+    expect(s.lastAccusi).toHaveLength(1);
+    // l'asso prende: l'accusa è convalidata
+    let t = applyScopaMove(s, 0, { card: '1D', take: ['9S', '10D', '10C', '7B'] });
+    expect(t.accusi).toEqual([3, 0]);
+    expect(t.lastMove?.accusiPoints).toBe(3);
+    // una seconda presa nella stessa mano non la conta di nuovo
+    t = applyScopaMove(t, 1, { card: '4S', take: [] });
+    t = applyScopaMove(t, 0, { card: '1C', take: ['4S'] });
+    expect(t.accusi).toEqual([3, 0]);
+    expect(t.lastMove?.accusiPoints).toBeUndefined();
+
+    // senza nessuna presa in quella mano, alla distribuzione successiva l'accusa è persa
+    let u: ScopaState = {
+      ...base,
+      hands: [['9B'], ['4S']],
+      stock: ['8D', '8C', '8S', '9D', '9C', '5B'],
+      table: ['10D', '10C', '8B'],
+      turn: 0,
+      accusi: [0, 0],
+      lastAccusi: [{ player: 0, cards: ['1D', '1C'], valid: false }],
+    };
+    u = applyScopaMove(u, 0, { card: '9B', take: [] });
+    u = applyScopaMove(u, 1, { card: '4S', take: [] });
+    expect(u.hands[0]).toHaveLength(3);
+    expect(u.accusi).toEqual([0, 0]);
+    expect(u.lastAccusi).toEqual([]);
+  });
+
+  it('online gli accusi degli altri si annunciano senza le carte', () => {
+    const s: ScopaState = {
+      ...createScopaGame('scopa-accusa', 1),
+      lastAccusi: [
+        { player: 0, cards: ['1D', '1C'], valid: false },
+        { player: 1, cards: ['2B', '3B'], valid: false },
+      ],
+    };
+    const v = viewFor(s, 0) as ScopaState;
+    expect(v.lastAccusi[0].cards).toEqual(['1D', '1C']);
+    expect(v.lastAccusi[1].cards).toEqual([HIDDEN, HIDDEN]);
   });
 
   it('partite complete', () => {

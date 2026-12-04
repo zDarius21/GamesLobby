@@ -1,6 +1,7 @@
 /**
  * Scopa (2 giocatori), Scopone scientifico (4 giocatori a coppie, 10 carte a testa, tavolo vuoto)
- * e Scopa accusa (2 giocatori: l'asso prende tutto e si accusano le coppie di carte basse).
+ * e Scopa accusa (2 giocatori: l'asso prende tutto e si accusano le coppie di carte basse, che valgono
+ * solo con almeno una presa nella stessa mano).
  * Logica pura e immutabile.
  */
 import { mulberry32 } from '@/features/game/engine/rng';
@@ -8,10 +9,15 @@ import { Card, newDeck, rankOf, SUITS, suitOf } from './deck';
 
 export type ScopaGame = 'scopa' | 'scopone' | 'scopa-accusa';
 
-/** Un accuso: due carte della mano che valgono 3 punti. */
+/**
+ * Un accuso: due carte della mano che valgono 3 punti. Si annuncia senza dire quali sono le carte
+ * e vale solo se chi lo ha fatto prende almeno una volta in quella mano (la distribuzione di 3 carte).
+ */
 export interface Accuso {
   player: number;
   cards: [Card, Card];
+  /** true quando è convalidato da una presa, false finché non lo è (assente negli stati vecchi, già contati). */
+  valid?: boolean;
 }
 
 export const ACCUSO_POINTS = 3;
@@ -27,6 +33,8 @@ export interface ScopaLastMove extends ScopaMove {
   scopa: boolean;
   /** Presa di tutta la tavola con l'asso (Scopa accusa). */
   aceSweep?: boolean;
+  /** Punti degli accusi convalidati da questa presa (Scopa accusa). */
+  accusiPoints?: number;
 }
 
 export interface ScopaHandResult {
@@ -54,9 +62,9 @@ export interface ScopaState {
   captured: Card[][];
   /** Scope fatte nella smazzata, per squadra. */
   scope: number[];
-  /** Punti degli accusi nella smazzata, per squadra. */
+  /** Punti degli accusi convalidati nella smazzata, per squadra. */
   accusi: number[];
-  /** Accusi dell'ultima distribuzione (da mostrare). */
+  /** Accusi della distribuzione in corso (le carte degli altri restano nascoste nella vista online). */
   lastAccusi: Accuso[];
   turn: number;
   dealer: number;
@@ -124,7 +132,7 @@ function deal(s: ScopaState): ScopaState {
     table,
     captured: [[], []],
     scope: [0, 0],
-    accusi: addAccusi([0, 0], lastAccusi),
+    accusi: [0, 0],
     lastAccusi,
     turn: first,
     lastTaker: null,
@@ -147,20 +155,38 @@ export function isAccuso(a: Card, b: Card): boolean {
   return ra === rb || suitOf(a) === suitOf(b);
 }
 
-/** Tutti gli accusi nelle mani appena distribuite (ogni coppia valida conta, sono cumulabili). */
+/**
+ * Tutti gli accusi nelle mani appena distribuite (ogni coppia valida conta, sono cumulabili),
+ * ancora da convalidare con una presa.
+ */
 export function findAccusi(hands: Card[][]): Accuso[] {
   const out: Accuso[] = [];
   hands.forEach((h, player) => {
     for (let i = 0; i < h.length; i++)
-      for (let j = i + 1; j < h.length; j++) if (isAccuso(h[i], h[j])) out.push({ player, cards: [h[i], h[j]] });
+      for (let j = i + 1; j < h.length; j++) if (isAccuso(h[i], h[j])) out.push({ player, cards: [h[i], h[j]], valid: false });
   });
   return out;
 }
 
-function addAccusi(acc: number[] | undefined, list: Accuso[]): number[] {
-  const next = (acc ?? [0, 0]).slice();
-  for (const a of list) next[scopaTeam(a.player)] += ACCUSO_POINTS;
-  return next;
+/** Quanti accusi annuncia ciascun giocatore nella distribuzione in corso. */
+export function accusiCount(list: Accuso[] | undefined, player: number): number {
+  return (list ?? []).filter((a) => a.player === player).length;
+}
+
+/** Come si annuncia: accusa, accusa doppia, accusa tripla. */
+export function accusaLabel(count: number): string {
+  return count >= 3 ? 'accusa tripla' : count === 2 ? 'accusa doppia' : 'accusa';
+}
+
+/** Alla prima presa della mano, gli accusi di chi prende diventano validi e i punti vanno alla squadra. */
+function confirmAccusi(acc: number[] | undefined, list: Accuso[] | undefined, player: number) {
+  const accusi = (acc ?? [0, 0]).slice();
+  const lastAccusi = (list ?? []).map((a) => {
+    if (a.player !== player || a.valid !== false) return a;
+    accusi[scopaTeam(player)] += ACCUSO_POINTS;
+    return { ...a, valid: true };
+  });
+  return { accusi, lastAccusi };
 }
 
 /**
@@ -226,15 +252,21 @@ export function applyScopaMove(s: ScopaState, player: number, move: ScopaMove): 
     table = [...table, move.card];
   }
 
+  // Una presa convalida gli accusi di chi prende in questa mano.
+  const confirmed = move.take.length > 0 && s.game === 'scopa-accusa' ? confirmAccusi(s.accusi, s.lastAccusi, player) : null;
+  const accusiPoints = confirmed ? confirmed.accusi[team] - (s.accusi?.[team] ?? 0) : 0;
+  const done = { ...move, player, scopa: isScopa, aceSweep, ...(accusiPoints ? { accusiPoints } : {}) };
+
   let next: ScopaState = {
     ...s,
+    ...(confirmed ?? {}),
     hands,
     table,
     captured,
     scope,
     lastTaker,
-    lastMove: { ...move, player, scopa: isScopa, aceSweep },
-    lastCapture: move.take.length ? { ...move, player, scopa: isScopa, aceSweep } : s.lastCapture ?? null,
+    lastMove: done,
+    lastCapture: move.take.length ? done : s.lastCapture ?? null,
     turn: (player + 1) % s.numPlayers,
   };
 
@@ -246,7 +278,8 @@ export function applyScopaMove(s: ScopaState, player: number, move: ScopaMove): 
       const first = (s.dealer + 1) % s.numPlayers;
       for (let k = 0; k < s.numPlayers; k++) nh[(first + k) % s.numPlayers] = stock.splice(0, 3);
       const lastAccusi = s.game === 'scopa-accusa' ? findAccusi(nh) : [];
-      next = { ...next, hands: nh, stock, turn: first, lastAccusi, accusi: addAccusi(next.accusi, lastAccusi) };
+      // gli accusi non convalidati della mano appena finita non valgono più
+      next = { ...next, hands: nh, stock, turn: first, lastAccusi };
     } else {
       next = endHand(next);
     }

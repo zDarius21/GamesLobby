@@ -143,7 +143,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Accusi',
-        body: "Ogni volta che si ricevono le carte si accusano le coppie: due assi, due due, due tre, oppure asso-due, asso-tre o due-tre dello stesso seme. Ogni accuso vale 3 punti e sono cumulabili nella stessa mano (es. asso, due e tre di denari = 3 accusi = 9 punti). Gli accusi sono dichiarati in automatico.",
+        body: "Ogni volta che si ricevono le carte si accusano le coppie: due assi, due due, due tre, oppure asso-due, asso-tre o due-tre dello stesso seme. Ogni accuso vale 3 punti e sono cumulabili nella stessa mano (es. asso, due e tre di denari = 3 accusi = 9 punti). Gli accusi sono dichiarati in automatico e si annunciano senza dire quali carte sono: si sente solo accusa, accusa doppia o accusa tripla. I punti valgono solo se chi accusa fa almeno una presa in quella mano: se finisce le 3 carte senza prendere niente, l'accusa non conta.",
       },
       {
         title: "L'asso piglia tutto",

@@ -1,7 +1,7 @@
 /** Giocatore automatico per Scopa e Scopone. */
 import { Rng } from '@/features/game/engine/rng';
 import { AiLevel, Card, makeCard, pick, rankOf, SUITS, suitOf } from './deck';
-import { applyScopaMove, legalScopaMoves, scopaTeam, ScopaMove, ScopaState } from './scopa';
+import { accusiCount, applyScopaMove, findAccusi, legalScopaMoves, scopaTeam, ScopaMove, ScopaState } from './scopa';
 
 export function chooseScopaMove(s: ScopaState, player: number, level: AiLevel, rng: Rng): ScopaMove {
   const moves = legalScopaMoves(s, player);
@@ -34,7 +34,7 @@ function heuristicMove(s: ScopaState, player: number, moves: ScopaMove[], unseen
 
 /**
  * Per ogni mossa immagina più volte le carte che non vede (mani degli altri e ordine del mazzo,
- * tenendo conto degli accusi dichiarati), gioca la smazzata fino in fondo con il giocatore medio
+ * tenendo conto di quanti accusi hanno annunciato), gioca la smazzata fino in fondo con il giocatore medio
  * e sceglie la mossa che in media porta più punti alla sua squadra.
  */
 function searchMove(s: ScopaState, p: number, moves: ScopaMove[], rng: Rng): ScopaMove {
@@ -74,30 +74,26 @@ function handValue(s: ScopaState, p: number): number {
   );
 }
 
-/** Un "mondo" possibile: mani degli altri e mazzo distribuiti a caso tra le carte non viste. */
+/**
+ * Un "mondo" possibile: mani degli altri e mazzo distribuiti a caso tra le carte non viste.
+ * Gli accusi si annunciano senza dire le carte: finché un avversario non ha ancora giocato nella mano,
+ * si cercano mani che diano lo stesso numero di accusi che ha annunciato.
+ */
 function determinize(s: ScopaState, p: number, rng: Rng): ScopaState {
   const pool = unseenFor(s, p);
-  // gli accusi dichiarati mostrano carte che l'avversario ha ancora in mano
-  const forced = new Map<number, Card[]>();
-  for (const a of s.lastAccusi ?? []) {
-    if (a.player === p) continue;
-    for (const c of a.cards) {
-      const list = forced.get(a.player) ?? [];
-      if (pool.includes(c) && !list.includes(c)) forced.set(a.player, [...list, c]);
+  const announced = s.hands.map((_, q) => accusiCount(s.lastAccusi, q));
+  const fits = (h: Card[], q: number) => h.length !== 3 || findAccusi([h]).length === announced[q];
+  let bag: Card[] = [];
+  let hands: Card[][] = [];
+  for (let attempt = 0; attempt < 30; attempt++) {
+    bag = pool.slice();
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
     }
+    hands = s.hands.map((h, q) => (q === p ? h : bag.splice(0, h.length)));
+    if (s.game !== 'scopa-accusa' || hands.every((h, q) => q === p || fits(h, q))) break;
   }
-  const forcedAll = [...forced.values()].flat();
-  const bag = pool.filter((c) => !forcedAll.includes(c));
-  for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
-  const hands = s.hands.map((h, q) => {
-    if (q === p) return h;
-    const mine = (forced.get(q) ?? []).slice(0, h.length);
-    while (mine.length < h.length && bag.length) mine.push(bag.pop()!);
-    return mine;
-  });
   return { ...s, hands, stock: bag.slice(0, s.stock.length) };
 }
 
@@ -131,6 +127,8 @@ function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null)
     const lastPlay = s.stock.length === 0 && s.hands.every((h, i) => (i === p ? h.length === 1 : h.length === 0));
     const aceSweep = accusa && rankOf(m.card) === 1 && !m.take.some((c) => rankOf(c) === 1);
     if (tableAfter.length === 0 && !lastPlay && !aceSweep) score += 10;
+    // Scopa accusa: la prima presa della mano convalida i propri accusi.
+    if (accusa) score += 3 * (s.lastAccusi ?? []).filter((a) => a.player === p && a.valid === false).length;
   } else {
     // Calare una carta "regala" il suo valore a chi la prenderà.
     score -= cardValue(m.card) * 0.8;
