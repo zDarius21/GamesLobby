@@ -40,16 +40,51 @@ type RandomBytes = typeof randomBytes;
 // Codifiche
 // ---------------------------------------------------------------------------------------------------------------
 
-const encoder = new TextEncoder();
+// Il modulo si carica all'avvio dell'app: niente nel corpo del modulo deve poter lanciare. TextEncoder e
+// TextDecoder si creano al primo uso e, se il motore JS non li ha, si usano le alternative qui sotto.
+let encoder: TextEncoder | null | undefined;
+let decoder: TextDecoder | null | undefined;
 
-const utf8 = (s: string): Uint8Array => encoder.encode(s);
+/** Da stringa a UTF-8. Senza TextEncoder: codifica a mano per code point (surrogati soli → U+FFFD, come TextEncoder). */
+function utf8(s: string): Uint8Array {
+  if (encoder === undefined) encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  if (encoder) return encoder.encode(s);
+  const out: number[] = [];
+  for (let i = 0; i < s.length; i++) {
+    let c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+        i++;
+      } else {
+        c = 0xfffd;
+      }
+    } else if (c >= 0xdc00 && c <= 0xdfff) {
+      c = 0xfffd;
+    }
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+  }
+  return Uint8Array.from(out);
+}
 
 /**
- * Da UTF-8 a stringa; lancia se i byte non sono UTF-8 valido. Se il motore JS non ha TextDecoder (alcune versioni
- * di Hermes) usa decodeURIComponent, che è altrettanto rigoroso.
+ * Da UTF-8 a stringa; lancia se i byte non sono UTF-8 valido. Senza TextDecoder usa decodeURIComponent, che è
+ * altrettanto rigoroso.
  */
 function fromUtf8(bytes: Uint8Array): string {
-  if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  if (decoder === undefined) {
+    try {
+      decoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8', { fatal: true }) : null;
+    } catch {
+      // TextDecoder senza l'opzione fatal
+      decoder = null;
+    }
+  }
+  if (decoder) return decoder.decode(bytes);
   let s = '';
   for (const b of bytes) s += '%' + (b < 16 ? '0' : '') + b.toString(16);
   return decodeURIComponent(s);
@@ -270,4 +305,13 @@ export function decryptGroupName(
  * Solo per i test: le stesse funzioni con la sorgente casuale iniettata, per il vettore fisso.
  * Non è esportato da index.ts: l'app usa sempre nonce e chiavi effimere casuali.
  */
-export const __forTests = { wrapKeyWith, encryptTextWith, encryptGroupNameWith };
+export const __forTests = {
+  wrapKeyWith,
+  encryptTextWith,
+  encryptGroupNameWith,
+  /** Simula un motore JS senza TextEncoder/TextDecoder (true) o torna a quelli veri (false). */
+  useUtf8Fallback(on: boolean) {
+    encoder = on ? null : undefined;
+    decoder = on ? null : undefined;
+  },
+};

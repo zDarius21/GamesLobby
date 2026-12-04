@@ -241,3 +241,35 @@ describe('vettore fisso (se cambia il formato, questo test fallisce)', () => {
     expect(decryptGroupName(CONV, 7, CONV_KEY, EXPECTED_NAME)).toBe('Amici 🃏');
   });
 });
+
+describe('senza TextEncoder/TextDecoder (alternativa per motori JS che non li hanno)', () => {
+  afterEach(() => __forTests.useUtf8Fallback(false));
+
+  it('cifrato con l\'alternativa si decifra con TextDecoder e viceversa (emoji, accenti, surrogati soli)', () => {
+    const key = generateConversationKey();
+    const samples = ['ciao', 'perché È', '😀👍🏽👨‍👩‍👧', '\ud800 solo', 'fine \udc00', '\u0000\u007f\u0080߿ࠀ￿'];
+    for (const t of samples) {
+      // cifrato con l'alternativa, decifrato con TextDecoder vero (e viceversa)
+      __forTests.useUtf8Fallback(true);
+      const c1 = encryptText(CONV, 1, ALICE, key, t);
+      __forTests.useUtf8Fallback(false);
+      const c2 = encryptText(CONV, 1, ALICE, key, t);
+      const cp = (s: string | null) => Array.from(s ?? '', (c) => c.codePointAt(0));
+      // JSON.stringify scrive i surrogati soli come \ud800 (ASCII): tornano identici
+      const expected = cp(t);
+      expect(cp(decryptText(CONV, 1, ALICE, key, c1))).toEqual(expected);
+      __forTests.useUtf8Fallback(true);
+      expect(cp(decryptText(CONV, 1, ALICE, key, c2))).toEqual(expected);
+    }
+  });
+
+  it('il vettore fisso non cambia', () => {
+    __forTests.useUtf8Fallback(true);
+    let next = 0;
+    const rng = (n = 32) => Uint8Array.from({ length: n }, () => next++ & 0xff);
+    const CONV_KEY = Uint8Array.from({ length: 32 }, (_, i) => 0x10 + i);
+    expect(__forTests.encryptTextWith(rng, CONV, 7, ALICE, CONV_KEY, 'Ciao è 😀')).toBe(
+      'm1.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXgqimbSP7nS9XwGxU5Y7jE+zbDxxK+tuMWoKfDtTyillIdVtJ',
+    );
+  });
+});

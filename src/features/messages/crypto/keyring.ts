@@ -53,10 +53,17 @@ export function clearKeyCache(): void {
   fetching.clear();
 }
 
-function forgetConversation(userId: string, conversationId: string) {
-  const prefix = convId(userId, conversationId) + ':';
-  for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k);
-  fetchedAt.delete(convId(userId, conversationId));
+/**
+ * Toglie dalla cache le chiavi di una conversazione (per qualsiasi utente collegato su questo telefono) e annulla
+ * l'attesa prima del nuovo download: il prossimo getConversationKey riscarica subito. Da chiamare quando arriva
+ * in tempo reale una riga nuova di conversation_keys.
+ */
+export function invalidateConversationKeys(conversationId: string): void {
+  const marker = `:${conversationId}`;
+  for (const k of [...cache.keys()]) if (k.includes(marker + ':')) cache.delete(k);
+  for (const k of [...fetchedAt.keys()]) if (k.endsWith(marker)) fetchedAt.delete(k);
+  // un download già partito potrebbe non vedere la riga nuova: il prossimo ne fa partire un altro
+  for (const k of [...fetching.keys()]) if (k.endsWith(marker)) fetching.delete(k);
 }
 
 /** Scarica e decifra tutte le versioni della chiave per questo dispositivo. */
@@ -72,7 +79,9 @@ function fetchKeys(userId: string, conversationId: string): Promise<void> {
       if (key) cache.set(keyId(userId, conversationId, row.key_version), key);
     }
     fetchedAt.set(id, Date.now());
-  })().finally(() => fetching.delete(id));
+  })().finally(() => {
+    if (fetching.get(id) === p) fetching.delete(id);
+  });
   fetching.set(id, p);
   return p;
 }
@@ -98,33 +107,46 @@ export async function getConversationKey(
   return cache.get(k) ?? null;
 }
 
-/** Cifra una chiave per tutti i dispositivi dati (quelli con chiave pubblica non valida si saltano). */
+/**
+ * Cifra una chiave per tutti i dispositivi dati. Un dispositivo con chiave pubblica non valida (formato sbagliato,
+ * punto di ordine basso rifiutato da X25519…) si salta, senza fermare gli altri. Se è indicato requiredDeviceId
+ * (il dispositivo di chi chiama), la sua copia è obbligatoria: senza, l'operazione fallisce.
+ */
 function wrapForDevices(
   key: Uint8Array,
   devices: Pick<DeviceKeyRow, 'device_id' | 'public_key'>[],
   conversationId: string,
   version: number,
+  requiredDeviceId?: string,
 ): WrappedKeyInput[] {
   const out: WrappedKeyInput[] = [];
   const seen = new Set<string>();
   for (const d of devices) {
     if (seen.has(d.device_id)) continue;
-    const pub = parsePublicKey(d.public_key);
-    if (!pub) continue;
     seen.add(d.device_id);
-    out.push({ device_id: d.device_id, wrapped_key: wrapKey(key, pub, conversationId, version, d.device_id) });
+    try {
+      const pub = parsePublicKey(d.public_key);
+      if (!pub) continue;
+      out.push({ device_id: d.device_id, wrapped_key: wrapKey(key, pub, conversationId, version, d.device_id) });
+    } catch {
+      // chiave pubblica non utilizzabile: si salta solo questo dispositivo
+    }
   }
+  if (requiredDeviceId && !out.some((k) => k.device_id === requiredDeviceId)) throw new Error('keys_missing');
   return out;
 }
 
-/** Dispositivi di questi utenti, compreso sicuramente questo (appena registrato). */
+/**
+ * Dispositivi di questi utenti, compreso sicuramente questo. Per questo dispositivo si usa la chiave pubblica
+ * locale, non quella del server: chi crea o ruota la chiave deve poterla rileggere.
+ */
 async function devicesOf(userId: string, userIds: string[]) {
   const device = await getDevice(userId);
-  const rows = await getDeviceKeys([...new Set([userId, ...userIds])]);
-  if (!rows.some((r) => r.device_id === device.deviceId)) {
-    rows.push({ user_id: userId, device_id: device.deviceId, public_key: toBase64(device.publicKey) });
-  }
-  return rows;
+  const rows = (await getDeviceKeys([...new Set([userId, ...userIds])])).filter(
+    (r) => r.device_id !== device.deviceId,
+  );
+  rows.unshift({ user_id: userId, device_id: device.deviceId, public_key: toBase64(device.publicKey) });
+  return { deviceId: device.deviceId, rows };
 }
 
 /** Prepara una conversazione nuova: id, chiave v1 cifrata per tutti i dispositivi dei membri, nome cifrato. */
@@ -135,8 +157,8 @@ export async function prepareNewConversation(
 ): Promise<{ id: string; keys: WrappedKeyInput[]; nameCiphertext: string | null }> {
   const id = Crypto.randomUUID();
   const key = generateConversationKey();
-  const devices = await devicesOf(userId, memberIds);
-  const keys = wrapForDevices(key, devices, id, 1);
+  const { deviceId, rows } = await devicesOf(userId, memberIds);
+  const keys = wrapForDevices(key, rows, id, 1, deviceId);
   const nameCiphertext = groupName !== undefined ? encryptGroupName(id, 1, key, groupName) : null;
   // pronta per i primi messaggi, senza riscaricarla
   cache.set(keyId(userId, id, 1), key);
@@ -160,7 +182,7 @@ export async function ensureCurrentKey(
         let key = await getConversationKey(userId, conversationId, version);
         if (!key) {
           // può essere appena arrivata: si riscarica subito una volta
-          forgetConversation(userId, conversationId);
+          invalidateConversationKeys(conversationId);
           key = await getConversationKey(userId, conversationId, version);
         }
         // null: la versione ha una chiave ma non ancora per questo dispositivo (arriverà con la distribuzione)
@@ -168,11 +190,11 @@ export async function ensureCurrentKey(
       }
 
       const key = generateConversationKey();
-      const devices = await devicesOf(
+      const { deviceId, rows } = await devicesOf(
         userId,
         conv.members.map((m) => m.user_id),
       );
-      const keys = wrapForDevices(key, devices, conversationId, version);
+      const keys = wrapForDevices(key, rows, conversationId, version, deviceId);
 
       let nameCiphertext: string | null = null;
       if (conv.kind === 'group') {
@@ -191,7 +213,7 @@ export async function ensureCurrentKey(
       const code = errorCode(e);
       // un altro client ha ruotato prima (o i membri sono cambiati ancora): si ricarica e si riprova
       if (code === 'key_already_set' || code === 'stale_key') {
-        forgetConversation(userId, conversationId);
+        invalidateConversationKeys(conversationId);
         continue;
       }
       warn('Chat: chiave della conversazione non pronta', e);

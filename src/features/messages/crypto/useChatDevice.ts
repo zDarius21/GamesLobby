@@ -10,21 +10,30 @@ import { ensureDevice } from './device';
 import { distributePendingKeys } from './keyring';
 
 export function useChatDevice(userId: string | undefined): void {
+  // nel render non si fa niente; l'effetto è tutto in try/catch: un errore qui non deve mai fermare l'app
   useEffect(() => {
     if (!isSupabaseConfigured || !userId) return;
     let active = true;
+    let sub: { remove: () => void } | undefined;
+    try {
+      ensureDevice(userId)
+        .then(() => (active ? distributePendingKeys(userId) : undefined))
+        .catch(() => undefined);
 
-    ensureDevice(userId)
-      .then(() => (active ? distributePendingKeys(userId) : undefined))
-      .catch(() => undefined);
-
-    const sub = AppState.addEventListener('change', (state) => {
-      // distributePendingKeys non lancia mai; se il dispositivo non era registrato lo registra ora
-      if (state === 'active' && active) void distributePendingKeys(userId);
-    });
+      sub = AppState.addEventListener('change', (state) => {
+        // distributePendingKeys non lancia mai; se il dispositivo non era registrato lo registra ora
+        if (state === 'active' && active) distributePendingKeys(userId).catch(() => undefined);
+      });
+    } catch {
+      // es. SecureStore o AppState non disponibili: la chat resterà semplicemente non pronta
+    }
     return () => {
       active = false;
-      sub.remove();
+      try {
+        sub?.remove();
+      } catch {
+        // niente da fare
+      }
     };
   }, [userId]);
 }

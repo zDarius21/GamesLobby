@@ -328,9 +328,23 @@ export function distributePendingKeys(userId: string): Promise<void>;
 /** Svuota la cache in memoria (uscita dall'account). */
 export function clearKeyCache(): void;
 
+/**
+ * Toglie dalla cache le chiavi di una conversazione e annulla l'attesa prima del nuovo download: il prossimo
+ * getConversationKey riscarica subito. L'app la chiama quando arriva in tempo reale una riga nuova di conversation_keys.
+ */
+export function invalidateConversationKeys(conversationId: string): void;
+
 /** Hook per RootNavigator: registra il dispositivo e distribuisce le chiavi, in silenzio. */
 export function useChatDevice(userId: string | undefined): void;
 ```
+
+In `prepareNewConversation`, `ensureCurrentKey` e `distributePendingKeys` un dispositivo con chiave pubblica non
+utilizzabile (formato sbagliato, punto rifiutato da X25519) si salta, senza fermare gli altri. Per il dispositivo
+di chi chiama si usa la chiave pubblica locale, non quella del server, e la sua copia è obbligatoria: se manca,
+l'operazione fallisce (`keys_missing`).
+
+Il modulo si carica all'avvio dell'app: nel corpo dei moduli non c'è niente che possa lanciare (TextEncoder e
+TextDecoder si creano al primo uso, con un'alternativa se il motore JS non li ha), e `useChatDevice` non lancia mai.
 
 `ensureCurrentKey` usa `get_conversation` per sapere `kind`, versione, `has_key` e membri; per i gruppi decifra il nome
 con la chiave di `name_key_version` e lo ricifra con la chiave nuova.

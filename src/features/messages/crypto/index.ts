@@ -7,5 +7,6 @@ export {
   ensureCurrentKey,
   distributePendingKeys,
   clearKeyCache,
+  invalidateConversationKeys,
 } from './keyring';
 export { useChatDevice } from './useChatDevice';
