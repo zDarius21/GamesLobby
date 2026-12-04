@@ -62,10 +62,13 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Giochi del giorno**: una sfida al giorno uguale per tutti, allenamento senza limiti, serie e risultato da
   condividere; online, sfide da 2 a 4 amici in 5 round.
 - **Tavolo animato a schermo intero**: carte lanciate, pescate e raccolte, tavoli dedicati per poker e Blackjack,
-  tasto *Ultima presa* e tempo per tirare (6 secondi, si spegne dal profilo).
+  tasto *Ultima presa* e tempo per tirare (15 secondi, si spegne dal profilo).
 - **Personalizzazione nel profilo**: mazzi Napoletane o Piacentine, sette tavoli, sei stili di pezzi e sei
   scacchiere, tema chiaro/scuro, velocità delle animazioni.
 - **Statistiche** per gioco e livello, **partite in corso** salvate e riprendibili dalla lobby.
+- **Aggiornamenti dall'app** (Android): quando esce una nuova versione l'app la scarica da sola in Wi‑Fi (con i dati
+  mobili basta toccare *Scarica*), poi si installa con *Installa*. La prima volta Android chiede di permettere a
+  GamesLobby di installare app.
 - **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline (con tanto di "Bravo Luca, wow!"
   quando vinci).
 

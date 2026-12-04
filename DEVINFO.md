@@ -209,6 +209,11 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:
   rifà tutto da zero (utile se una build dà errori strani).
 - In alternativa, nel cloud: `eas build -p android --profile preview`.
 
+**Aggiornamenti dall'app**: l'avviso nella lobby legge l'ultima release di GitHub
+(`src/features/updates/`); su Android scarica l'APK allegato (da solo in Wi‑Fi) e apre l'installatore di sistema
+(permesso `REQUEST_INSTALL_PACKAGES` in `app.json`). Per funzionare, ogni release deve avere allegato un file
+`.apk` **firmato sempre con la stessa chiave**, e la versione in `app.json` deve crescere a ogni release.
+
 L'identificativo dell'app è `com.gameslobby.app` (prima era `com.sudokuplus.app`). Per Android sono due app
 diverse: la nuova non aggiorna la vecchia e non ne eredita i dati locali, quindi la vecchia va disinstallata a mano.
 
