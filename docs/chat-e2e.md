@@ -189,7 +189,7 @@ Il server controlla che ogni `device_id` appartenga a un membro della conversazi
 | `create_group_chat(p_id uuid, p_name_ciphertext text, p_members uuid[], p_keys jsonb)` | uuid | il chiamante diventa admin; membri distinti, tutti amici del chiamante (`not_friends`); almeno 1 altro membro (`group_needs_members`), al massimo 20 in tutto (`group_too_big`); `username_required`; nome come per `rename_group`; messaggio di sistema `created` |
 | `add_group_members(p_conv uuid, p_members uuid[])` | void | solo admin (`not_admin`); amici dell'admin; limite 20; `key_version + 1`; messaggio di sistema `added`; se sono tutti già membri non fa niente |
 | `remove_group_member(p_conv uuid, p_user uuid)` | void | solo admin, non se stesso (`cannot_remove_self`); `key_version + 1`; messaggio di sistema `removed`; se l'utente non è membro non fa niente |
-| `leave_group(p_conv uuid)` | void | `not_group` per le 1 a 1; se esce l'ultimo admin diventa admin il membro entrato prima; se non resta nessuno la conversazione si cancella; altrimenti `key_version + 1` e messaggio di sistema `left` |
+| `leave_group(p_conv uuid)` | void | `not_group` per le 1 a 1; se esce l'ultimo admin diventa admin il membro entrato prima; se non resta nessuno la conversazione si cancella; altrimenti `key_version + 1` e messaggio di sistema `left` (più `admin` se c'è un nuovo admin) |
 | `rename_group(p_conv uuid, p_name_ciphertext text, p_key_version int)` | void | solo admin; `p_key_version` = versione corrente (`stale_key`); nome obbligatorio (`name_required`), con prefisso `m1.` e al massimo 400 caratteri (`invalid_name`); messaggio di sistema `renamed` |
 | `rotate_conversation_key(p_conv uuid, p_version int, p_keys jsonb, p_name_ciphertext text default null)` | void | membro; `p_version` = versione corrente (`stale_key`); nessuna chiave già presente per quella versione (`key_already_set`, con `select … for update` sulla conversazione); `p_keys` deve includere almeno un dispositivo del chiamante (`keys_missing`); per i gruppi `p_name_ciphertext` obbligatorio (`name_required`) e diventa il nome con `name_key_version = p_version` |
 | `pending_conversation_keys()` | jsonb `[{conversation_id, key_version, user_id, device_id, public_key}]` | per le mie conversazioni in cui la versione corrente **ha già** almeno una chiave: i dispositivi dei membri che non ce l'hanno |
@@ -240,18 +240,22 @@ giochi del giorno `flags` «Indovina la bandiera», `words` «Indovina la parola
 Sistema (`kind = 'system'`):
 
 ```json
-{ "event": "created|added|removed|left|renamed",
+{ "event": "created|added|removed|left|renamed|admin",
   "actor": { "user_id": "uuid", "username": "luca" },
   "targets": [{ "user_id": "uuid", "username": "marco" }] }
 ```
 
 Anche i messaggi di sistema aggiornano `last_message_at`. Il testo lo compone l'app: «@luca ha creato il gruppo», «@luca ha aggiunto @marco e @sara», «@luca ha tolto @marco»,
-«@marco è uscito dal gruppo», «@luca ha cambiato il nome del gruppo».
+«@marco è uscito dal gruppo», «@luca ha cambiato il nome del gruppo», «@marco ora è admin del gruppo».
+L'evento `admin` lo scrive `leave_group` subito dopo `left` quando esce l'ultimo admin: `actor` è chi è uscito,
+`targets` il nuovo admin.
 
 ### Notifiche push
 
-Trigger `after insert` su `messages` per `kind in ('text', 'invite')`, con `private.notify_user` (esiste già),
-a ogni altro membro con `muted = false`; `data = { "url": "/chat/<conversation_id>" }`.
+Trigger `after insert` su `messages` per `kind in ('text', 'invite')`, con `private.chat_notify_members` (nuova):
+i token di tutti gli altri membri con `muted = false` in **una sola** richiesta al servizio push di Expo
+(stesso formato di `private.notify_user`, che non si tocca), divisa in blocchi solo oltre il limite di Expo di
+100 notifiche per richiesta; `data = { "url": "/chat/<conversation_id>" }`.
 
 | | Titolo | Testo |
 |---|---|---|

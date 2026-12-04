@@ -570,6 +570,10 @@ begin
 
   update public.conversations set key_version = key_version + 1 where id = p_conv;
   perform private.chat_system_message(p_conv, me, 'left', '{}');
+  -- dopo "left": l'id più alto lo mette dopo nella conversazione
+  if v_next is not null then
+    perform private.chat_system_message(p_conv, me, 'admin', array[v_next]);
+  end if;
 end;
 $$;
 
@@ -992,6 +996,53 @@ $$;
 -- ---------------------------------------------------------
 -- NOTIFICHE PUSH (senza il testo, che il server non conosce)
 -- ---------------------------------------------------------
+
+/**
+ * Una notifica a ogni telefono dei membri, tranne il mittente e chi ha silenziato la conversazione, con una sola
+ * richiesta al servizio push di Expo invece di una per membro. Expo accetta al massimo 100 notifiche per
+ * richiesta (docs.expo.dev/push-notifications/sending-notifications, "HTTP/2 API"): oltre si divide in blocchi.
+ * Stesso formato e stessa gestione degli errori di private.notify_user: non blocca mai l'invio del messaggio.
+ */
+create or replace function private.chat_notify_members(
+  p_conv uuid, p_sender uuid, p_title text, p_body text, p_data jsonb
+)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_batch jsonb;
+begin
+  for v_batch in
+    select jsonb_agg(jsonb_build_object(
+      'to', t.token, 'title', p_title, 'body', p_body, 'data', p_data,
+      'sound', 'default', 'channelId', 'default', 'priority', 'high'
+    ) order by t.n)
+    from (
+      select pt.token, row_number() over (order by pt.token) - 1 as n
+      from public.push_tokens pt
+      join public.conversation_members m on m.user_id = pt.user_id
+      where m.conversation_id = p_conv and m.user_id is distinct from p_sender and not m.muted
+    ) t
+    group by t.n / 100
+    order by t.n / 100
+  loop
+    begin
+      perform net.http_post(
+        url := 'https://exp.host/--/api/v2/push/send',
+        body := v_batch,
+        headers := '{"Content-Type": "application/json", "Accept": "application/json"}'::jsonb
+      );
+    exception when others then
+      raise warning 'Notifica push non inviata: %', sqlerrm;
+    end;
+  end loop;
+exception when others then
+  raise warning 'Notifica push non inviata: %', sqlerrm;
+end;
+$$;
+
+revoke execute on function private.chat_notify_members(uuid, uuid, text, text, jsonb) from public, anon, authenticated;
+
 create or replace function private.on_chat_message()
 returns trigger
 language plpgsql security definer set search_path = ''
@@ -1001,7 +1052,6 @@ declare
   v_name text := '@' || coalesce(new.username, 'qualcuno');
   v_title text;
   v_body text;
-  r record;
 begin
   select kind into v_kind from public.conversations where id = new.conversation_id;
   if new.kind = 'invite' then
@@ -1014,13 +1064,8 @@ begin
     v_title := v_name;
     v_body := 'Nuovo messaggio';
   end if;
-  for r in
-    select user_id from public.conversation_members
-    where conversation_id = new.conversation_id and user_id is distinct from new.user_id and not muted
-  loop
-    perform private.notify_user(r.user_id, v_title, v_body,
-      jsonb_build_object('url', '/chat/' || new.conversation_id));
-  end loop;
+  perform private.chat_notify_members(new.conversation_id, new.user_id, v_title, v_body,
+    jsonb_build_object('url', '/chat/' || new.conversation_id));
   return new;
 end;
 $$;
