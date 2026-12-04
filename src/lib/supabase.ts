@@ -76,7 +76,8 @@ let channelSeq = 0;
  * stesso nome. Se la stessa schermata è montata due volte (es. la scheda Online riaperta sopra quella vecchia),
  * aggiungere `.on(...)` a un canale già sottoscritto lancia un'eccezione e l'app si chiude; inoltre chiudendo
  * una delle due schermate si chiuderebbe il canale anche all'altra.
- * Usiamo solo `postgres_changes` (niente broadcast o presence), quindi il nome non deve coincidere tra i giocatori.
+ * Per `postgres_changes` il nome non deve coincidere tra i giocatori. Fa eccezione il canale di presenza
+ * (`PresenceProvider`), che deve avere lo stesso nome per tutti ed è aperto una volta sola.
  */
 export const uniqueTopic = (name: string): string => `${name}:${++channelSeq}`;
 

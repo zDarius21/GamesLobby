@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { InvitePopup } from '@/features/invites/InvitePopup';
 import { usePushNotifications } from '@/features/notifications/push';
+import { PresenceProvider } from '@/features/presence/PresenceProvider';
 import { startAutoSync } from '@/features/sync/syncQueue';
 import { ThemeProvider, useTheme } from '@/ui/theme';
 
@@ -123,7 +124,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <RootNavigator />
+          <PresenceProvider>
+            <RootNavigator />
+          </PresenceProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

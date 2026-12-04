@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import type { FriendshipListItem } from '@/lib/database.types';
+import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -13,6 +14,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
   const { room, players } = state;
   const isHost = room.host_id === me;
   const { colors } = useTheme();
+  const onlineUsers = useOnlineUsers();
   const [friends, setFriends] = useState<FriendshipListItem[] | null>(null);
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
@@ -100,7 +102,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
           ) : (
             invitable.map((f) => (
               <View key={f.user_id} className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
-                <Avatar url={f.avatar_url} name={f.username} size={36} />
+                <Avatar url={f.avatar_url} name={f.username} size={36} online={onlineUsers.has(f.user_id)} />
                 <AppText className="flex-1 font-medium">@{f.username}</AppText>
                 {invited.has(f.user_id) ? (
                   <View className="flex-row items-center gap-1">

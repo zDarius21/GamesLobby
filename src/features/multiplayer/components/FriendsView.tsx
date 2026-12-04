@@ -12,6 +12,7 @@ import {
   searchUsers,
   sendFriendRequest,
 } from '@/features/multiplayer/api';
+import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { supabase, uniqueTopic } from '@/lib/supabase';
 import { Avatar } from '@/ui/Avatar';
@@ -32,13 +33,31 @@ function SmallButton({ title, onPress, variant = 'primary' }: { title: string; o
   );
 }
 
-function Row({ name, avatar, children }: { name: string; avatar: string | null; children?: React.ReactNode }) {
+function Row({
+  name,
+  avatar,
+  online,
+  children,
+}: {
+  name: string;
+  avatar: string | null;
+  /** solo per gli amici: mostra il pallino e la scritta Online / Offline */
+  online?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
     <View className="min-h-16 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
-      <Avatar url={avatar} name={name} size={40} />
-      <AppText className="flex-1 font-semibold" numberOfLines={1}>
-        @{name}
-      </AppText>
+      <Avatar url={avatar} name={name} size={40} online={online} />
+      <View className="flex-1">
+        <AppText className="font-semibold" numberOfLines={1}>
+          @{name}
+        </AppText>
+        {online !== undefined && (
+          <AppText variant="caption" className={online ? 'text-green-600 dark:text-green-400' : ''}>
+            {online ? 'Online' : 'Offline'}
+          </AppText>
+        )}
+      </View>
       {children}
     </View>
   );
@@ -51,6 +70,7 @@ function Row({ name, avatar, children }: { name: string; avatar: string | null; 
 export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { title?: string; edges?: Edge[] }) {
   const { user, profile, configured } = useAuth();
   const { colors } = useTheme();
+  const onlineUsers = useOnlineUsers();
   const [list, setList] = useState<FriendshipListItem[] | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ id: string; username: string; avatar_url: string | null }[]>([]);
@@ -145,7 +165,11 @@ export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { ti
   const byUser = new Map((list ?? []).map((f) => [f.user_id, f]));
   const incoming = (list ?? []).filter((f) => f.status === 'pending' && f.direction === 'incoming');
   const outgoing = (list ?? []).filter((f) => f.status === 'pending' && f.direction === 'outgoing');
-  const friends = (list ?? []).filter((f) => f.status === 'accepted');
+  // prima gli amici online, poi gli altri (ognuno dei due gruppi nell'ordine del server)
+  const friends = (list ?? [])
+    .filter((f) => f.status === 'accepted')
+    .sort((a, b) => Number(onlineUsers.has(b.user_id)) - Number(onlineUsers.has(a.user_id)));
+  const onlineCount = friends.filter((f) => onlineUsers.has(f.user_id)).length;
 
   return (
     <Screen scroll edges={edges}>
@@ -206,7 +230,9 @@ export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { ti
           )}
 
           <View className="gap-2">
-            <AppText variant="heading">Amici ({friends.length})</AppText>
+            <AppText variant="heading">
+              Amici ({friends.length}){onlineCount > 0 ? ` · ${onlineCount} online` : ''}
+            </AppText>
             {friends.length === 0 ? (
               <View className="items-center gap-2 py-6">
                 <Ionicons name="people-outline" size={40} color={colors.muted} />
@@ -216,7 +242,7 @@ export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { ti
               </View>
             ) : (
               friends.map((f) => (
-                <Row key={f.id} name={f.username} avatar={f.avatar_url}>
+                <Row key={f.id} name={f.username} avatar={f.avatar_url} online={onlineUsers.has(f.user_id)}>
                   <Pressable accessibilityLabel={`Rimuovi @${f.username}`} hitSlop={8} onPress={() => confirmRemove(f)} className="p-2">
                     <Ionicons name="person-remove-outline" size={20} color={colors.muted} />
                   </Pressable>

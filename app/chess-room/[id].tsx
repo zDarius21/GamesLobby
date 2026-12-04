@@ -33,6 +33,7 @@ import {
 import { useChessStore } from '@/features/chess/store';
 import { listFriendships } from '@/features/multiplayer/api';
 import type { FriendshipListItem } from '@/lib/database.types';
+import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -89,6 +90,7 @@ export default function ChessRoomScreen() {
 // ---------- Attesa ----------
 
 function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId: string; onBack: () => void; onChanged: () => void }) {
+  const onlineUsers = useOnlineUsers();
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
   const isHost = game.host_id === userId;
@@ -155,7 +157,7 @@ function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId
           <AppText variant="heading">Invita un amico</AppText>
           {friends.map((f) => (
             <View key={f.user_id} className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 dark:bg-neutral-900">
-              <Avatar url={f.avatar_url} name={f.username} size={32} />
+              <Avatar url={f.avatar_url} name={f.username} size={32} online={onlineUsers.has(f.user_id)} />
               <AppText className="flex-1 font-semibold">@{f.username}</AppText>
               <Button
                 title={invited.includes(f.user_id) ? 'Invitato' : 'Invita'}
