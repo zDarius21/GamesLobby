@@ -20,16 +20,11 @@ Gioca contro il computer, da solo o online con gli amici.
 
 ## Indice
 
-- [I giochi](#i-giochi)
-- [Cosa c'è dentro](#cosa-cè-dentro)
-- [Come funziona l'online](#come-funziona-lonline)
-- [Avvio rapido](#avvio-rapido)
-- [Configurare Supabase](#configurare-supabase)
-- [Compilare l'APK](#compilare-lapk)
-- [Installare su iPhone](#installare-su-iphone)
-- [Struttura del progetto](#struttura-del-progetto)
-- [Test](#test)
-- [Crediti e licenze](#crediti-e-licenze)
+- [GamesLobby](#gameslobby)
+  - [Indice](#indice)
+  - [I giochi](#i-giochi)
+  - [Cosa c'è dentro](#cosa-cè-dentro)
+  - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
 
@@ -57,6 +52,7 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 
 ## Cosa c'è dentro
 
+<<<<<<< HEAD
 - **Lobby** con il menu in basso *Giochi · Amici*: dalla scheda Amici si cercano gli altri giocatori per username,
   si mandano e accettano le richieste. Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
 - **Scacchi**: motore scritto da zero (arrocco, en passant, promozione, stallo, triplice ripetizione, 50 mosse,
@@ -335,6 +331,24 @@ Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coor
 parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
 della bandiera a ogni errore, sugli indizi dell'angolo, sulla sfida del giorno uguale per tutti e sui punti e la
 classifica delle sfide online.
+=======
+- **Lobby e amici**: menu in basso *Giochi · Amici*; si cercano gli amici per username e si mandano le richieste.
+  Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
+- **Contro il computer**, a 3 livelli (Facile, Medio, Difficile) in ogni gioco. Il Difficile ragiona davvero
+  (immagina le carte che non vede, calcola le probabilità nel poker), ma resta battibile.
+- **Online con gli amici**: stanze con codice, inviti, scelta dei posti e del compagno; i posti liberi li prende il
+  computer, e anche chi abbandona viene sostituito dal computer. Chat con frasi pronte, *Rigioca* a fine partita e
+  notifiche push per inviti e richieste di amicizia.
+- **Giochi del giorno**: una sfida al giorno uguale per tutti, allenamento senza limiti, serie e risultato da
+  condividere; online, sfide da 2 a 4 amici in 5 round.
+- **Tavolo animato a schermo intero**: carte lanciate, pescate e raccolte, tavoli dedicati per poker e Blackjack,
+  tasto *Ultima presa* e tempo per tirare (6 secondi, si spegne dal profilo).
+- **Personalizzazione nel profilo**: mazzi Napoletane o Piacentine, sette tavoli, sei stili di pezzi e sei
+  scacchiere, tema chiaro/scuro, velocità delle animazioni.
+- **Statistiche** per gioco e livello, **partite in corso** salvate e riprendibili dalla lobby.
+- **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline (con tanto di "Bravo Luca, wow!"
+  quando vinci).
+>>>>>>> b12073844bf27ac98625247c82c8b785ff2480fc
 
 ## Crediti e licenze
 
