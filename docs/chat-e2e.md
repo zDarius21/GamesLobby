@@ -159,7 +159,8 @@ messages
   check: text → ciphertext e key_version non null, payload null; invite/system → payload non null, ciphertext null
 ```
 
-Indici: `messages (conversation_id, id)`, `conversation_members (user_id)`, `device_keys (user_id)`.
+Indici: `messages (conversation_id, id)`, `messages (user_id, created_at)` (limite anti-spam),
+`conversation_members (user_id)`, `device_keys (user_id)`.
 
 ### RLS (solo lettura; nessuna policy di scrittura)
 
@@ -180,22 +181,22 @@ Il server controlla che ogni `device_id` appartenga a un membro della conversazi
 
 | Funzione | Ritorna | Cosa fa / errori |
 |---|---|---|
-| `register_device_key(p_device uuid, p_public_key text)` | void | inserisce o aggiorna il proprio dispositivo e `last_seen_at`; `device_taken` se il `device_id` è di un altro utente; `invalid_key` se non è base64 di 32 byte (44 caratteri); tiene al massimo 5 dispositivi |
+| `register_device_key(p_device uuid, p_public_key text)` | void | inserisce o aggiorna il proprio dispositivo e `last_seen_at`; `device_taken` se il `device_id` è di un altro utente; `invalid_key` se non è base64 di 32 byte (44 caratteri); tiene al massimo 5 dispositivi; se la chiave pubblica di un dispositivo cambia, le sue copie in `conversation_keys` si cancellano (torna tra i *pending*) |
 | `remove_device_key(p_device uuid)` | void | cancella il proprio dispositivo (e a cascata le sue chiavi) |
 | `get_device_keys(p_users uuid[])` | jsonb `[{user_id, device_id, public_key}]` | solo per me, i miei amici e chi è in una conversazione con me; gli altri sono ignorati senza errore |
 | `find_direct_chat(p_user uuid)` | uuid o null | chat 1 a 1 esistente con quell'utente |
 | `create_direct_chat(p_id uuid, p_user uuid, p_keys jsonb)` | uuid | `not_friends`, `cannot_chat_self`; se la chat esiste già ritorna il suo id e ignora le chiavi; `p_keys` deve contenere almeno un dispositivo del chiamante (`keys_missing`) |
-| `create_group_chat(p_id uuid, p_name_ciphertext text, p_members uuid[], p_keys jsonb)` | uuid | il chiamante diventa admin; membri distinti, tutti amici del chiamante (`not_friends`); almeno 1 altro membro (`group_needs_members`), al massimo 20 in tutto (`group_too_big`); `username_required`; messaggio di sistema `created` |
-| `add_group_members(p_conv uuid, p_members uuid[])` | void | solo admin (`not_admin`); amici dell'admin; limite 20; `key_version + 1`; messaggio di sistema `added` |
-| `remove_group_member(p_conv uuid, p_user uuid)` | void | solo admin, non se stesso; `key_version + 1`; messaggio di sistema `removed` |
+| `create_group_chat(p_id uuid, p_name_ciphertext text, p_members uuid[], p_keys jsonb)` | uuid | il chiamante diventa admin; membri distinti, tutti amici del chiamante (`not_friends`); almeno 1 altro membro (`group_needs_members`), al massimo 20 in tutto (`group_too_big`); `username_required`; nome come per `rename_group`; messaggio di sistema `created` |
+| `add_group_members(p_conv uuid, p_members uuid[])` | void | solo admin (`not_admin`); amici dell'admin; limite 20; `key_version + 1`; messaggio di sistema `added`; se sono tutti già membri non fa niente |
+| `remove_group_member(p_conv uuid, p_user uuid)` | void | solo admin, non se stesso (`cannot_remove_self`); `key_version + 1`; messaggio di sistema `removed`; se l'utente non è membro non fa niente |
 | `leave_group(p_conv uuid)` | void | `not_group` per le 1 a 1; se esce l'ultimo admin diventa admin il membro entrato prima; se non resta nessuno la conversazione si cancella; altrimenti `key_version + 1` e messaggio di sistema `left` |
-| `rename_group(p_conv uuid, p_name_ciphertext text, p_key_version int)` | void | solo admin; `p_key_version` = versione corrente (`stale_key`); messaggio di sistema `renamed` |
+| `rename_group(p_conv uuid, p_name_ciphertext text, p_key_version int)` | void | solo admin; `p_key_version` = versione corrente (`stale_key`); nome obbligatorio (`name_required`), con prefisso `m1.` e al massimo 400 caratteri (`invalid_name`); messaggio di sistema `renamed` |
 | `rotate_conversation_key(p_conv uuid, p_version int, p_keys jsonb, p_name_ciphertext text default null)` | void | membro; `p_version` = versione corrente (`stale_key`); nessuna chiave già presente per quella versione (`key_already_set`, con `select … for update` sulla conversazione); `p_keys` deve includere almeno un dispositivo del chiamante (`keys_missing`); per i gruppi `p_name_ciphertext` obbligatorio (`name_required`) e diventa il nome con `name_key_version = p_version` |
 | `pending_conversation_keys()` | jsonb `[{conversation_id, key_version, user_id, device_id, public_key}]` | per le mie conversazioni in cui la versione corrente **ha già** almeno una chiave: i dispositivi dei membri che non ce l'hanno |
 | `share_conversation_keys(p_conv uuid, p_version int, p_keys jsonb)` | void | membro; versione corrente e già con chiave (`key_not_set`); `insert … on conflict do nothing` |
-| `get_conversation_keys(p_conv uuid, p_device uuid)` | jsonb `[{key_version, wrapped_key}]` | solo se il dispositivo è mio e sono membro |
-| `send_message(p_conv uuid, p_key_version int, p_ciphertext text, p_device uuid)` | bigint (id) | membro; `p_key_version` = versione corrente con chiave (`stale_key`); prefisso `m1.` e lunghezza (`message_too_long`); al massimo 8 messaggi in 10 secondi per utente su tutte le chat (`chat_too_fast`); 1 a 1: ancora amici (`not_friends`); aggiorna `last_message_at` e il proprio `last_read_id`; cancella i messaggi della conversazione più vecchi di 180 giorni |
-| `send_game_invite(p_conv uuid, p_kind text, p_room uuid)` | bigint (id) | membro; `p_kind` in `card`, `chess`, `puzzle`, `sudoku`; il chiamante è nella stanza (`public.is_chat_member(p_kind, p_room)`, già esistente → `not_in_room`); stanza in stato `lobby` (`room_not_open`); stesso limite anti-spam; payload sotto |
+| `get_conversation_keys(p_conv uuid, p_device uuid)` | jsonb `[{key_version, wrapped_key}]` | solo se sono membro e il dispositivo è mio (`invalid_device`) |
+| `send_message(p_conv uuid, p_key_version int, p_ciphertext text, p_device uuid)` | bigint (id) | membro; `p_key_version` = versione corrente con chiave (`stale_key`); prefisso `m1.` (`invalid_message`) e lunghezza (`message_too_long`); `p_device` deve essere un mio dispositivo (`invalid_device`); al massimo 8 messaggi in 10 secondi per utente su tutte le chat (`chat_too_fast`); 1 a 1: ancora amici (`not_friends`); aggiorna `last_message_at` e il proprio `last_read_id`; cancella i messaggi della conversazione più vecchi di 180 giorni |
+| `send_game_invite(p_conv uuid, p_kind text, p_room uuid)` | bigint (id) | membro; `p_kind` in `card`, `chess`, `puzzle`, `sudoku` (`invalid_kind`); il chiamante è nella stanza (`public.is_chat_member(p_kind, p_room)`, già esistente → `not_in_room`); stanza in stato `lobby` (`room_not_open`); stesso limite anti-spam; 1 a 1: ancora amici (`not_friends`); codice, gioco e nome li legge il server dalla stanza; aggiorna `last_message_at` e il proprio `last_read_id`; payload sotto |
 | `get_messages(p_conv uuid, p_before bigint default null, p_limit int default 50)` | jsonb `[{id, user_id, username, kind, key_version, ciphertext, sender_device, payload, created_at}]` | i più recenti prima di `p_before`, restituiti dal più vecchio; solo da `joined_at` in poi; `p_limit` al massimo 100 |
 | `list_conversations()` | jsonb, vedi sotto | ordinate per `last_message_at` decrescente |
 | `get_conversation(p_conv uuid)` | jsonb `{id, kind, name_ciphertext, name_key_version, key_version, has_key, created_by, my_role, muted, members: [{user_id, username, avatar_url, role, joined_at}]}` | `has_key` = la versione corrente ha almeno una chiave |
@@ -244,7 +245,7 @@ Sistema (`kind = 'system'`):
   "targets": [{ "user_id": "uuid", "username": "marco" }] }
 ```
 
-Il testo lo compone l'app: «@luca ha creato il gruppo», «@luca ha aggiunto @marco e @sara», «@luca ha tolto @marco»,
+Anche i messaggi di sistema aggiornano `last_message_at`. Il testo lo compone l'app: «@luca ha creato il gruppo», «@luca ha aggiunto @marco e @sara», «@luca ha tolto @marco»,
 «@marco è uscito dal gruppo», «@luca ha cambiato il nome del gruppo».
 
 ### Notifiche push
