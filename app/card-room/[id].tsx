@@ -31,7 +31,9 @@ import { useCardStore } from '@/features/cards/store';
 import { listFriendships } from '@/features/multiplayer/api';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
+import { useNewArrivals } from '@/features/multiplayer/useNewArrivals';
 import { Avatar } from '@/ui/Avatar';
+import { JoinPulse } from '@/ui/JoinPulse';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import { animFactor } from '@/ui/animationSpeed';
@@ -103,6 +105,8 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
   const { colors } = useTheme();
   const isHost = room.host_id === userId;
   const onlineUsers = useOnlineUsers();
+  // chi entra: vibrazione e animazione del suo posto
+  const arrivals = useNewArrivals(room.players.map((p) => p.user_id), userId);
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
@@ -185,31 +189,32 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
         {Array.from({ length: room.seats }).map((_, seat) => {
           const p = room.players.find((x) => x.seat === seat);
           return (
-            <Pressable
-              key={seat}
-              accessibilityRole="button"
-              disabled={!!p}
-              onPress={() => takeSeat(seat)}
-              className={`min-h-16 flex-row items-center gap-3 rounded-2xl px-4 py-2 ${
-                p?.user_id === userId ? 'bg-indigo-50 dark:bg-neutral-800' : 'bg-slate-100 dark:bg-neutral-900'
-              }`}
-            >
-              <AppText className="w-6 text-center font-bold">{seat + 1}</AppText>
-              {p ? (
-                <Avatar url={p.avatar_url} name={p.username} size={36} />
-              ) : (
-                <View className="h-9 w-9 items-center justify-center rounded-full bg-slate-200 dark:bg-neutral-800">
-                  <Ionicons name="hardware-chip-outline" size={18} color={colors.muted} />
+            <JoinPulse key={seat} active={!!p && arrivals.has(p.user_id)}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!!p}
+                onPress={() => takeSeat(seat)}
+                className={`min-h-16 flex-row items-center gap-3 rounded-2xl px-4 py-2 ${
+                  p?.user_id === userId ? 'bg-indigo-50 dark:bg-neutral-800' : 'bg-slate-100 dark:bg-neutral-900'
+                }`}
+              >
+                <AppText className="w-6 text-center font-bold">{seat + 1}</AppText>
+                {p ? (
+                  <Avatar url={p.avatar_url} name={p.username} size={36} />
+                ) : (
+                  <View className="h-9 w-9 items-center justify-center rounded-full bg-slate-200 dark:bg-neutral-800">
+                    <Ionicons name="hardware-chip-outline" size={18} color={colors.muted} />
+                  </View>
+                )}
+                <View className="flex-1">
+                  <AppText className="font-semibold">{p ? (p.user_id === userId ? 'Tu' : `@${p.username}`) : 'Libero'}</AppText>
+                  <AppText variant="caption">
+                    {p ? (p.user_id === room.host_id ? 'Ha creato la stanza' : 'Pronto') : 'Tocca per sederti qui · altrimenti gioca il computer'}
+                    {teams ? ` · coppia ${seat % 2 === 0 ? 'A' : 'B'}` : ''}
+                  </AppText>
                 </View>
-              )}
-              <View className="flex-1">
-                <AppText className="font-semibold">{p ? (p.user_id === userId ? 'Tu' : `@${p.username}`) : 'Libero'}</AppText>
-                <AppText variant="caption">
-                  {p ? (p.user_id === room.host_id ? 'Ha creato la stanza' : 'Pronto') : 'Tocca per sederti qui · altrimenti gioca il computer'}
-                  {teams ? ` · coppia ${seat % 2 === 0 ? 'A' : 'B'}` : ''}
-                </AppText>
-              </View>
-            </Pressable>
+              </Pressable>
+            </JoinPulse>
           );
         })}
       </View>

@@ -6,15 +6,19 @@ import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card } from '@/ui/components';
+import { JoinPulse } from '@/ui/JoinPulse';
 import { useTheme } from '@/ui/theme';
 import { inviteToRoom, listFriendships, mpErrorMessage, startRoom } from '../api';
 import { MAX_PLAYERS, MODE_LABELS, RoomState } from '../types';
+import { useNewArrivals } from '../useNewArrivals';
 
 export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; onLeave: () => void }) {
   const { room, players } = state;
   const isHost = room.host_id === me;
   const { colors } = useTheme();
   const onlineUsers = useOnlineUsers();
+  // chi entra: vibrazione e animazione della sua riga
+  const arrivals = useNewArrivals(players.map((p) => p.user_id), me);
   const [friends, setFriends] = useState<FriendshipListItem[] | null>(null);
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
@@ -73,20 +77,22 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
           Giocatori ({players.length}/{MAX_PLAYERS})
         </AppText>
         {players.map((p) => (
-          <View key={p.user_id} className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
-            <View className="rounded-full p-0.5" style={{ backgroundColor: p.color }}>
-              <Avatar url={p.avatar_url} name={p.username} size={36} />
-            </View>
-            <AppText className="flex-1 font-semibold">
-              @{p.username}
-              {p.user_id === me ? ' (tu)' : ''}
-            </AppText>
-            {p.user_id === room.host_id && (
-              <View className="rounded-full bg-indigo-100 px-2 py-0.5 dark:bg-neutral-800">
-                <AppText className="text-xs font-semibold text-indigo-700 dark:text-sky-200">Host</AppText>
+          <JoinPulse key={p.user_id} active={arrivals.has(p.user_id)}>
+            <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
+              <View className="rounded-full p-0.5" style={{ backgroundColor: p.color }}>
+                <Avatar url={p.avatar_url} name={p.username} size={36} />
               </View>
-            )}
-          </View>
+              <AppText className="flex-1 font-semibold">
+                @{p.username}
+                {p.user_id === me ? ' (tu)' : ''}
+              </AppText>
+              {p.user_id === room.host_id && (
+                <View className="rounded-full bg-indigo-100 px-2 py-0.5 dark:bg-neutral-800">
+                  <AppText className="text-xs font-semibold text-indigo-700 dark:text-sky-200">Host</AppText>
+                </View>
+              )}
+            </View>
+          </JoinPulse>
         ))}
       </View>
 
