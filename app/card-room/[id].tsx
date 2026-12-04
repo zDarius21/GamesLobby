@@ -200,7 +200,12 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
               >
                 <AppText className="w-6 text-center font-bold">{seat + 1}</AppText>
                 {p ? (
-                  <Avatar url={p.avatar_url} name={p.username} size={36} />
+                  <Avatar
+                    url={p.avatar_url}
+                    name={p.username}
+                    size={36}
+                    online={p.user_id === userId ? undefined : onlineUsers.has(p.user_id)}
+                  />
                 ) : (
                   <View className="h-9 w-9 items-center justify-center rounded-full bg-slate-200 dark:bg-neutral-800">
                     <Ionicons name="hardware-chip-outline" size={18} color={colors.muted} />

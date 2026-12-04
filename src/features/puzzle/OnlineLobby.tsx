@@ -87,7 +87,12 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
         {players.map((p) => (
           <JoinPulse key={p.user_id} active={arrivals.has(p.user_id)}>
             <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
-              <Avatar url={p.avatar_url} name={p.username ?? '?'} size={36} />
+              <Avatar
+                url={p.avatar_url}
+                name={p.username ?? '?'}
+                size={36}
+                online={p.user_id === me ? undefined : onlineUsers.has(p.user_id)}
+              />
               <AppText className="flex-1 font-semibold">
                 @{p.username}
                 {p.user_id === me ? ' (tu)' : ''}
