@@ -44,7 +44,8 @@ Niente backup delle chiavi: reinstallare l'app o cambiare telefono vuol dire **n
 - In `expo-secure-store`, per utente: `chat.device.<userId>` → JSON `{ "deviceId": "...", "privateKey": "<base64>" }`.
 - La chiave pubblica va sul server con `register_device_key`, chiamata a **ogni avvio** con utente collegato
   (aggiorna anche `last_seen_at`).
-- All'uscita dall'account: `remove_device_key` e cancellazione della voce in SecureStore.
+- All'uscita dall'account: cancellazione della voce in SecureStore (prima, così avviene anche se il server non
+  risponde) e `remove_device_key`.
 - Massimo 5 dispositivi per utente: oltre, il server cancella quelli con `last_seen_at` più vecchio.
 
 ### Conversazione
@@ -96,7 +97,8 @@ aad = utf8("<conversation_id>|<key_version>|<user_id del mittente>")
 **Nome del gruppo** (`name_ciphertext`): come il messaggio, con `aad = utf8("<conversation_id>|<key_version>|name")`
 e JSON `{ n: nome }`.
 
-Limiti: testo 1–1000 caratteri e nome 1–40 caratteri (controllati dal client, dopo `trim`);
+Limiti: testo 1–1000 caratteri e nome 1–40 caratteri (controllati dal client, dopo `trim`; i caratteri sono
+*code point*, cioè `Array.from(testo).length`: un'emoji semplice conta 1);
 il server accetta `ciphertext` fino a 6000 caratteri (1000 emoji da 4 byte cifrati e in base64 stanno sotto) e `name_ciphertext` fino a 400.
 Un messaggio che non si decifra (chiave mancante, dati alterati) si mostra come
 «🔒 Messaggio non leggibile su questo dispositivo», senza far fallire la schermata.
@@ -274,7 +276,8 @@ src/features/messages/
     keyApi.ts          RPC delle chiavi: register/remove device, get_device_keys, *_conversation_keys, rotate
     device.ts          chiave del dispositivo in SecureStore, ensureDevice, forgetDevice
     keyring.ts         chiavi delle conversazioni: cache, creazione, rotazione, distribuzione
-    index.ts           esporta solo l'interfaccia qui sotto
+    useChatDevice.ts   hook: ensureDevice all'avvio, distributePendingKeys all'avvio e al ritorno in primo piano
+    index.ts           esporta solo l'interfaccia qui sotto (più useChatDevice)
     __tests__/
   api.ts               RPC della chat, tipi, messaggi d'errore
   store.ts             lista conversazioni, non letti, messaggi decifrati
@@ -304,6 +307,8 @@ export function prepareNewConversation(userId: string, memberIds: string[], grou
 /** Chiave di una versione per questo dispositivo (null se non c'è). Cache in memoria. */
 export function getConversationKey(userId: string, conversationId: string, version: number): Promise<Uint8Array | null>;
 
+/** Lanciano Error('empty_message' | 'message_too_long') o Error('name_required' | 'invalid_name') se il testo o il nome
+ *  non rispetta i limiti o il risultato supererebbe quello del server (es. tanti caratteri di controllo). */
 export function encryptText(conversationId: string, version: number, senderId: string, key: Uint8Array, text: string): string;
 /** null se non si decifra. */
 export function decryptText(conversationId: string, version: number, senderId: string, key: Uint8Array, ciphertext: string): string | null;
@@ -312,7 +317,8 @@ export function decryptGroupName(conversationId: string, version: number, key: U
 
 /**
  * Se la versione corrente non ha chiave, la crea e la distribuisce (rotate_conversation_key).
- * Gestisce key_already_set ricaricando. Ritorna la chiave corrente o null se non è stato possibile.
+ * Gestisce key_already_set (e stale_key) ricaricando, al massimo 3 tentativi. Ritorna la chiave corrente o null se
+ * non è stato possibile (anche se la versione ha già una chiave ma non ancora per questo dispositivo).
  */
 export function ensureCurrentKey(userId: string, conversationId: string): Promise<{ version: number; key: Uint8Array } | null>;
 
@@ -321,6 +327,9 @@ export function distributePendingKeys(userId: string): Promise<void>;
 
 /** Svuota la cache in memoria (uscita dall'account). */
 export function clearKeyCache(): void;
+
+/** Hook per RootNavigator: registra il dispositivo e distribuisce le chiavi, in silenzio. */
+export function useChatDevice(userId: string | undefined): void;
 ```
 
 `ensureCurrentKey` usa `get_conversation` per sapere `kind`, versione, `has_key` e membri; per i gruppi decifra il nome

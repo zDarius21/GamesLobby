@@ -1,3 +1,4 @@
+import 'react-native-get-random-values';
 import '../global.css';
 import { useCloseLeftoversAtStartup } from '@/features/inProgress/inProgress';
 import { Stack, router, useSegments } from 'expo-router';
@@ -8,6 +9,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { InvitePopup } from '@/features/invites/InvitePopup';
+import { useChatDevice } from '@/features/messages/crypto';
 import { usePushNotifications } from '@/features/notifications/push';
 import { PresenceProvider } from '@/features/presence/PresenceProvider';
 import { startAutoSync } from '@/features/sync/syncQueue';
@@ -19,6 +21,8 @@ function RootNavigator() {
   const segments = useSegments();
   // notifiche push: inviti a giocare e richieste di amicizia
   usePushNotifications(session?.user.id);
+  // chat cifrata: registra questo dispositivo e distribuisce le chiavi agli altri dispositivi dei membri
+  useChatDevice(session?.user.id);
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
