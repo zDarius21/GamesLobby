@@ -187,3 +187,33 @@ Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coor
 parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
 della bandiera a ogni errore, sugli indizi dell'angolo, sulla sfida del giorno uguale per tutti e sui punti e la
 classifica delle sfide online.
+
+## Compilare l'APK
+
+Su Windows, con Android Studio installato (Android SDK; l'NDK indicato nello script viene scaricato da solo):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1           # crea GamesLobby.apk
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Install  # e lo installa via USB
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Clean    # rigenera tutto da zero
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
+```
+
+- **Java** viene cercato da solo: prima quello di Android Studio (`jbr`), poi `JAVA_HOME`, poi i JDK in
+  `C:\Program Files\Java`. All'inizio lo script stampa quale usa.
+- La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei
+  percorsi di Windows.
+- **Build veloci**: la cartella `android` e le compilazioni native restano in `C:\sp`. Il progetto Android si
+  rigenera da zero solo se cambiano pacchetti, `app.json` (la versione no), `app.config.js`, `plugins/`,
+  `google-services.json`, `.env` o le icone; altrimenti si ricompila solo ciò che è cambiato. Con `-Clean` si
+  rifà tutto da zero (utile se una build dà errori strani).
+- In alternativa, nel cloud: `eas build -p android --profile preview`.
+
+L'identificativo dell'app è `com.gameslobby.app` (prima era `com.sudokuplus.app`). Per Android sono due app
+diverse: la nuova non aggiorna la vecchia e non ne eredita i dati locali, quindi la vecchia va disinstallata a mano.
+
+## Installare su iPhone
+
+Su iPhone non si installa un file come l'APK: serve un account Apple Developer e la compilazione si fa con EAS Build
+(anche da Windows). Le istruzioni complete, con installazione diretta sui propri iPhone o tramite TestFlight, sono in
+[**IOS.md**](IOS.md).

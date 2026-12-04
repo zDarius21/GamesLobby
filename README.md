@@ -24,8 +24,6 @@ Gioca contro il computer, da solo o online con gli amici.
   - [Indice](#indice)
   - [I giochi](#i-giochi)
   - [Cosa c'è dentro](#cosa-cè-dentro)
-  - [Compilare l'APK](#compilare-lapk)
-  - [Installare su iPhone](#installare-su-iphone)
   - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
@@ -54,96 +52,22 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 
 ## Cosa c'è dentro
 
-- **Lobby** con il menu in basso *Giochi · Amici*: dalla scheda Amici si cercano gli altri giocatori per username,
-  si mandano e accettano le richieste. Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
-- **Scacchi**: motore scritto da zero (arrocco, en passant, promozione, stallo, triplice ripetizione, 50 mosse,
-  materiale insufficiente), scacchiera a tocco o trascinamento, notazione italiana, suggerimenti e mosse annullabili
-  contro il computer (alpha-beta con approfondimento progressivo, tabella delle trasposizioni e piccolo repertorio
-  d'apertura). Online: orologio con incremento, proposta di patta, abbandono, rivincita a colori invertiti, punteggio
-  Elo e classifica. Sei stili di pezzi (Classici, Moderni, Antichi, Eleganti, Fantasia, Intagliati) e sei
-  scacchiere (Legno, Torneo, Ghiaccio e, con texture, Noce, Marmo, Pietra), da scegliere nel menu degli scacchi o nel
-  profilo. Il computer è pensato per essere battibile: il Facile guarda
-  solo la mossa successiva e sbaglia spesso, il Medio pensa due mosse avanti e ogni tanto si distrae, il Difficile
-  calcola qualche mossa in più ma può ancora sbagliare.
-- **Giochi del giorno** (Indovina la bandiera, Indovina la parola, Indovina l'angolo): una sfida al giorno uguale per
-  tutti, allenamento senza limiti, statistiche con serie e distribuzione dei tentativi, risultato da condividere a
-  emoji. Online, sfide da 2 a 4 amici in 5 round con punti in base ai tentativi, progressi degli altri in tempo reale
-  (senza vedere le loro risposte) e classifica finale. In Indovina la bandiera, a fine round, una cartina mostra dove
-  si trova lo stato e dove erano quelli provati; si sposta trascinando e si ingrandisce pizzicando.
-- **Computer a 3 livelli** per ogni gioco: Facile, Medio e Difficile.
-  - Nei giochi a prese e nella Scopa il Difficile **simula la smazzata**: immagina più volte le carte che non vede
-    (rispettando le carte uscite, i semi che un giocatore ha dimostrato di non avere, le accuse e le carte pescate
-    mostrate) e sceglie la mossa che rende di più; a Briscola e 151 a mazzo finito calcola la mossa esatta
-    (ricerca con potatura alfa-beta).
-  - Nel poker stima la probabilità di vincere con simulazioni Monte Carlo, pesando le mani avversarie in base a
-    quanto hanno puntato. In Scala 40 sceglie gli scarti contando le carte ancora in gioco.
-  - Nel **Blackjack** i livelli cambiano le regole del tavolo: Facile e Medio con 6 mazzi e banco che sta su tutti
-    i 17 (il Facile evidenzia la mossa della strategia di base), Difficile con 8 mazzi e banco che chiede sul 17 soft.
-- **Online con gli amici**: stanze con codice, inviti, scelta dei posti (e del compagno), i posti liberi li occupa il
-  computer. Per Briscola, Tresette e Tresette a perdere chi crea la stanza sceglie se giocare in 2 o in 4.
-  Il Blackjack online è un tavolo da 2 a 4 posti contro lo stesso banco: si parte da 1000 fiches e vince chi arriva
-  per primo all'obiettivo (2500, 5000 o 10000) o, dopo 30 mani, chi ne ha di più. Chi esce da una partita di carte iniziata (anche col tasto indietro)
-  viene sostituito dal computer e non può più rientrare; lo stesso succede a chi chiude l'app o perde la rete per
-  più di 90 secondi. Agli altri compare un avviso con il nome di chi ha abbandonato.
-- **Chat delle stanze** (carte, scacchi, giochi del giorno e Sudoku): tasto con i messaggi non letti
-  nell'intestazione, frasi pronte da mandare con un tocco, messaggi in tempo reale.
-- **Tavolo a schermo intero** con animazioni morbide: carte lanciate dal posto di chi gioca, pescate dal mazzo,
-  prese che volano verso chi le vince, carte raccolte a fine mano, carte del poker e carta coperta del banco che
-  si girano.
-- **Tempo per tirare** nei giochi a prese e nella Scopa (anche online): 6 secondi con una barra che si accorcia,
-  poi si tira una carta a caso tra quelle valide. Si spegne dal profilo.
-- **Tasto "Ultima presa"** nei giochi a prese e nella Scopa, per rivedere le carte dell'ultima presa.
-- **Tavolo del Blackjack** con panno, arco dorato e scritte da casinò, sabot, fiches disegnate e cerchio della puntata.
-- **Tavolo del poker** con panno verde e bordo imbottito, pile di fiches accanto ai giocatori, puntate davanti ai posti,
-  pulsanti grandi per le azioni e un'animazione finale che scopre le mani rimaste e mette in risalto chi vince.
-- **Mazzi Napoletane o Piacentine** a scelta.
-- **Sette tavoli** a scelta nel profilo: panno verde, blu o bordeaux e legno a tinta unita, oppure con texture feltro,
-  doghe di noce e pelle cucita (il poker ha la sua sala da casinò).
-- **Partite in corso**: nella lobby un riquadro le elenca e le chiude tutte con un tocco (senza contarle; le sfide
-  del giorno già iniziate contano come perse). Nel profilo *Salva le partite in corso* si può spegnere: uscendo da
-  una partita la si chiude e la volta dopo si ricomincia da capo (le sfide del giorno restano).
-- **Statistiche** per gioco e livello (vittorie, serie, storico), **tema chiaro/scuro** e **velocità delle animazioni**
-  a 5 livelli (nel profilo: vale per carte, scacchi e pause tra le mosse del computer).
-- Il Sudoku ha anche account, profilo con avatar, statistiche sincronizzate e modalità ospite offline. Quando si
-  vince una voce urla "Bravo Luca, wow!" a tutto volume, con vibrazioni; quando si perde in Gara online piange un
-  neonato (`expo-audio`; si spengono dal profilo).
-- **Rigioca online** (Sudoku, carte e giochi del giorno): a fine partita chi preme *Rigioca* crea una nuova stanza
-  con le stesse impostazioni; gli altri vedono "@nome vuole rigiocare" e con un tocco entrano (nelle carte allo stesso
-  posto, così le coppie restano uguali). Negli scacchi c'è la rivincita a colori invertiti.
-- **Durata della partita** nelle stanze di carte: Briscola secca, 2 su 3 o 3 su 5; Tresette e Tresette a perdere ai
-  21 o ai 31.
-- **Notifiche push** quando arriva un invito a giocare (Sudoku, carte, scacchi, giochi del giorno) o una richiesta di
-  amicizia; toccandole si apre direttamente la schermata giusta.
-
-## Compilare l'APK
-
-Su Windows, con Android Studio installato (Android SDK; l'NDK indicato nello script viene scaricato da solo):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1           # crea GamesLobby.apk
-powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Install  # e lo installa via USB
-powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Clean    # rigenera tutto da zero
-powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
-```
-
-- **Java** viene cercato da solo: prima quello di Android Studio (`jbr`), poi `JAVA_HOME`, poi i JDK in
-  `C:\Program Files\Java`. All'inizio lo script stampa quale usa.
-- La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei
-  percorsi di Windows.
-- **Build veloci**: la cartella `android` e le compilazioni native restano in `C:\sp`. Il progetto Android si
-  rigenera da zero solo se cambiano pacchetti, `app.json` (la versione no), `app.config.js`, `plugins/`,
-  `google-services.json`, `.env` o le icone; altrimenti si ricompila solo ciò che è cambiato. Con `-Clean` si
-  rifà tutto da zero (utile se una build dà errori strani).
-- In alternativa, nel cloud: `eas build -p android --profile preview`.
-
-L'identificativo dell'app è `com.gameslobby.app` (prima era `com.sudokuplus.app`). Per Android sono due app
-diverse: la nuova non aggiorna la vecchia e non ne eredita i dati locali, quindi la vecchia va disinstallata a mano.
-
-## Installare su iPhone
-
-Su iPhone non si installa un file come l'APK: serve un account Apple Developer e la compilazione si fa con EAS Build
-(anche da Windows). Le istruzioni complete, con installazione diretta sui propri iPhone o tramite TestFlight, sono in
-[**IOS.md**](IOS.md).
+- **Lobby e amici**: menu in basso *Giochi · Amici*; si cercano gli amici per username e si mandano le richieste.
+  Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
+- **Contro il computer**, a 3 livelli (Facile, Medio, Difficile) in ogni gioco. Il Difficile ragiona davvero
+  (immagina le carte che non vede, calcola le probabilità nel poker), ma resta battibile.
+- **Online con gli amici**: stanze con codice, inviti, scelta dei posti e del compagno; i posti liberi li prende il
+  computer, e anche chi abbandona viene sostituito dal computer. Chat con frasi pronte, *Rigioca* a fine partita e
+  notifiche push per inviti e richieste di amicizia.
+- **Giochi del giorno**: una sfida al giorno uguale per tutti, allenamento senza limiti, serie e risultato da
+  condividere; online, sfide da 2 a 4 amici in 5 round.
+- **Tavolo animato a schermo intero**: carte lanciate, pescate e raccolte, tavoli dedicati per poker e Blackjack,
+  tasto *Ultima presa* e tempo per tirare (6 secondi, si spegne dal profilo).
+- **Personalizzazione nel profilo**: mazzi Napoletane o Piacentine, sette tavoli, sei stili di pezzi e sei
+  scacchiere, tema chiaro/scuro, velocità delle animazioni.
+- **Statistiche** per gioco e livello, **partite in corso** salvate e riprendibili dalla lobby.
+- **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline (con tanto di "Bravo Luca, wow!"
+  quando vinci).
 
 ## Crediti e licenze
 
