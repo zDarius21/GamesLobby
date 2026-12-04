@@ -19,7 +19,7 @@ export const fmtChips = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g
 const START_PRESETS = [500, 1000, 5000, 10000, 25000, 50000];
 const TARGET_FACTORS = [2, 2.5, 5, 10];
 
-function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+export function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="radio"

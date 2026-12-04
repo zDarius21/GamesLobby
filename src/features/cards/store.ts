@@ -2,6 +2,7 @@
  * Partite di carte contro il computer e statistiche (salvate solo sul telefono).
  */
 import type { BjOptions } from './engine/blackjack';
+import type { PokerOptions } from './engine/poker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -65,7 +66,7 @@ interface CardStore {
   /** Partite online già registrate (id stanza). */
   recordedRooms: string[];
   /** `players`: per i giochi che si possono fare in 2 o in 4. */
-  newGame: (game: CardGameId, level: AiLevel, players?: number, goal?: number, blackjack?: BjOptions) => void;
+  newGame: (game: CardGameId, level: AiLevel, players?: number, goal?: number, blackjack?: BjOptions, poker?: PokerOptions) => void;
   /** Abbandona la partita in corso: conta come persa. */
   abandon: (game: CardGameId) => void;
   /** Annulla la partita in corso senza conteggiarla. */
@@ -151,11 +152,11 @@ export const useCardStore = create<CardStore>()(
         stats: {},
         history: [],
         recordedRooms: [],
-        newGame: (game, level, players, goal, blackjack) =>
+        newGame: (game, level, players, goal, blackjack, poker) =>
           set((st) => ({
             sessions: {
               ...st.sessions,
-              [game]: { game, level, state: createCardState(game, randomSeed(), players, level, goal, blackjack), startedAt: Date.now(), recorded: false },
+              [game]: { game, level, state: createCardState(game, randomSeed(), players, level, goal, blackjack, poker), startedAt: Date.now(), recorded: false },
             },
           })),
         abandon: (game) => {

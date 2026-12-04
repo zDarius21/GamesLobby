@@ -60,10 +60,83 @@ export interface PokerState {
   target: number;
   lastHand: PokerHandResult | null;
   seed: number;
+  /** Fiches iniziali di ciascun giocatore (assente negli stati vecchi: 1000). */
+  startChips?: number;
+  /** Struttura dei bui scelta (assente negli stati vecchi: la vecchia tabella fissa). */
+  blinds?: PokerBlinds;
 }
 
+/** Struttura dei bui. */
+export interface PokerBlinds {
+  /** Piccolo buio iniziale (il grande è sempre il doppio). */
+  start: number;
+  /** Aumento a ogni livello, in percentuale (0 = bui fissi). */
+  increase: number;
+  /** Ogni quante mani si sale di livello. */
+  every: number;
+}
+export type PokerOptions = { blindStart?: number; blindIncrease?: number; blindEvery?: number };
+
 export const START_CHIPS = 1000;
-const BLIND_LEVELS = [10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+/** Fiches iniziali a scelta (predefinite: START_CHIPS). */
+export const POKER_START_OPTIONS = [500, 1000, 2500, 5000, 10000];
+
+/** 10000 → "10.000" */
+export const fmtPokerChips = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/** Vecchia tabella dei bui (per le partite iniziate prima che si potessero scegliere). */
+const LEGACY_BLIND_LEVELS = [10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+
+/** Piccolo buio iniziale a scelta, in percentuale delle fiches iniziali (1% = 10/20 con 1000 fiches). */
+export const POKER_BLIND_PCTS = [0.5, 1, 2, 5];
+/** Aumenti dei bui a ogni livello, in percentuale (0 = fissi, 100 = raddoppiano). */
+export const POKER_BLIND_INCREASES = [0, 25, 50, 100];
+/** Ogni quante mani possono salire i bui. */
+export const POKER_BLIND_EVERY = [3, 6, 10, 15];
+const DEFAULT_PCT = 1;
+const DEFAULT_INCREASE = 50;
+const DEFAULT_EVERY = 6;
+
+/** Arrotonda un buio: intero, a multipli di 5 da 10 in su. */
+const niceBlind = (v: number) => (v >= 10 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v)));
+
+/** Piccoli bui iniziali possibili con queste fiches (nell'ordine di POKER_BLIND_PCTS). */
+export const blindStartOptions = (startChips: number) => POKER_BLIND_PCTS.map((p) => niceBlind((startChips * p) / 100));
+
+/** Bui scelti, riportati ai valori ammessi (quelli non previsti tornano ai predefiniti). */
+export function normalizeBlinds(startChips: number, o: PokerOptions = {}): PokerBlinds {
+  const starts = blindStartOptions(startChips);
+  return {
+    start: o.blindStart !== undefined && starts.includes(o.blindStart) ? o.blindStart : starts[POKER_BLIND_PCTS.indexOf(DEFAULT_PCT)],
+    increase: o.blindIncrease !== undefined && POKER_BLIND_INCREASES.includes(o.blindIncrease) ? o.blindIncrease : DEFAULT_INCREASE,
+    every: o.blindEvery !== undefined && POKER_BLIND_EVERY.includes(o.blindEvery) ? o.blindEvery : DEFAULT_EVERY,
+  };
+}
+
+/**
+ * Piccolo buio al livello dato: parte da `start` e a ogni livello cresce della percentuale scelta
+ * (sempre di almeno 1, arrotondato), senza superare metà delle fiches in gioco.
+ */
+export function smallBlindAt(level: number, b: PokerBlinds, totalChips = Infinity): number {
+  let sb = b.start;
+  for (let l = 0; l < level && b.increase > 0; l++) sb = Math.max(sb + 1, niceBlind(sb * (1 + b.increase / 100)));
+  return Math.min(sb, Math.max(1, Math.floor(totalChips / 2)));
+}
+
+/** Piccolo buio della mano `handNo` (contando da 1). */
+function smallBlindOfHand(s: PokerState, handNo: number): number {
+  if (!s.blinds) {
+    const level = Math.min(LEGACY_BLIND_LEVELS.length - 1, Math.floor((handNo - 1) / 6));
+    return LEGACY_BLIND_LEVELS[level];
+  }
+  return smallBlindAt(Math.floor((handNo - 1) / s.blinds.every), s.blinds, s.target);
+}
+
+/** Quante mani mancano prima che salgano i bui (null se sono fissi). */
+export function handsToNextBlinds(s: PokerState): number | null {
+  if (s.blinds ? s.blinds.increase === 0 : false) return null;
+  const every = s.blinds?.every ?? 6;
+  return every - ((s.handNo - 1) % every);
+}
 
 // ---------- Valutazione delle mani ----------
 
@@ -139,10 +212,12 @@ export function evaluate(cards: FCard[]): { score: number; cat: number } {
 
 // ---------- Partita ----------
 
-export function createPokerGame(seed: number): PokerState {
+export function createPokerGame(seed: number, startChips: number = START_CHIPS, options: PokerOptions = {}): PokerState {
   const numPlayers = 4;
+  const start = POKER_START_OPTIONS.includes(startChips) ? startChips : START_CHIPS;
+  const blinds = normalizeBlinds(start, options);
   const players: PokerPlayer[] = Array.from({ length: numPlayers }, () => ({
-    chips: START_CHIPS,
+    chips: start,
     hole: [],
     bet: 0,
     total: 0,
@@ -169,9 +244,11 @@ export function createPokerGame(seed: number): PokerState {
     phase: 'betting',
     handNo: 0,
     scores: players.map((p) => p.chips),
-    target: START_CHIPS * numPlayers,
+    target: start * numPlayers,
     lastHand: null,
     seed,
+    startChips: start,
+    blinds,
   });
 }
 
@@ -188,9 +265,8 @@ const canAct = (p: PokerPlayer) => !p.out && !p.folded && !p.allIn;
 
 function startHand(s: PokerState): PokerState {
   const handNo = s.handNo + 1;
-  const level = Math.min(BLIND_LEVELS.length - 1, Math.floor((handNo - 1) / 6));
-  const bigBlind = BLIND_LEVELS[level] * 2;
-  const smallBlind = BLIND_LEVELS[level];
+  const smallBlind = smallBlindOfHand(s, handNo);
+  const bigBlind = smallBlind * 2;
   const deck = newFrenchDeck(mulberry32((s.seed + handNo * 7919) >>> 0));
   const players = s.players.map((p) => ({
     ...p,

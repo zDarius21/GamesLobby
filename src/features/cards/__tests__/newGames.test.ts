@@ -14,7 +14,16 @@ import {
 } from '../engine/trick';
 import { chooseTrickCard } from '../engine/trickAi';
 import { AI_LEVELS } from '../engine/deck';
-import { evaluate, createPokerGame, nextPokerHand, pokerAct, PokerState } from '../engine/poker';
+import {
+  evaluate,
+  createPokerGame,
+  handsToNextBlinds,
+  nextPokerHand,
+  normalizeBlinds,
+  pokerAct,
+  PokerState,
+  smallBlindAt,
+} from '../engine/poker';
 import { choosePokerAction } from '../engine/pokerAi';
 import { analyzeMeld, createScala40Game, nextScala40Hand, Scala40State } from '../engine/scala40';
 import { scala40AiDraw, scala40AiPlay } from '../engine/scala40Ai';
@@ -174,6 +183,52 @@ describe("texas hold'em", () => {
       }
       expect(s.phase).toBe('gameOver');
     }
+  });
+
+  it('fiches iniziali a scelta, con i bui in proporzione', () => {
+    const s = createPokerGame(7, 5000);
+    expect(s.startChips).toBe(5000);
+    expect(s.target).toBe(20000);
+    expect(s.smallBlind).toBe(50);
+    expect(s.bigBlind).toBe(100);
+    expect(s.players.reduce((x, p) => x + p.chips + p.total, 0)).toBe(20000);
+    expect(createPokerGame(7, 500).bigBlind).toBe(10);
+    expect(createPokerGame(7).bigBlind).toBe(20);
+    // una cifra non prevista torna a 1000
+    expect(createPokerGame(7, 1234).startChips).toBe(1000);
+  });
+
+  it('bui iniziali, aumento e ogni quante mani a scelta', () => {
+    let s = createPokerGame(7, 1000, { blindStart: 20, blindIncrease: 100, blindEvery: 3 });
+    expect(s.blinds).toEqual({ start: 20, increase: 100, every: 3 });
+    expect([s.smallBlind, s.bigBlind]).toEqual([20, 40]);
+    expect(handsToNextBlinds(s)).toBe(3);
+    // si gioca lasciando sempre: i bui raddoppiano alla 4ª e alla 7ª mano
+    const blindsAt: Record<number, number> = {};
+    let guard = 0;
+    while (s.handNo < 7 && s.phase !== 'gameOver' && guard++ < 500) {
+      blindsAt[s.handNo] = s.smallBlind;
+      if (s.phase === 'handOver') s = nextPokerHand(s);
+      else s = pokerAct(s, s.turn, { type: s.currentBet > s.players[s.turn].bet ? 'fold' : 'check' });
+    }
+    blindsAt[s.handNo] = s.smallBlind;
+    expect(blindsAt[3]).toBe(20);
+    expect(blindsAt[4]).toBe(40);
+    expect(blindsAt[7]).toBe(80);
+
+    // bui fissi
+    const fixed = createPokerGame(7, 1000, { blindIncrease: 0 });
+    expect(handsToNextBlinds(fixed)).toBeNull();
+    expect(smallBlindAt(10, fixed.blinds!)).toBe(10);
+    // aumenti piccoli: crescono sempre almeno di 1
+    const b = normalizeBlinds(500, { blindStart: 3, blindIncrease: 25 });
+    expect(b.start).toBe(3);
+    const seq = [0, 1, 2, 3, 4, 5].map((l) => smallBlindAt(l, b));
+    for (let i = 1; i < seq.length; i++) expect(seq[i]).toBeGreaterThan(seq[i - 1]);
+    // valori non previsti tornano ai predefiniti (1% delle fiches, +50% ogni 6 mani)
+    expect(normalizeBlinds(1000, { blindStart: 33, blindIncrease: 7, blindEvery: 4 })).toEqual({ start: 10, increase: 50, every: 6 });
+    // mai oltre metà delle fiches in gioco
+    expect(smallBlindAt(40, { start: 10, increase: 100, every: 1 }, 4000)).toBe(2000);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   nextHandOf,
 } from '../../src/features/cards/engine/auto';
 import type { AiLevel, CardGameId } from '../../src/features/cards/engine/deck';
+import type { PokerOptions } from '../../src/features/cards/engine/poker';
 import { viewFor } from '../../src/features/cards/engine/views';
 
 declare const Deno: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void };
@@ -38,8 +39,10 @@ interface Room {
   seats: number;
   status: 'lobby' | 'playing' | 'finished';
   started_at?: string | null;
-  /** Lunghezza della partita (migrazione 20261203000001): null = quella predefinita. */
+  /** Lunghezza della partita (migrazione 20261203000001): null = quella predefinita. Nel poker le fiches iniziali. */
   goal?: number | null;
+  /** Impostazioni in più (migrazione 20261211000001): i bui del poker. Il motore riporta i valori a quelli ammessi. */
+  options?: PokerOptions | null;
 }
 interface Player {
   user_id: string;
@@ -91,7 +94,8 @@ Deno.serve(async (req: Request) => {
       const taken = new Set(players.map((p) => p.seat));
       const bots = Array.from({ length: n }, (_, i) => i).filter((s) => !taken.has(s));
       const seed = Math.floor(Math.random() * 0xffffffff) >>> 0;
-      const row: GameRow = { state: createCardState(room.game, seed, room.seats, undefined, room.goal ?? undefined), version: 1, bots, ready: [] };
+      const state = createCardState(room.game, seed, room.seats, undefined, room.goal ?? undefined, undefined, room.options ?? undefined);
+      const row: GameRow = { state, version: 1, bots, ready: [] };
       const { error } = await db.from('card_games').insert({ room_id: roomId, ...row });
       if (error) return json({ error: 'room_already_started' }, 409);
       await db.from('card_rooms').update({ status: 'playing', started_at: new Date().toISOString() }).eq('id', roomId);

@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, goalCaption, isCardGameId, teamNames } from '@/features/cards/catalog';
-import { goalLabel, goalOptions, matchScores, playerOptions } from '@/features/cards/engine/auto';
+import { defaultGoal, goalLabel, goalOptions, matchScores, playerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { AppText, Button, Card, Screen, SegmentedControl } from '@/ui/components';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { BlackjackSetup } from '@/features/cards/components/BlackjackSetup';
+import { pokerOptionsFor, PokerSetup } from '@/features/cards/components/PokerSetup';
 import { useCardPrefs } from '@/features/cards/prefs';
 import { GameHeader } from '@/ui/GameHeader';
 import { useTheme } from '@/ui/theme';
@@ -33,7 +34,7 @@ function Home({ game }: { game: CardGameId }) {
   const options = playerOptions(game);
   const [players, setPlayers] = useState(inProgress?.state.numPlayers ?? options[0]);
   const goals = goalOptions(game);
-  const [goal, setGoal] = useState(goals[0]?.value);
+  const [goal, setGoal] = useState(defaultGoal(goals, game));
 
   const play = () => router.push({ pathname: '/play/[game]', params: { game } });
 
@@ -41,7 +42,15 @@ function Home({ game }: { game: CardGameId }) {
     const go = () => {
       // Blackjack: fiches iniziali e obiettivo scelti qui sotto
       const { bjStartChips, bjTarget } = useCardPrefs.getState();
-      newGame(game, level, players, goal, game === 'blackjack' ? { startChips: bjStartChips, target: bjTarget } : undefined);
+      newGame(
+        game,
+        level,
+        players,
+        goal,
+        game === 'blackjack' ? { startChips: bjStartChips, target: bjTarget } : undefined,
+        // Poker: bui scelti qui sotto
+        game === 'texas' && goal ? pokerOptionsFor(goal) : undefined,
+      );
       play();
     };
     if (inProgress) {
@@ -135,6 +144,7 @@ function Home({ game }: { game: CardGameId }) {
         {info.playersBy?.[players] ?? info.players}
         {goals.length > 0 ? ` · ${goalCaption(game, goal)}` : ''}
       </AppText>
+      {game === 'texas' && goal && <PokerSetup startChips={goal} />}
       <View className="gap-3">
         {AI_LEVELS.map((l) => (
           <Pressable

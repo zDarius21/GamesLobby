@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { AiLevel, CardGameId } from './engine/deck';
+import { fmtPokerChips, START_CHIPS } from './engine/poker';
 
 type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -306,7 +307,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     id: 'texas',
     name: "Texas Hold'em",
     tagline: 'Poker No Limit contro tre avversari',
-    players: 'Tu contro 3 giocatori · 1000 fiches a testa',
+    players: 'Tu contro 3 giocatori',
     icon: 'poker-chip',
     deck: 'francesi',
     color: '#0f766e',
@@ -318,7 +319,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Scopo',
-        body: 'Vincere tutte le fiches degli avversari. Se resti senza fiches hai perso. I bui aumentano ogni 6 mani.',
+        body: "Vincere tutte le fiches degli avversari. Se resti senza fiches hai perso. Prima di iniziare scegli con quante fiches parte ciascuno (500, 1.000, 2.500, 5.000 o 10.000) e come vanno i bui: quelli iniziali (di solito l'1% delle fiches, cioè 10/20 con 1.000), di quanto salgono a ogni livello (fissi, +25%, +50% o raddoppiano) e ogni quante mani (3, 6, 10 o 15). Di solito salgono del 50% ogni 6 mani.",
       },
       {
         title: 'La mano',
@@ -425,6 +426,7 @@ export function goalCaption(game: CardGameId, goal?: number): string {
   if (game === 'briscola') return !goal || goal <= 1 ? 'partita secca' : `vince chi fa prima ${goal} smazzate su ${goal * 2 - 1}`;
   if (game === 'tresette') return `vince chi arriva a ${goal ?? 21}`;
   if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
+  if (game === 'texas') return `${fmtPokerChips(goal ?? START_CHIPS)} fiches a testa`;
   if (game === 'blackjack') return `si parte da 1000 fiches: vince chi arriva a ${goal ?? 2500} (o chi ne ha di più dopo 30 mani)`;
   return '';
 }

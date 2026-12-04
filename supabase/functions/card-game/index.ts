@@ -675,7 +675,36 @@ function blackjackTableNeedsAuto(s, isBot) {
 
 // src/features/cards/engine/poker.ts
 var START_CHIPS = 1e3;
-var BLIND_LEVELS = [10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+var POKER_START_OPTIONS = [500, 1e3, 2500, 5e3, 1e4];
+var LEGACY_BLIND_LEVELS = [10, 20, 30, 50, 75, 100, 150, 200, 300, 500];
+var POKER_BLIND_PCTS = [0.5, 1, 2, 5];
+var POKER_BLIND_INCREASES = [0, 25, 50, 100];
+var POKER_BLIND_EVERY = [3, 6, 10, 15];
+var DEFAULT_PCT = 1;
+var DEFAULT_INCREASE = 50;
+var DEFAULT_EVERY = 6;
+var niceBlind = (v) => v >= 10 ? Math.round(v / 5) * 5 : Math.max(1, Math.round(v));
+var blindStartOptions = (startChips) => POKER_BLIND_PCTS.map((p) => niceBlind(startChips * p / 100));
+function normalizeBlinds(startChips, o = {}) {
+  const starts = blindStartOptions(startChips);
+  return {
+    start: o.blindStart !== void 0 && starts.includes(o.blindStart) ? o.blindStart : starts[POKER_BLIND_PCTS.indexOf(DEFAULT_PCT)],
+    increase: o.blindIncrease !== void 0 && POKER_BLIND_INCREASES.includes(o.blindIncrease) ? o.blindIncrease : DEFAULT_INCREASE,
+    every: o.blindEvery !== void 0 && POKER_BLIND_EVERY.includes(o.blindEvery) ? o.blindEvery : DEFAULT_EVERY
+  };
+}
+function smallBlindAt(level, b, totalChips = Infinity) {
+  let sb = b.start;
+  for (let l = 0; l < level && b.increase > 0; l++) sb = Math.max(sb + 1, niceBlind(sb * (1 + b.increase / 100)));
+  return Math.min(sb, Math.max(1, Math.floor(totalChips / 2)));
+}
+function smallBlindOfHand(s, handNo) {
+  if (!s.blinds) {
+    const level = Math.min(LEGACY_BLIND_LEVELS.length - 1, Math.floor((handNo - 1) / 6));
+    return LEGACY_BLIND_LEVELS[level];
+  }
+  return smallBlindAt(Math.floor((handNo - 1) / s.blinds.every), s.blinds, s.target);
+}
 var HAND_NAMES = [
   "Carta alta",
   "Coppia",
@@ -740,10 +769,12 @@ function evaluate(cards) {
   if (g1[1] === 2) return { score: encode(1, [g1[0], ...kickers([g1[0]], 3)]), cat: 1 };
   return { score: encode(0, ranksDesc.slice(0, 5)), cat: 0 };
 }
-function createPokerGame(seed) {
+function createPokerGame(seed, startChips = START_CHIPS, options = {}) {
   const numPlayers = 4;
+  const start = POKER_START_OPTIONS.includes(startChips) ? startChips : START_CHIPS;
+  const blinds = normalizeBlinds(start, options);
   const players = Array.from({ length: numPlayers }, () => ({
-    chips: START_CHIPS,
+    chips: start,
     hole: [],
     bet: 0,
     total: 0,
@@ -770,9 +801,11 @@ function createPokerGame(seed) {
     phase: "betting",
     handNo: 0,
     scores: players.map((p) => p.chips),
-    target: START_CHIPS * numPlayers,
+    target: start * numPlayers,
     lastHand: null,
-    seed
+    seed,
+    startChips: start,
+    blinds
   });
 }
 function nextIn(s, from, pred) {
@@ -786,9 +819,8 @@ var alive = (p) => !p.out;
 var canAct = (p) => !p.out && !p.folded && !p.allIn;
 function startHand(s) {
   const handNo = s.handNo + 1;
-  const level = Math.min(BLIND_LEVELS.length - 1, Math.floor((handNo - 1) / 6));
-  const bigBlind = BLIND_LEVELS[level] * 2;
-  const smallBlind = BLIND_LEVELS[level];
+  const smallBlind = smallBlindOfHand(s, handNo);
+  const bigBlind = smallBlind * 2;
   const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0));
   const players = s.players.map((p) => ({
     ...p,
@@ -2511,7 +2543,7 @@ function perdereAi(s, p, legal, level) {
 }
 
 // src/features/cards/engine/auto.ts
-function createCardState(game, seed, players, level, goal, blackjack) {
+function createCardState(game, seed, players, level, goal, blackjack, poker) {
   switch (game) {
     case "blackjack":
       return players && players > 1 ? createBlackjackTable(seed, players, level, goal) : createBlackjackGame(seed, level, blackjack);
@@ -2522,7 +2554,7 @@ function createCardState(game, seed, players, level, goal, blackjack) {
     case "scala40":
       return createScala40Game(seed);
     case "texas":
-      return createPokerGame(seed);
+      return createPokerGame(seed, goal, poker);
     default:
       return createTrickGame(game, seed, players, goal);
   }
@@ -2819,7 +2851,8 @@ Deno.serve(async (req) => {
       const taken = new Set(players.map((p) => p.seat));
       const bots = Array.from({ length: n }, (_, i) => i).filter((s) => !taken.has(s));
       const seed = Math.floor(Math.random() * 4294967295) >>> 0;
-      const row = { state: createCardState(room.game, seed, room.seats, void 0, room.goal ?? void 0), version: 1, bots, ready: [] };
+      const state = createCardState(room.game, seed, room.seats, void 0, room.goal ?? void 0, void 0, room.options ?? void 0);
+      const row = { state, version: 1, bots, ready: [] };
       const { error } = await db.from("card_games").insert({ room_id: roomId, ...row });
       if (error) return json({ error: "room_already_started" }, 409);
       await db.from("card_rooms").update({ status: "playing", started_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);

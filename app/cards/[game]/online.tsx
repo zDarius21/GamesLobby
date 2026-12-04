@@ -5,7 +5,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, goalCaption, isCardGameId } from '@/features/cards/catalog';
-import { hasOnline, onlineGoalOptions, onlinePlayerOptions } from '@/features/cards/engine/auto';
+import { defaultGoal, hasOnline, onlineGoalOptions, onlinePlayerOptions } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
 import {
   CardInvite,
@@ -18,6 +18,7 @@ import {
   MyCardRoom,
 } from '@/features/cards/online/api';
 import { normalizeRoomCode } from '@/features/multiplayer/logic';
+import { pokerOptionsFor, PokerSetup } from '@/features/cards/components/PokerSetup';
 import { supabase, uniqueTopic } from '@/lib/supabase';
 import { AppText, Button, Card, Input, Screen, SegmentedControl } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -37,7 +38,7 @@ function Online({ game }: { game: CardGameId }) {
   const options = onlinePlayerOptions(game);
   const [seats, setSeats] = useState(options[0]);
   const goals = onlineGoalOptions(game);
-  const [goal, setGoal] = useState(goals[0]?.value);
+  const [goal, setGoal] = useState(defaultGoal(goals, game));
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [invites, setInvites] = useState<CardInvite[]>([]);
@@ -104,7 +105,15 @@ function Online({ game }: { game: CardGameId }) {
   const create = async () => {
     setBusy('create');
     try {
-      open(await createCardRoom(game, level, options.length > 1 ? seats : undefined, goals.length > 0 ? goal : undefined));
+      open(
+        await createCardRoom(
+          game,
+          level,
+          options.length > 1 ? seats : undefined,
+          goals.length > 0 ? goal : undefined,
+          game === 'texas' && goal ? pokerOptionsFor(goal) : undefined,
+        ),
+      );
     } catch (e) {
       Alert.alert('Impossibile creare la stanza', cardErrorMessage(e));
     } finally {
@@ -234,6 +243,7 @@ function Online({ game }: { game: CardGameId }) {
             />
           </>
         )}
+        {game === 'texas' && goal && <PokerSetup startChips={goal} />}
         <AppText variant="caption" className="text-sm">
           Livello del computer per i posti liberi
         </AppText>

@@ -15,7 +15,18 @@ import {
 } from './blackjackTable';
 import type { AiLevel, Card, CardGameId } from './deck';
 import type { FCard } from './french';
-import { createPokerGame, nextPokerHand, PokerAction, pokerAct, pokerOutcome, PokerState } from './poker';
+import {
+  createPokerGame,
+  fmtPokerChips,
+  nextPokerHand,
+  POKER_START_OPTIONS,
+  PokerAction,
+  pokerAct,
+  PokerOptions,
+  pokerOutcome,
+  PokerState,
+  START_CHIPS,
+} from './poker';
 import { choosePokerAction } from './pokerAi';
 import {
   attachCard,
@@ -115,20 +126,30 @@ export function playerOptions(game: CardGameId): number[] {
   }
 }
 
-/** Lunghezze di partita a scelta per gioco (vuoto se non si sceglie; il primo è quello predefinito). */
+/** Lunghezze di partita a scelta per gioco (vuoto se non si sceglie; vedi `defaultGoal` per quella predefinita). */
 export function goalOptions(game: CardGameId): { value: number; label: string }[] {
   switch (game) {
     case 'briscola':
     case 'tresette':
     case 'tresette-perdere':
       return trickGoalOptions(game);
+    case 'texas':
+      // nel poker si sceglie con quante fiches parte ciascuno
+      return POKER_START_OPTIONS.map((v) => ({ value: v, label: fmtPokerChips(v) }));
     default:
       return [];
   }
 }
 
+/** Scelta proposta all'inizio tra le `goalOptions` (nel poker 1000 fiches, altrimenti la prima). */
+export function defaultGoal(options: { value: number }[], game: CardGameId): number | undefined {
+  if (game === 'texas') return START_CHIPS;
+  return options[0]?.value;
+}
+
 /** Lunghezza scelta per una partita (da mostrare), o null. */
 export function goalLabel(state: CardState): string | null {
+  if (state.kind === 'poker') return `${fmtPokerChips(state.startChips ?? START_CHIPS)} fiches a testa`;
   if (state.kind !== 'trick') return null;
   if (state.game === 'briscola') return isBriscolaMatch(state) ? `${state.matchWins} su ${state.matchWins! * 2 - 1}` : null;
   return null;
@@ -145,8 +166,9 @@ export function matchScores(state: CardState): number[] {
 
 /**
  * `level`: per il Blackjack sceglie le regole del tavolo (per gli altri giochi conta solo per il computer).
- * `goal`: lunghezza della partita (vedi `goalOptions`).
+ * `goal`: lunghezza della partita (vedi `goalOptions`); nel poker le fiches iniziali.
  * `blackjack`: fiches iniziali e obiettivo del Blackjack.
+ * `poker`: bui iniziali, aumento e ogni quante mani salgono (Texas Hold'em).
  */
 export function createCardState(
   game: CardGameId,
@@ -155,6 +177,7 @@ export function createCardState(
   level?: AiLevel,
   goal?: number,
   blackjack?: BjOptions,
+  poker?: PokerOptions,
 ): CardState {
   switch (game) {
     case 'blackjack':
@@ -167,7 +190,7 @@ export function createCardState(
     case 'scala40':
       return createScala40Game(seed);
     case 'texas':
-      return createPokerGame(seed);
+      return createPokerGame(seed, goal, poker);
     default:
       return createTrickGame(game, seed, players, goal);
   }

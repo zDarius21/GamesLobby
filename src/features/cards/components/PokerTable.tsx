@@ -13,7 +13,7 @@ import { AppText } from '@/ui/components';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { seatNames } from '../catalog';
 import type { FCard } from '../engine/french';
-import { minRaiseTo, PokerAction, PokerHandResult, PokerState, potSize, toCall } from '../engine/poker';
+import { handsToNextBlinds, minRaiseTo, PokerAction, PokerHandResult, PokerState, potSize, toCall } from '../engine/poker';
 import type { MoveHandler } from './Scala40Table';
 import { FlipIn, FlyIn, FROM_DECK_TO_HAND, Vec } from './CardMotion';
 import { CARD_RATIO } from './PlayingCard';
@@ -450,6 +450,7 @@ function CenterInfo({
   winnersShown: boolean;
 }) {
   const f = useAnimFactor();
+  const nextBlinds = handsToNextBlinds(s);
   if (end && winnersShown) {
     return (
       <Animated.View
@@ -475,6 +476,7 @@ function CenterInfo({
       </View>
       <AppText className="text-[11px] text-white/80">
         {STREET_LABELS[s.street]} · bui {s.smallBlind}/{s.bigBlind}
+        {nextBlinds === null ? '' : nextBlinds === 1 ? ' · salgono alla prossima mano' : ` · salgono tra ${nextBlinds} mani`}
       </AppText>
     </View>
   );

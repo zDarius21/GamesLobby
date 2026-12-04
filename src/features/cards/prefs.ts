@@ -29,6 +29,11 @@ interface Prefs {
   bjTarget: number;
   setBjStartChips: (n: number) => void;
   setBjTarget: (n: number) => void;
+  /** Poker: bui iniziali (in % delle fiches), aumento a ogni livello (%) e ogni quante mani. */
+  pokerBlindPct: number;
+  pokerBlindIncrease: number;
+  pokerBlindEvery: number;
+  setPokerBlinds: (b: Partial<Pick<Prefs, 'pokerBlindPct' | 'pokerBlindIncrease' | 'pokerBlindEvery'>>) => void;
 }
 
 export const useCardPrefs = create<Prefs>()(
@@ -42,6 +47,10 @@ export const useCardPrefs = create<Prefs>()(
       bjTarget: 2500,
       setBjStartChips: (bjStartChips) => set({ bjStartChips }),
       setBjTarget: (bjTarget) => set({ bjTarget }),
+      pokerBlindPct: 1,
+      pokerBlindIncrease: 50,
+      pokerBlindEvery: 6,
+      setPokerBlinds: (b) => set(b),
     }),
     { name: 'cards.prefs.v1', storage: createJSONStorage(() => AsyncStorage) },
   ),
