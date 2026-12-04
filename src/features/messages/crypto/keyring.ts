@@ -37,6 +37,14 @@ const cache = new Map<string, Uint8Array>();
 const fetchedAt = new Map<string, number>();
 /** `<userId>:<conversationId>` → download in corso */
 const fetching = new Map<string, Promise<void>>();
+/**
+ * `<conversationId>` → generazione: invalidateConversationKeys la incrementa. Un download partito con una
+ * generazione vecchia, se finisce dopo, non scrive né la cache né fetchedAt (non deve bloccare per 5 secondi
+ * il download della chiave appena arrivata). `epoch` fa lo stesso per clearKeyCache (uscita dall'account).
+ */
+const generation = new Map<string, number>();
+let epoch = 0;
+const genOf = (conversationId: string) => generation.get(conversationId) ?? 0;
 
 const keyId = (userId: string, conversationId: string, version: number) => `${userId}:${conversationId}:${version}`;
 const convId = (userId: string, conversationId: string) => `${userId}:${conversationId}`;
@@ -48,9 +56,11 @@ function warn(message: string, e: unknown) {
 
 /** Svuota la cache in memoria (uscita dall'account). */
 export function clearKeyCache(): void {
+  epoch++;
   cache.clear();
   fetchedAt.clear();
   fetching.clear();
+  generation.clear();
 }
 
 /**
@@ -59,6 +69,7 @@ export function clearKeyCache(): void {
  * in tempo reale una riga nuova di conversation_keys.
  */
 export function invalidateConversationKeys(conversationId: string): void {
+  generation.set(conversationId, genOf(conversationId) + 1);
   const marker = `:${conversationId}`;
   for (const k of [...cache.keys()]) if (k.includes(marker + ':')) cache.delete(k);
   for (const k of [...fetchedAt.keys()]) if (k.endsWith(marker)) fetchedAt.delete(k);
@@ -71,9 +82,13 @@ function fetchKeys(userId: string, conversationId: string): Promise<void> {
   const id = convId(userId, conversationId);
   const running = fetching.get(id);
   if (running) return running;
+  const startGen = genOf(conversationId);
+  const startEpoch = epoch;
   const p = (async () => {
     const device = await getDevice(userId);
     const rows = await getConversationKeys(conversationId, device.deviceId);
+    // superato da un invalidate (o da un'uscita dall'account) mentre era in corso: non scrive niente
+    if (genOf(conversationId) !== startGen || epoch !== startEpoch) return;
     for (const row of rows) {
       const key = unwrapKey(row.wrapped_key, device.privateKey, conversationId, row.key_version, device.deviceId);
       if (key) cache.set(keyId(userId, conversationId, row.key_version), key);
@@ -95,14 +110,18 @@ export async function getConversationKey(
   const k = keyId(userId, conversationId, version);
   const hit = cache.get(k);
   if (hit) return hit;
-  const last = fetchedAt.get(convId(userId, conversationId));
-  if (last === undefined || Date.now() - last > REFETCH_AFTER_MS) {
+  // al massimo due giri: se il download atteso è stato superato da un invalidate, se ne fa partire uno nuovo
+  for (let round = 0; round < 2; round++) {
+    const last = fetchedAt.get(convId(userId, conversationId));
+    if (last !== undefined && Date.now() - last <= REFETCH_AFTER_MS) break;
+    const startGen = genOf(conversationId);
     try {
       await fetchKeys(userId, conversationId);
     } catch (e) {
       warn('Chat: chiavi non disponibili', e);
       return null;
     }
+    if (cache.has(k) || genOf(conversationId) === startGen) break;
   }
   return cache.get(k) ?? null;
 }

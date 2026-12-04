@@ -308,6 +308,58 @@ describe('invalidateConversationKeys', () => {
     expect(api.getConversationKeys).toHaveBeenCalledTimes(2);
   });
 
+  it('un download partito prima di invalidate e finito dopo non blocca quello nuovo', async () => {
+    await device.ensureDevice(ME);
+    const me = myDevice();
+    const key = P.generateConversationKey();
+    // il primo download resta in sospeso finché non lo sblocchiamo, e risponde senza la chiave v2
+    let releaseOld!: () => void;
+    api.getConversationKeys.mockImplementationOnce(
+      () => new Promise((resolve) => (releaseOld = () => resolve([]))),
+    );
+    const first = keyring.getConversationKey(ME, CONV, 2);
+    await flush();
+
+    // arriva la riga nuova: invalidate, poi il nuovo download trova la chiave
+    keyring.invalidateConversationKeys(CONV);
+    api.getConversationKeys.mockResolvedValue([
+      { key_version: 2, wrapped_key: P.wrapKey(key, me.publicKey, CONV, 2, me.deviceId) },
+    ]);
+    const second = keyring.getConversationKey(ME, CONV, 2);
+    expect(Array.from((await second)!)).toEqual(Array.from(key));
+
+    // il vecchio finisce dopo: non deve scrivere niente né bloccare
+    releaseOld();
+    // chi aspettava il vecchio download riceve comunque la chiave (riscarica una volta)
+    expect(Array.from((await first)!)).toEqual(Array.from(key));
+    keyring.invalidateConversationKeys(CONV);
+    api.getConversationKeys.mockClear();
+    expect(await keyring.getConversationKey(ME, CONV, 2)).not.toBeNull();
+    expect(api.getConversationKeys).toHaveBeenCalledTimes(1);
+  });
+
+  it('il download annullato non scrive nella cache la risposta vecchia', async () => {
+    await device.ensureDevice(ME);
+    const me = myDevice();
+    const stale = P.generateConversationKey();
+    let releaseOld!: () => void;
+    api.getConversationKeys.mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          (releaseOld = () =>
+            resolve([{ key_version: 1, wrapped_key: P.wrapKey(stale, me.publicKey, CONV, 1, me.deviceId) }])),
+        ),
+    );
+    const pending = keyring.getConversationKey(ME, CONV, 1);
+    await flush();
+    keyring.invalidateConversationKeys(CONV);
+    // dopo l'invalidate il server non ha più quella chiave (es. dispositivo tolto)
+    api.getConversationKeys.mockResolvedValue([]);
+    releaseOld();
+    expect(await pending).toBeNull();
+    expect(await keyring.getConversationKey(ME, CONV, 1)).toBeNull();
+  });
+
   it('toglie dalla cache solo le chiavi di quella conversazione', async () => {
     await device.ensureDevice(ME);
     api.getDeviceKeys.mockResolvedValue([]);
