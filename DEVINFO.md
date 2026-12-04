@@ -177,7 +177,9 @@ I test giocano partite complete tra computer per ogni gioco e livello, verifican
 in quattro, 11 o 21 a smazzata nel Tresette più gli accusi, conservazione delle fiches nel poker…) e che nessuna
 vista online mostri carte altrui (tranne quelle pubbliche, come le carte pescate nel Tresette in due).
 Le regole particolari hanno test dedicati: scambio del 7 e obblighi a mazzo finito nel 151, accuse alla
-distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
+distribuzione, varianti in 2 e in 4, ultima presa della Scopa, accusi della Scopa accusa (annunciati coperti agli
+altri, convalidati alla prima presa della mano, persi senza prese anche se a fine smazzata arrivano gli avanzi della
+tavola; le viste online non mostrano mai le carte né il numero degli accusi in attesa degli avversari).
 Il **Blackjack** è verificato mano per mano con sabot preparati apposta (pagamenti 3 a 2, sbirciata del banco,
 assicurazione, divisioni e assi divisi, raddoppio, resa, banco sul 17 soft) e con una simulazione di decine di
 migliaia di mani giocate con la strategia di base, il cui vantaggio del banco deve restare intorno ai valori teorici

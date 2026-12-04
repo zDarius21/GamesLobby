@@ -1596,6 +1596,8 @@ function createScopaGame(game, seed) {
     scope: [0, 0],
     accusi: [0, 0],
     lastAccusi: [],
+    pendingAccusi: [],
+    accusing: [],
     turn: 0,
     dealer: Math.floor(mulberry32(seed)() * numPlayers),
     lastTaker: null,
@@ -1622,7 +1624,6 @@ function deal4(s) {
   for (let k = 0; k < n; k++) hands[(first + k) % n] = deck.slice(k * perHand, (k + 1) * perHand);
   const rest = deck.slice(n * perHand);
   const table = s.game === "scopone" ? [] : rest.slice(0, 4);
-  const lastAccusi = s.game === "scopa-accusa" ? findAccusi(hands) : [];
   return {
     ...s,
     hands,
@@ -1630,8 +1631,8 @@ function deal4(s) {
     table,
     captured: [[], []],
     scope: [0, 0],
-    accusi: addAccusi([0, 0], lastAccusi),
-    lastAccusi,
+    accusi: [0, 0],
+    ...announceAccusi(s, hands),
     turn: first,
     lastTaker: null,
     lastMove: null,
@@ -1659,6 +1660,16 @@ function addAccusi(acc, list) {
   const next = (acc ?? [0, 0]).slice();
   for (const a of list) next[scopaTeam(a.player)] += ACCUSO_POINTS;
   return next;
+}
+function accusingFrom(pending, numPlayers) {
+  return Array.from({ length: numPlayers }, (_, p) => pending.some((a) => a.player === p));
+}
+function announceAccusi(s, hands) {
+  const pendingAccusi = s.game === "scopa-accusa" ? findAccusi(hands) : [];
+  return { pendingAccusi, accusing: accusingFrom(pendingAccusi, s.numPlayers), lastAccusi: [] };
+}
+function accusingPlayers(s) {
+  return Array.from({ length: s.numPlayers }, (_, p) => !!s.accusing?.[p]);
 }
 function captureOptions(table, card, aceTakesAll = false) {
   const r = rankOf(card);
@@ -1711,15 +1722,29 @@ function applyScopaMove(s, player, move) {
   } else {
     table = [...table, move.card];
   }
+  const pending = s.pendingAccusi ?? [];
+  const validated = move.take.length ? pending.filter((a) => a.player === player) : [];
+  let accusiFields = {};
+  if (validated.length) {
+    const pendingAccusi = pending.filter((a) => a.player !== player);
+    accusiFields = {
+      accusi: addAccusi(s.accusi, validated),
+      lastAccusi: [...s.lastAccusi ?? [], ...validated],
+      pendingAccusi,
+      accusing: accusingFrom(pendingAccusi, s.numPlayers)
+    };
+  }
+  const moveInfo = { ...move, player, scopa: isScopa, aceSweep, ...validated.length ? { accusi: validated } : {} };
   let next = {
     ...s,
+    ...accusiFields,
     hands,
     table,
     captured,
     scope,
     lastTaker,
-    lastMove: { ...move, player, scopa: isScopa, aceSweep },
-    lastCapture: move.take.length ? { ...move, player, scopa: isScopa, aceSweep } : s.lastCapture ?? null,
+    lastMove: moveInfo,
+    lastCapture: move.take.length ? moveInfo : s.lastCapture ?? null,
     turn: (player + 1) % s.numPlayers
   };
   if (hands.every((h) => h.length === 0)) {
@@ -1728,8 +1753,7 @@ function applyScopaMove(s, player, move) {
       const nh = hands.map(() => []);
       const first = (s.dealer + 1) % s.numPlayers;
       for (let k = 0; k < s.numPlayers; k++) nh[(first + k) % s.numPlayers] = stock.splice(0, 3);
-      const lastAccusi = s.game === "scopa-accusa" ? findAccusi(nh) : [];
-      next = { ...next, hands: nh, stock, turn: first, lastAccusi, accusi: addAccusi(next.accusi, lastAccusi) };
+      next = { ...next, hands: nh, stock, turn: first, ...announceAccusi(next, nh) };
     } else {
       next = endHand2(next);
     }
@@ -1771,10 +1795,19 @@ function endHand2(s) {
     const t = scopaTeam(s.lastTaker);
     captured = captured.map((c, i) => i === t ? [...c, ...s.table] : c);
   }
-  const lastHand = scoreHand(captured, s.scope, s.accusi);
+  const lastHand = scoreHand(captured, s.scope, s.accusi ?? [0, 0]);
   const scores = s.scores.map((v, i) => v + lastHand.points[i]);
   const over = Math.max(...scores) >= s.target && scores[0] !== scores[1];
-  return { ...s, captured, table: [], scores, lastHand, phase: over ? "gameOver" : "handOver" };
+  return {
+    ...s,
+    captured,
+    table: [],
+    scores,
+    lastHand,
+    pendingAccusi: [],
+    accusing: accusingFrom([], s.numPlayers),
+    phase: over ? "gameOver" : "handOver"
+  };
 }
 function nextScopaHand(s) {
   if (s.phase !== "handOver") return s;
@@ -1855,8 +1888,14 @@ function determinize(s, p, rng) {
     while (mine.length < h.length && bag.length) mine.push(bag.pop());
     return mine;
   });
-  return { ...s, hands, stock: bag.slice(0, s.stock.length) };
+  const accusing = accusingPlayers(s);
+  const pendingAccusi = [
+    ...(s.pendingAccusi ?? []).filter((a) => a.player === p),
+    ...accusing.flatMap((on, q) => on && q !== p ? [{ player: q, cards: [UNKNOWN, UNKNOWN] }] : [])
+  ];
+  return { ...s, hands, stock: bag.slice(0, s.stock.length), pendingAccusi };
 }
+var UNKNOWN = "??";
 function unseenFor(s, player) {
   const seen = /* @__PURE__ */ new Set([...s.hands[player], ...s.table, ...s.captured.flat()]);
   const out = [];
@@ -1873,6 +1912,7 @@ function cardValue2(c) {
   else if (r === 1) v += 0.3;
   return v;
 }
+var POINT_VALUE = 8;
 function evaluate2(s, p, m, unseen) {
   const accusa = s.game === "scopa-accusa";
   let score = 0;
@@ -1887,6 +1927,9 @@ function evaluate2(s, p, m, unseen) {
   } else {
     score -= cardValue2(m.card) * 0.8;
     tableAfter = [...s.table, m.card];
+  }
+  if (accusa && m.take.length) {
+    score += (s.pendingAccusi ?? []).filter((a) => a.player === p).length * ACCUSO_POINTS * POINT_VALUE;
   }
   if (tableAfter.length === 0) return score;
   const next = (p + 1) % s.numPlayers;
@@ -1906,6 +1949,13 @@ function evaluate2(s, p, m, unseen) {
     const u = Math.max(unseen?.length ?? 20, 1);
     const prob = 1 - Math.pow(1 - aces / u, oppCards);
     score -= prob * tableAfter.reduce((a, c) => a + cardValue2(c), 0) * 0.8;
+  }
+  if (accusa && scopaTeam(next) !== scopaTeam(p) && accusingPlayers(s)[next] && oppCards > 0) {
+    const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => captureOptions(tableAfter, makeCard(r, "B"), true).length > 0);
+    const k = unseen ? unseen.filter((c) => ranks.includes(rankOf(c))).length : ranks.length * 4;
+    const u = Math.max(unseen?.length ?? 40, 1);
+    const prob = 1 - Math.pow(1 - Math.min(k / u, 1), oppCards);
+    score -= ACCUSO_POINTS * POINT_VALUE * prob;
   }
   if (tableAfter.includes("7D")) score -= 3;
   score -= tableAfter.filter((c) => rankOf(c) === 7 && c !== "7D").length * 0.4;
@@ -2681,6 +2731,9 @@ function viewFor(state, seat) {
     case "scopa": {
       const s = state;
       const h = s.lastHand;
+      const rotAccusi = (list) => list.map((a) => ({ ...a, player: P(a.player) }));
+      const rotMove = (m) => ({ ...m, player: P(m.player), ...m.accusi ? { accusi: rotAccusi(m.accusi) } : {} });
+      const myPending = (s.pendingAccusi ?? []).filter((a) => a.player === seat);
       return {
         ...s,
         hands: hands(s.hands),
@@ -2688,12 +2741,15 @@ function viewFor(state, seat) {
         captured: rotTeams(s.captured),
         scope: rotTeams(s.scope),
         accusi: s.accusi && rotTeams(s.accusi),
-        lastAccusi: (s.lastAccusi ?? []).map((a) => ({ ...a, player: P(a.player) })),
+        // le app vecchie mostrano le carte di questo campo: qui ci sono solo i convalidati e i PROPRI in attesa
+        lastAccusi: rotAccusi([...s.lastAccusi ?? [], ...myPending]),
+        pendingAccusi: rotAccusi(myPending),
+        accusing: rotPlayers(accusingPlayers(s)),
         turn: P(s.turn),
         dealer: P(s.dealer),
         lastTaker: s.lastTaker === null ? null : P(s.lastTaker),
-        lastMove: s.lastMove && { ...s.lastMove, player: P(s.lastMove.player) },
-        lastCapture: s.lastCapture && { ...s.lastCapture, player: P(s.lastCapture.player) },
+        lastMove: s.lastMove && rotMove(s.lastMove),
+        lastCapture: s.lastCapture && rotMove(s.lastCapture),
         scores: rotTeams(s.scores),
         lastHand: h && {
           ...h,

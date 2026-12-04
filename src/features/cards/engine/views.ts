@@ -5,7 +5,7 @@
 import type { CardState } from './auto';
 import type { PokerState } from './poker';
 import type { Scala40State } from './scala40';
-import type { ScopaState } from './scopa';
+import { accusingPlayers, type Accuso, type ScopaLastMove, type ScopaState } from './scopa';
 import type { TrickState } from './trick';
 
 export const HIDDEN = '??';
@@ -63,6 +63,11 @@ export function viewFor(state: CardState, seat: number): CardState {
     case 'scopa': {
       const s: ScopaState = state;
       const h = s.lastHand;
+      const rotAccusi = (list: Accuso[]) => list.map((a) => ({ ...a, player: P(a.player) }));
+      const rotMove = (m: ScopaLastMove) => ({ ...m, player: P(m.player), ...(m.accusi ? { accusi: rotAccusi(m.accusi) } : {}) });
+      // Scopa accusa: degli accusi in attesa ognuno vede solo i propri (con le carte); degli altri solo il flag
+      // `accusing`, mai le carte né il numero. I convalidati (lastAccusi, lastMove.accusi) li vedono tutti.
+      const myPending = (s.pendingAccusi ?? []).filter((a) => a.player === seat);
       return {
         ...s,
         hands: hands(s.hands),
@@ -70,12 +75,15 @@ export function viewFor(state: CardState, seat: number): CardState {
         captured: rotTeams(s.captured),
         scope: rotTeams(s.scope),
         accusi: s.accusi && rotTeams(s.accusi),
-        lastAccusi: (s.lastAccusi ?? []).map((a) => ({ ...a, player: P(a.player) })),
+        // le app vecchie mostrano le carte di questo campo: qui ci sono solo i convalidati e i PROPRI in attesa
+        lastAccusi: rotAccusi([...(s.lastAccusi ?? []), ...myPending]),
+        pendingAccusi: rotAccusi(myPending),
+        accusing: rotPlayers(accusingPlayers(s)),
         turn: P(s.turn),
         dealer: P(s.dealer),
         lastTaker: s.lastTaker === null ? null : P(s.lastTaker),
-        lastMove: s.lastMove && { ...s.lastMove, player: P(s.lastMove.player) },
-        lastCapture: s.lastCapture && { ...s.lastCapture, player: P(s.lastCapture.player) },
+        lastMove: s.lastMove && rotMove(s.lastMove),
+        lastCapture: s.lastCapture && rotMove(s.lastCapture),
         scores: rotTeams(s.scores),
         lastHand: h && {
           ...h,

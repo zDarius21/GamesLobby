@@ -1,7 +1,17 @@
 /** Giocatore automatico per Scopa e Scopone. */
 import { Rng } from '@/features/game/engine/rng';
 import { AiLevel, Card, makeCard, pick, rankOf, SUITS, suitOf } from './deck';
-import { applyScopaMove, legalScopaMoves, scopaTeam, ScopaMove, ScopaState } from './scopa';
+import {
+  Accuso,
+  ACCUSO_POINTS,
+  accusingPlayers,
+  applyScopaMove,
+  captureOptions,
+  legalScopaMoves,
+  scopaTeam,
+  ScopaMove,
+  ScopaState,
+} from './scopa';
 
 export function chooseScopaMove(s: ScopaState, player: number, level: AiLevel, rng: Rng): ScopaMove {
   const moves = legalScopaMoves(s, player);
@@ -34,7 +44,7 @@ function heuristicMove(s: ScopaState, player: number, moves: ScopaMove[], unseen
 
 /**
  * Per ogni mossa immagina più volte le carte che non vede (mani degli altri e ordine del mazzo,
- * tenendo conto degli accusi dichiarati), gioca la smazzata fino in fondo con il giocatore medio
+ * tenendo conto degli accusi convalidati, che sono scoperti), gioca la smazzata fino in fondo con il giocatore medio
  * e sceglie la mossa che in media porta più punti alla sua squadra.
  */
 function searchMove(s: ScopaState, p: number, moves: ScopaMove[], rng: Rng): ScopaMove {
@@ -77,7 +87,8 @@ function handValue(s: ScopaState, p: number): number {
 /** Un "mondo" possibile: mani degli altri e mazzo distribuiti a caso tra le carte non viste. */
 function determinize(s: ScopaState, p: number, rng: Rng): ScopaState {
   const pool = unseenFor(s, p);
-  // gli accusi dichiarati mostrano carte che l'avversario ha ancora in mano
+  // Scopa accusa: gli accusi convalidati sono scoperti e mostrano carte che l'avversario può avere ancora in mano
+  // (solo se non sono già uscite: `pool` sono le carte non viste). Quelli in attesa degli altri non si conoscono.
   const forced = new Map<number, Card[]>();
   for (const a of s.lastAccusi ?? []) {
     if (a.player === p) continue;
@@ -98,8 +109,18 @@ function determinize(s: ScopaState, p: number, rng: Rng): ScopaState {
     while (mine.length < h.length && bag.length) mine.push(bag.pop()!);
     return mine;
   });
-  return { ...s, hands, stock: bag.slice(0, s.stock.length) };
+  // Accusi in attesa: i miei restano; degli altri si sa solo che accusano, non le carte né quanti sono. Nel mondo
+  // immaginato valgono come un accuso solo (3 punti se prendono in questa mano), senza carte vere.
+  const accusing = accusingPlayers(s);
+  const pendingAccusi: Accuso[] = [
+    ...(s.pendingAccusi ?? []).filter((a) => a.player === p),
+    ...accusing.flatMap((on, q) => (on && q !== p ? [{ player: q, cards: [UNKNOWN, UNKNOWN] as [Card, Card] }] : [])),
+  ];
+  return { ...s, hands, stock: bag.slice(0, s.stock.length), pendingAccusi };
 }
+
+/** Carta sconosciuta (accuso in attesa di un altro nel mondo immaginato). */
+const UNKNOWN = '??' as Card;
 
 function unseenFor(s: ScopaState, player: number): Card[] {
   const seen = new Set<Card>([...s.hands[player], ...s.table, ...s.captured.flat()]);
@@ -119,6 +140,9 @@ function cardValue(c: Card): number {
   return v;
 }
 
+/** Quanto vale un punto della partita nella valutazione (una scopa vale 10, il settebello 7). */
+const POINT_VALUE = 8;
+
 function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null): number {
   const accusa = s.game === 'scopa-accusa';
   let score = 0;
@@ -135,6 +159,10 @@ function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null)
     // Calare una carta "regala" il suo valore a chi la prenderà.
     score -= cardValue(m.card) * 0.8;
     tableAfter = [...s.table, m.card];
+  }
+  // Scopa accusa: con accusi in attesa, una presa in questa mano li convalida (3 punti ciascuno).
+  if (accusa && m.take.length) {
+    score += (s.pendingAccusi ?? []).filter((a) => a.player === p).length * ACCUSO_POINTS * POINT_VALUE;
   }
   if (tableAfter.length === 0) return score;
 
@@ -157,6 +185,15 @@ function evaluate(s: ScopaState, p: number, m: ScopaMove, unseen: Card[] | null)
     const u = Math.max(unseen?.length ?? 20, 1);
     const prob = 1 - Math.pow(1 - aces / u, oppCards);
     score -= prob * tableAfter.reduce((a, c) => a + cardValue(c), 0) * 0.8;
+  }
+  // Scopa accusa: se l'avversario che gioca dopo ha annunciato un accuso, una sua presa in questa mano gli vale
+  // almeno 3 punti: meglio non lasciargli prese facili (non si sa quanti accusi ha: se ne conta uno).
+  if (accusa && scopaTeam(next) !== scopaTeam(p) && accusingPlayers(s)[next] && oppCards > 0) {
+    const ranks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((r) => captureOptions(tableAfter, makeCard(r, 'B'), true).length > 0);
+    const k = unseen ? unseen.filter((c) => ranks.includes(rankOf(c))).length : ranks.length * 4;
+    const u = Math.max(unseen?.length ?? 40, 1);
+    const prob = 1 - Math.pow(1 - Math.min(k / u, 1), oppCards);
+    score -= ACCUSO_POINTS * POINT_VALUE * prob;
   }
   // Settebello lasciato in tavola: prendibile da chiunque abbia un 7 (o una combinazione).
   if (tableAfter.includes('7D')) score -= 3;
