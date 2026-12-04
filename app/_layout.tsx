@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { InvitePopup } from '@/features/invites/InvitePopup';
+import { MessagePopup } from '@/features/messages/components/MessagePopup';
 import { useChatDevice } from '@/features/messages/crypto';
 import { usePushNotifications } from '@/features/notifications/push';
 import { PresenceProvider } from '@/features/presence/PresenceProvider';
@@ -113,12 +114,37 @@ function RootNavigator() {
             headerShadowVisible: false,
           }}
         />
+        <Stack.Screen name="chat/[id]" />
+        <Stack.Screen
+          name="chat/new"
+          options={{
+            headerShown: true,
+            title: 'Nuova chat',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="chat/info/[id]"
+          options={{
+            headerShown: true,
+            title: 'Info',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
         <Stack.Screen name="join/[code]" />
         <Stack.Screen name="(auth)" options={{ presentation: 'modal' }} />
         <Stack.Screen name="auth/callback" />
       </Stack>
       {/* nuovo invito a giocare: popup in alto su qualsiasi schermata */}
       <InvitePopup />
+      {/* nuovo messaggio in chat: avviso in alto su qualsiasi schermata */}
+      <MessagePopup />
     </>
   );
 }

@@ -277,11 +277,13 @@ src/features/messages/
     device.ts          chiave del dispositivo in SecureStore, ensureDevice, forgetDevice
     keyring.ts         chiavi delle conversazioni: cache, creazione, rotazione, distribuzione
     useChatDevice.ts   hook: ensureDevice all'avvio, distributePendingKeys all'avvio e al ritorno in primo piano
-    index.ts           esporta solo l'interfaccia qui sotto (più useChatDevice)
+    index.ts           esporta solo l'interfaccia qui sotto (più useChatDevice e getConversation)
     __tests__/
   api.ts               RPC della chat, tipi, messaggi d'errore
-  store.ts             lista conversazioni, non letti, messaggi decifrati
-  components/          bolle, input, riga conversazione, popup
+  format.ts            funzioni pure: testi di sistema, anteprime, separatori per giorno, ore, badge dei non letti
+  actions.ts           aprire una chat 1 a 1 (anche da Amici) e creare un gruppo
+  store.ts             lista conversazioni, non letti, messaggi decifrati, tempo reale
+  components/          intestazione, bolle, invito, riga conversazione, popup
   invites/             invito a giocare dalla chat
 app/(home)/chat.tsx          scheda Chat
 app/chat/[id].tsx            conversazione
@@ -336,7 +338,15 @@ export function invalidateConversationKeys(conversationId: string): void;
 
 /** Hook per RootNavigator: registra il dispositivo e distribuisce le chiavi, in silenzio. */
 export function useChatDevice(userId: string | undefined): void;
+
+/** get_conversation: tipo, versione della chiave, has_key, nome cifrato, mio ruolo, silenziata, membri. */
+export function getConversation(conversationId: string): Promise<ConversationInfo>;
+export type { ConversationInfo, ConversationMemberInfo };
 ```
+
+`getConversation` si esporta (aggiunta del prompt delle schermate) perché l'intestazione della conversazione e la
+schermata Info hanno bisogno di membri, ruolo e `has_key`; la RPC resta in `keyApi.ts`, il resto dell'app la usa
+solo da `index.ts`.
 
 In `prepareNewConversation`, `ensureCurrentKey` e `distributePendingKeys` un dispositivo con chiave pubblica non
 utilizzabile (formato sbagliato, punto rifiutato da X25519) si salta, senza fermare gli altri. Per il dispositivo
@@ -348,6 +358,21 @@ TextDecoder si creano al primo uso, con un'alternativa se il motore JS non li ha
 
 `ensureCurrentKey` usa `get_conversation` per sapere `kind`, versione, `has_key` e membri; per i gruppi decifra il nome
 con la chiave di `name_key_version` e lo ricifra con la chiave nuova.
+
+### Schermate e logica (scelte dell'app)
+
+- **Codice d'errore solo dell'app**: `key_not_ready`, quando `ensureCurrentKey` ritorna null (la chiave della versione
+  corrente non è ancora arrivata su questo dispositivo). Non viene dal server; `chatErrorText` lo traduce.
+- **Store** (`store.ts`, Zustand, solo in memoria): un solo canale in tempo reale per l'utente (messaggi,
+  `conversation_members` con `user_id=eq.<me>`, `conversations`, `conversation_keys`), aperto solo dopo una prima
+  `list_conversations` riuscita, così senza la migrazione non si apre niente. Lo monta `MessagePopup` (`useChatSync`).
+  La conversazione aperta ha in più il suo canale (messaggi con `conversation_id=eq.<id>`, la sua riga di
+  `conversations`); i doppioni si scartano per id.
+- **Messaggi miei in invio**: compaiono subito con l'orologio; quando arriva la riga in tempo reale prima della
+  risposta di `send_message`, si riconoscono dal ciphertext.
+- **Essere tolti da un gruppo** non arriva in tempo reale (la riga di `conversation_members` sparisce e la policy non
+  la manda più): la lista si ricarica all'apertura della scheda Chat, al ritorno in primo piano e tirando giù.
+- **Uscita dal gruppo**: dopo `leave_group` si torna alla scheda Chat (`router.dismissTo('/chat')`).
 
 ### Il funzionamento esistente non si tocca
 

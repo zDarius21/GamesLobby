@@ -10,3 +10,5 @@ export {
   invalidateConversationKeys,
 } from './keyring';
 export { useChatDevice } from './useChatDevice';
+export { getConversation } from './keyApi';
+export type { ConversationInfo, ConversationMemberInfo } from './keyApi';
