@@ -849,6 +849,16 @@ export function ScopaTable({
     .map((on, p) => (on && p !== 0 ? p : -1))
     .filter((p) => p > 0);
   const announcing = (myPending.length > 0 || othersAccusing.length > 0) && Math.max(...state.hands.map((h) => h.length)) === 3;
+  // Scopa accusa: accusi in attesa vicino al nome, finché non si convalidano o non arriva la distribuzione successiva
+  // (i miei con i punti in palio, dell'avversario solo che accusa)
+  const waitingInfo = (p: number) =>
+    p === 0
+      ? myPending.length > 0
+        ? ` · accusi in attesa (+${ACCUSO_POINTS * myPending.length})`
+        : ''
+      : othersAccusing.includes(p)
+        ? ' · accusa'
+        : '';
   const tableW = state.table.length > 8 ? 50 : 58;
   // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
   // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
@@ -956,7 +966,7 @@ export function ScopaTable({
           {state.numPlayers === 2 ? (
             <View className="items-center gap-2">
               <BackFan count={state.hands[1].length} />
-              <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={captureInfo(1)} />
+              <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={captureInfo(1) + waitingInfo(1)} />
             </View>
           ) : (
             <View className="gap-2">
@@ -1030,7 +1040,7 @@ export function ScopaTable({
                 name={state.numPlayers === 4 ? 'Noi' : names[0]}
                 cards={state.hands[0].length}
                 active={active(0)}
-                extra={captureInfo(scopaTeam(0))}
+                extra={captureInfo(scopaTeam(0)) + waitingInfo(0)}
               />
             </View>
           </View>
@@ -1167,7 +1177,7 @@ function AccusiBanner({ names, accusi }: { names: string[]; accusi: Accuso[] }) 
     <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
       {accusi.map((a, i) => (
         <View key={i} className="flex-row items-center gap-2">
-          <AppText className="text-base font-bold text-black">{a.player === 0 ? 'Tu' : names[a.player]} accusa</AppText>
+          <AppText className="text-base font-bold text-black">{a.player === 0 ? 'Tu accusi' : `${names[a.player]} accusa`}</AppText>
           <PlayingCard card={a.cards[0]} width={28} />
           <PlayingCard card={a.cards[1]} width={28} />
           <AppText className="text-base font-extrabold text-black">+{ACCUSO_POINTS}</AppText>
