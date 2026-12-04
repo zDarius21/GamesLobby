@@ -24,6 +24,7 @@ Gioca contro il computer, da solo o online con gli amici.
   - [Indice](#indice)
   - [I giochi](#i-giochi)
   - [Cosa c'è dentro](#cosa-cè-dentro)
+  - [Compilare l'app da zero](#compilare-lapp-da-zero)
   - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
@@ -71,6 +72,29 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
   GamesLobby di installare app.
 - **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline (con tanto di "Bravo Luca, wow!"
   quando vinci).
+
+## Compilare l'app da zero
+
+Serve [Node.js](https://nodejs.org) 20 o più recente (con npm) e [Git](https://git-scm.com).
+
+```powershell
+git clone https://github.com/zDarius21/GamesLobby.git
+cd GamesLobby
+npm install
+npm run fetch:piacentine   # obbligatorio: le carte Piacentine non sono nella repository e senza l'app non si compila
+```
+
+Senza file `.env` l'app funziona in **modalità ospite**: tutti i giochi contro il computer, offline. Per l'online
+copia `.env.example` in `.env` e inserisci i dati di Supabase (dettagli in [DEVINFO.md](DEVINFO.md#configurare-supabase)).
+
+Per creare l'APK fa tutto lo script `scripts\build-android.ps1`, che crea `GamesLobby.apk` nella cartella del progetto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1
+```
+
+Altre opzioni (installazione via USB, build da zero, scelta di Java) in [DEVINFO.md](DEVINFO.md#compilare-lapk).
+Per iPhone vedi [IOS.md](IOS.md).
 
 ## Crediti e licenze
 
