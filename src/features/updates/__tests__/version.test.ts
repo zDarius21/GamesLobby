@@ -30,7 +30,7 @@ describe('parseRelease', () => {
       body: ' Novità ',
       assets: [
         { name: 'notes.txt', browser_download_url: 'https://a/notes.txt' },
-        { name: 'GamesLobby.apk', browser_download_url: 'https://a/GamesLobby.apk' },
+        { name: 'GamesLobby.apk', browser_download_url: 'https://a/GamesLobby.apk', size: 48347350 },
       ],
     });
     expect(r).toEqual({
@@ -38,6 +38,7 @@ describe('parseRelease', () => {
       name: 'v9.1',
       pageUrl: 'https://github.com/x/y/releases/tag/v9.1',
       apkUrl: 'https://a/GamesLobby.apk',
+      apkSize: 48347350,
       notes: 'Novità',
     });
   });

@@ -27,6 +27,8 @@ export interface ReleaseInfo {
   pageUrl: string;
   /** Link diretto all'APK, se allegato alla release. */
   apkUrl: string | null;
+  /** Dimensione dell'APK in byte (0 se non nota). */
+  apkSize: number;
   notes: string;
 }
 
@@ -38,7 +40,7 @@ export function parseRelease(json: unknown): ReleaseInfo | null {
     name?: unknown;
     html_url?: unknown;
     body?: unknown;
-    assets?: { name?: unknown; browser_download_url?: unknown }[];
+    assets?: { name?: unknown; browser_download_url?: unknown; size?: unknown }[];
   };
   if (typeof r.tag_name !== 'string' || typeof r.html_url !== 'string' || !parseVersion(r.tag_name)) return null;
   const apk = Array.isArray(r.assets)
@@ -49,6 +51,7 @@ export function parseRelease(json: unknown): ReleaseInfo | null {
     name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : r.tag_name,
     pageUrl: r.html_url,
     apkUrl: typeof apk?.browser_download_url === 'string' ? apk.browser_download_url : null,
+    apkSize: typeof apk?.size === 'number' ? apk.size : 0,
     notes: typeof r.body === 'string' ? r.body.trim() : '',
   };
 }
