@@ -50,7 +50,12 @@ export function KeyButton({
         ]}
       >
         {children ?? (
-          <Text style={{ color: fg, fontWeight: '800', fontSize: fontSize ?? Math.min(20, width * 0.55) }}>{text}</Text>
+          <Text
+            numberOfLines={1}
+            style={{ width, textAlign: 'center', color: fg, fontWeight: '800', fontSize: fontSize ?? Math.min(20, width * 0.55) }}
+          >
+            {text}
+          </Text>
         )}
       </Animated.View>
     </Pressable>

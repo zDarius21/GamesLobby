@@ -25,3 +25,6 @@ assets/cards/piacentine/*.webp
 .vscode/
 supabase/.temp/
 *.log
+
+
+.claude

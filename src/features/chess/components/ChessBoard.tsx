@@ -46,8 +46,12 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
   const [promo, setPromo] = useKeyedState<{ from: number; to: number } | null>(posKey, null);
   const [dragFrom, setDragFrom] = useKeyedState<number | null>(posKey, null);
   const [dragPos] = useState(() => new Animated.ValueXY());
-  const [anim] = useState(() => new Animated.Value(1));
   const skipAnim = useRef(false);
+  // Un valore animato nuovo a ogni mossa. Con un valore unico, su iOS il setValue(0) della mossa
+  // successiva arrivava anche al pezzo mosso prima (il suo legame nativo non era ancora staccato) e
+  // quel pezzo restava disegnato sulla casa di partenza: sembrava che i pezzi non si muovessero.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const anim = useMemo(() => new Animated.Value(lastMove && !skipAnim.current ? 0 : 1), [ply]);
 
   // Coordinate sullo schermo di una casa.
   const xy = (s: number) => {
@@ -73,10 +77,8 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
     if (!lastMove) return;
     if (skipAnim.current) {
       skipAnim.current = false;
-      anim.setValue(1);
       return;
     }
-    anim.setValue(0);
     Animated.timing(anim, { toValue: 1, duration: 180 * animFactor(), useNativeDriver: true }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ply]);
@@ -201,7 +203,8 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
       ];
     }
     pieces.push(
-      <Animated.View key={s} style={{ position: 'absolute', left: x, top: y, width: sq, height: sq, alignItems: 'center', justifyContent: 'center', transform, zIndex: transform ? 2 : 1 }}>
+      // il pezzo animato ha una chiave per mossa: quando smette di esserlo diventa una vista nuova, senza trasformazioni rimaste appese
+      <Animated.View key={transform ? `m${s}:${ply}` : s} style={{ position: 'absolute', left: x, top: y, width: sq, height: sq, alignItems: 'center', justifyContent: 'center', transform, zIndex: transform ? 2 : 1 }}>
         <ChessPiece code={code} size={sq * 0.84} />
       </Animated.View>,
     );
@@ -226,10 +229,14 @@ export function ChessBoard({ board, size, flipped, moves, lastMove, checkSquare,
     <View style={{ width: size, height: size, borderRadius: 6, overflow: 'hidden' }}>
       <View
         {...responder.panHandlers}
+        // Senza collapsable={false} su iOS (Fabric) questa View, che ha solo larghezza e altezza,
+        // viene "appiattita": non esiste come vista nativa, i tocchi finiscono sul genitore e i suoi
+        // gestori non vengono mai chiamati, quindi i pezzi non si muovono.
+        collapsable={false}
         accessibilityLabel="Scacchiera"
         style={{ width: size, height: size }}
       >
-        <View pointerEvents="none" style={{ width: size, height: size }}>
+        <View pointerEvents="none" collapsable={false} style={{ width: size, height: size }}>
           {texture && <Image source={texture} style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }} />}
           {squares}
           {pieces}
