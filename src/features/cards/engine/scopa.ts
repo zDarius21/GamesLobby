@@ -2,6 +2,11 @@
  * Scopa (2 giocatori), Scopone scientifico (4 giocatori a coppie, 10 carte a testa, tavolo vuoto)
  * e Scopa accusa (2 giocatori: l'asso prende tutto e si accusano le coppie di carte basse).
  * Logica pura e immutabile.
+ *
+ * Accusi della Scopa accusa. "Mano" = le 3 carte di una distribuzione, fino alla distribuzione successiva.
+ * Alla distribuzione gli accusi si trovano in automatico e si annunciano (gli altri sanno solo chi accusa); restano
+ * in attesa e diventano validi (+3 ciascuno) solo se chi li ha fa almeno una presa in quella mano. Senza prese
+ * sono persi alla distribuzione successiva o a fine smazzata (gli avanzi della tavola non contano come presa).
  */
 import { mulberry32 } from '@/features/game/engine/rng';
 import { Card, newDeck, rankOf, SUITS, suitOf } from './deck';
@@ -27,6 +32,8 @@ export interface ScopaLastMove extends ScopaMove {
   scopa: boolean;
   /** Presa di tutta la tavola con l'asso (Scopa accusa). */
   aceSweep?: boolean;
+  /** Accusi convalidati da questa presa (Scopa accusa): si scoprono a tutti con il +3. */
+  accusi?: Accuso[];
 }
 
 export interface ScopaHandResult {
@@ -54,10 +61,24 @@ export interface ScopaState {
   captured: Card[][];
   /** Scope fatte nella smazzata, per squadra. */
   scope: number[];
-  /** Punti degli accusi nella smazzata, per squadra. */
+  /** Punti degli accusi CONVALIDATI nella smazzata, per squadra (solo questi contano). */
   accusi: number[];
-  /** Accusi dell'ultima distribuzione (da mostrare). */
+  /**
+   * Accusi convalidati nella mano corrente, con le carte: visibili a tutti. Si azzerano alla distribuzione
+   * successiva. Nella vista online questo campo (letto anche dalle app vecchie) contiene in più i propri accusi in
+   * attesa, mai quelli degli altri.
+   */
   lastAccusi: Accuso[];
+  /**
+   * Accusi annunciati nella mano corrente e in attesa di una presa, con le carte. Nel motore ci sono quelli di tutti;
+   * nella vista online solo i propri. Mancante negli stati salvati prima di questa regola = nessuno.
+   */
+  pendingAccusi?: Accuso[];
+  /**
+   * Per giocatore: ha annunciato accusi ancora in attesa ("<nome> accusa"). È l'unica cosa che si sa degli accusi
+   * in attesa degli altri: niente carte, niente numero. Mancante negli stati vecchi = nessuno.
+   */
+  accusing?: boolean[];
   turn: number;
   dealer: number;
   lastTaker: number | null;
@@ -87,6 +108,8 @@ export function createScopaGame(game: ScopaGame, seed: number): ScopaState {
     scope: [0, 0],
     accusi: [0, 0],
     lastAccusi: [],
+    pendingAccusi: [],
+    accusing: [],
     turn: 0,
     dealer: Math.floor(mulberry32(seed)() * numPlayers),
     lastTaker: null,
@@ -116,7 +139,6 @@ function deal(s: ScopaState): ScopaState {
   for (let k = 0; k < n; k++) hands[(first + k) % n] = deck.slice(k * perHand, (k + 1) * perHand);
   const rest = deck.slice(n * perHand);
   const table = s.game === 'scopone' ? [] : rest.slice(0, 4);
-  const lastAccusi = s.game === 'scopa-accusa' ? findAccusi(hands) : [];
   return {
     ...s,
     hands,
@@ -124,8 +146,8 @@ function deal(s: ScopaState): ScopaState {
     table,
     captured: [[], []],
     scope: [0, 0],
-    accusi: addAccusi([0, 0], lastAccusi),
-    lastAccusi,
+    accusi: [0, 0],
+    ...announceAccusi(s, hands),
     turn: first,
     lastTaker: null,
     lastMove: null,
@@ -161,6 +183,28 @@ function addAccusi(acc: number[] | undefined, list: Accuso[]): number[] {
   const next = (acc ?? [0, 0]).slice();
   for (const a of list) next[scopaTeam(a.player)] += ACCUSO_POINTS;
   return next;
+}
+
+/** Chi ha accusi in attesa, per giocatore. */
+function accusingFrom(pending: Accuso[], numPlayers: number): boolean[] {
+  return Array.from({ length: numPlayers }, (_, p) => pending.some((a) => a.player === p));
+}
+
+/**
+ * Nuova mano: gli accusi delle carte appena distribuite si annunciano e restano in attesa. Quelli in attesa della
+ * mano prima (senza prese) sono persi, e si azzerano gli accusi convalidati da mostrare.
+ */
+function announceAccusi(
+  s: ScopaState,
+  hands: Card[][],
+): Pick<ScopaState, 'pendingAccusi' | 'accusing' | 'lastAccusi'> {
+  const pendingAccusi = s.game === 'scopa-accusa' ? findAccusi(hands) : [];
+  return { pendingAccusi, accusing: accusingFrom(pendingAccusi, s.numPlayers), lastAccusi: [] };
+}
+
+/** Chi ha accusi in attesa (anche negli stati salvati prima di questa regola, dove i campi mancano). */
+export function accusingPlayers(s: ScopaState): boolean[] {
+  return Array.from({ length: s.numPlayers }, (_, p) => !!s.accusing?.[p]);
 }
 
 /**
@@ -226,15 +270,31 @@ export function applyScopaMove(s: ScopaState, player: number, move: ScopaMove): 
     table = [...table, move.card];
   }
 
+  // Scopa accusa: alla prima presa della mano si convalidano tutti gli accusi in attesa di chi prende.
+  const pending = s.pendingAccusi ?? [];
+  const validated = move.take.length ? pending.filter((a) => a.player === player) : [];
+  let accusiFields: Partial<ScopaState> = {};
+  if (validated.length) {
+    const pendingAccusi = pending.filter((a) => a.player !== player);
+    accusiFields = {
+      accusi: addAccusi(s.accusi, validated),
+      lastAccusi: [...(s.lastAccusi ?? []), ...validated],
+      pendingAccusi,
+      accusing: accusingFrom(pendingAccusi, s.numPlayers),
+    };
+  }
+  const moveInfo: ScopaLastMove = { ...move, player, scopa: isScopa, aceSweep, ...(validated.length ? { accusi: validated } : {}) };
+
   let next: ScopaState = {
     ...s,
+    ...accusiFields,
     hands,
     table,
     captured,
     scope,
     lastTaker,
-    lastMove: { ...move, player, scopa: isScopa, aceSweep },
-    lastCapture: move.take.length ? { ...move, player, scopa: isScopa, aceSweep } : s.lastCapture ?? null,
+    lastMove: moveInfo,
+    lastCapture: move.take.length ? moveInfo : s.lastCapture ?? null,
     turn: (player + 1) % s.numPlayers,
   };
 
@@ -245,8 +305,8 @@ export function applyScopaMove(s: ScopaState, player: number, move: ScopaMove): 
       const nh = hands.map(() => [] as Card[]);
       const first = (s.dealer + 1) % s.numPlayers;
       for (let k = 0; k < s.numPlayers; k++) nh[(first + k) % s.numPlayers] = stock.splice(0, 3);
-      const lastAccusi = s.game === 'scopa-accusa' ? findAccusi(nh) : [];
-      next = { ...next, hands: nh, stock, turn: first, lastAccusi, accusi: addAccusi(next.accusi, lastAccusi) };
+      // gli accusi in attesa della mano finita (senza prese) sono persi; si annunciano quelli nuovi
+      next = { ...next, hands: nh, stock, turn: first, ...announceAccusi(next, nh) };
     } else {
       next = endHand(next);
     }
@@ -301,10 +361,21 @@ function endHand(s: ScopaState): ScopaState {
     const t = scopaTeam(s.lastTaker);
     captured = captured.map((c, i) => (i === t ? [...c, ...s.table] : c));
   }
-  const lastHand = scoreHand(captured, s.scope, s.accusi);
+  // contano solo gli accusi convalidati; quelli ancora in attesa (nessuna presa nell'ultima mano) sono persi,
+  // anche se a chi li aveva vanno gli avanzi della tavola
+  const lastHand = scoreHand(captured, s.scope, s.accusi ?? [0, 0]);
   const scores = s.scores.map((v, i) => v + lastHand.points[i]);
   const over = Math.max(...scores) >= s.target && scores[0] !== scores[1];
-  return { ...s, captured, table: [], scores, lastHand, phase: over ? 'gameOver' : 'handOver' };
+  return {
+    ...s,
+    captured,
+    table: [],
+    scores,
+    lastHand,
+    pendingAccusi: [],
+    accusing: accusingFrom([], s.numPlayers),
+    phase: over ? 'gameOver' : 'handOver',
+  };
 }
 
 export function nextScopaHand(s: ScopaState): ScopaState {

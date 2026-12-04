@@ -7,7 +7,7 @@ import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
 import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
-import { Accuso, ACCUSO_POINTS, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
+import { Accuso, ACCUSO_POINTS, accusingPlayers, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
   canAmmontare,
   canSwapSeven,
@@ -843,7 +843,12 @@ export function ScopaTable({
     `${state.captured[t].length} prese${state.scope[t] ? ` · ${state.scope[t]} scop${state.scope[t] === 1 ? 'a' : 'e'}` : ''}${
       state.accusi?.[t] ? ` · accusi ${state.accusi[t]}` : ''
     }`;
-  const accusi = state.lastAccusi ?? [];
+  // Scopa accusa: alla distribuzione si annunciano gli accusi (i miei con le carte, degli altri solo «accusa»)
+  const myPending = (state.pendingAccusi ?? []).filter((a) => a.player === 0);
+  const othersAccusing = accusingPlayers(state)
+    .map((on, p) => (on && p !== 0 ? p : -1))
+    .filter((p) => p > 0);
+  const announcing = (myPending.length > 0 || othersAccusing.length > 0) && Math.max(...state.hands.map((h) => h.length)) === 3;
   const tableW = state.table.length > 8 ? 50 : 58;
   // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
   // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
@@ -864,6 +869,19 @@ export function ScopaTable({
     setScopaToast({ sig: lmSig, who: lm.player === 0 ? 'Tu' : names[lm.player] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lmSig]);
+  // Accusi convalidati da una presa: si scoprono a tutti con il +3 per qualche istante
+  const [validatedShow, setValidatedShow] = useState<{ sig: string; accusi: Accuso[] } | null>(null);
+  useEffect(() => {
+    if (!lm?.accusi?.length || !newMove) return;
+    setValidatedShow({ sig: lmSig, accusi: lm.accusi });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmSig]);
+  useEffect(() => {
+    if (!validatedShow) return;
+    const t = setTimeout(() => setValidatedShow(null), 2600 * animF);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [validatedShow?.sig]);
   // Il tempo dell'avviso dipende solo dall'avviso, non dalle mosse: se la mossa successiva arriva
   // prima che sparisca (es. il computer risponde subito), l'avviso sparisce lo stesso.
   useEffect(() => {
@@ -997,9 +1015,8 @@ export function ScopaTable({
           </View>
 
           <View className="items-center gap-2">
-            {accusi.length > 0 && Math.max(...state.hands.map((h) => h.length)) === 3 && (
-              <AccusiBanner names={names} accusi={accusi} />
-            )}
+            {validatedShow && <AccusiBanner names={names} accusi={validatedShow.accusi} />}
+            {announcing && <AccusiAnnounce names={names} mine={myPending} others={othersAccusing} />}
             {lm && <LastMove names={names} move={lm} />}
             <View className="flex-row items-center gap-3">
               {/* mazzo da cui si distribuiscono le carte (Scopa e Scopa accusa) */}
@@ -1112,7 +1129,39 @@ function LastMove({ names, move }: { names: string[]; move: NonNullable<ScopaSta
   );
 }
 
-/** Accusi della distribuzione appena fatta (Scopa accusa). */
+/**
+ * Accusi annunciati alla distribuzione (Scopa accusa): i miei con le carte, «in attesa di una presa»; degli altri
+ * solo «<nome> accusa», senza carte né numero.
+ */
+function AccusiAnnounce({ names, mine, others }: { names: string[]; mine: Accuso[]; others: number[] }) {
+  return (
+    <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">
+      {mine.length > 0 && (
+        <View className="gap-1">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <AppText className="text-base font-bold text-black">Tu accusi</AppText>
+            {mine.map((a, i) => (
+              <View key={i} className="flex-row gap-0.5">
+                <PlayingCard card={a.cards[0]} width={28} />
+                <PlayingCard card={a.cards[1]} width={28} />
+              </View>
+            ))}
+          </View>
+          <AppText className="text-xs font-semibold text-black/75">
+            in attesa di una presa: +{ACCUSO_POINTS * mine.length} se prendi in questa mano
+          </AppText>
+        </View>
+      )}
+      {others.map((p) => (
+        <AppText key={p} className="text-base font-bold text-black">
+          {names[p]} accusa
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
+/** Accusi convalidati da una presa (Scopa accusa): scoperti a tutti, con il +3. */
 function AccusiBanner({ names, accusi }: { names: string[]; accusi: Accuso[] }) {
   return (
     <View className="gap-1.5 rounded-3xl bg-amber-400/90 px-4 py-2.5">

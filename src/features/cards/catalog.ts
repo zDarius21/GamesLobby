@@ -143,7 +143,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
     rules: [
       {
         title: 'Accusi',
-        body: "Ogni volta che si ricevono le carte si accusano le coppie: due assi, due due, due tre, oppure asso-due, asso-tre o due-tre dello stesso seme. Ogni accuso vale 3 punti e sono cumulabili nella stessa mano (es. asso, due e tre di denari = 3 accusi = 9 punti). Gli accusi sono dichiarati in automatico.",
+        body: "Ogni volta che si ricevono le 3 carte si accusano in automatico le coppie: due assi, due due, due tre, oppure asso-due, asso-tre o due-tre dello stesso seme. Ogni accuso vale 3 punti e sono cumulabili (es. asso, due e tre di denari = 3 accusi = 9 punti). L'avversario sa solo che accusi, non quali carte. I punti però valgono solo se fai almeno una presa prima della distribuzione successiva (va bene qualsiasi presa, anche con l'asso che piglia tutto): allora gli accusi si scoprono a tutti e contano. Se non prendi, sono persi. Nell'ultima mano le carte rimaste in tavola che ricevi a fine smazzata non contano come presa.",
       },
       {
         title: "L'asso piglia tutto",
@@ -151,7 +151,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'Il resto',
-        body: '3 carte a testa e 4 in tavola, prese per valore o per somma come nella Scopa. A fine smazzata: carte, denari, settebello, primiera e scope, più gli accusi. Vince chi arriva a 21.',
+        body: '3 carte a testa e 4 in tavola, prese per valore o per somma come nella Scopa. A fine smazzata: carte, denari, settebello, primiera e scope, più gli accusi convalidati. Vince chi arriva a 21.',
       },
     ],
   },
