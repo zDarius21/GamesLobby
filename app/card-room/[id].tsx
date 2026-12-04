@@ -36,6 +36,7 @@ import { Avatar } from '@/ui/Avatar';
 import { JoinPulse } from '@/ui/JoinPulse';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { animFactor } from '@/ui/animationSpeed';
 
 export default function CardRoomScreen() {
@@ -251,6 +252,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
             ))}
         </View>
       )}
+      <ShareToChat kind="card" roomId={room.id} game={room.game} isHost={isHost} />
     </Screen>
   );
 }

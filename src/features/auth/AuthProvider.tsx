@@ -3,6 +3,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import type { ProfileRow } from '@/lib/database.types';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { unregisterPush } from '@/features/notifications/push';
+import { clearKeyCache, forgetDevice } from '@/features/messages/crypto';
 import { fetchProfile } from './profileApi';
 
 interface AuthCtx {
@@ -66,6 +67,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         // prima di uscire: questo telefono non deve più ricevere le notifiche dell'account
         await unregisterPush();
+        // chat cifrata: via il dispositivo dal server e la chiave dal telefono; mai più di 3 secondi, errori ignorati
+        try {
+          const userId = session?.user.id;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          if (userId) {
+            await Promise.race([
+              forgetDevice(userId),
+              new Promise<void>((resolve) => {
+                timer = setTimeout(resolve, 3000);
+              }),
+            ]);
+          }
+          clearTimeout(timer);
+          clearKeyCache();
+        } catch {
+          // il logout continua comunque
+        }
         await supabase?.auth.signOut();
         setProfile(null);
       },
