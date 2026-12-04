@@ -19,6 +19,7 @@ import {
 } from './api';
 import { decryptGroupName, decryptText, getConversationKey, invalidateConversationKeys } from './crypto';
 import { previewText, systemText, totalUnread } from './format';
+import { usePendingShare } from './invites/pendingShare';
 
 /** Messaggi per pagina (get_messages). */
 export const PAGE_SIZE = 50;
@@ -215,6 +216,8 @@ export const useChat = create<ChatState>((set, get) => {
     setUser: (userId) => {
       if (get().userId === userId) return;
       refreshing = null;
+      // l'invito a giocare in sospeso era dell'utente di prima
+      usePendingShare.getState().clear();
       set({
         userId,
         list: null,

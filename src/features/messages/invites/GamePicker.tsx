@@ -38,7 +38,7 @@ export function GamePicker({
   const insets = useSafeAreaInsets();
 
   const choose = (g: ShareableGame) => {
-    usePendingShare.getState().set(conversationId, conversationName);
+    usePendingShare.getState().set(conversationId, conversationName, g.kind, g.id);
     onClose();
     router.push(g.online);
   };

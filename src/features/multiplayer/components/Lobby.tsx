@@ -130,7 +130,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
           )}
         </View>
       )}
-      {players.length < MAX_PLAYERS && <ShareToChat kind="sudoku" roomId={room.id} />}
+      {players.length < MAX_PLAYERS && <ShareToChat kind="sudoku" roomId={room.id} game="sudoku" isHost={isHost} />}
 
       <View className="gap-2 pt-2">
         {isHost ? (

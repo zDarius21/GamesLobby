@@ -288,7 +288,8 @@ src/features/messages/
     api.ts             send_game_invite e i suoi messaggi d'errore
     games.ts           giochi condivisibili (icona, colore, scheda Online), stanza per tipo, testo dell'invito
     join.ts            funzione d'ingresso col codice e mapper degli errori per tipo
-    pendingShare.ts    invito in sospeso (solo in memoria, 10 minuti)
+    pendingShare.ts    invito in sospeso (solo in memoria, 10 minuti, legato al gioco)
+    shareList.ts       elenco corto delle chat di ShareToChat
     GamePicker.tsx     foglio dal basso con i giochi, aperto dal tasto «Gioca» della conversazione
     ShareToChat.tsx    sezione «Invita in una chat» delle sale d'attesa
 app/(home)/chat.tsx          scheda Chat
@@ -392,13 +393,19 @@ Gli inviti non sono cifrati (il server deve controllare che chi invita sia nella
 
 1. Nella conversazione il tasto «Gioca» (a destra nell'intestazione) apre `GamePicker`: Sudoku, i quattro giochi del
    giorno, Scacchi e tutti i giochi di `CARD_GAMES`, con icona e colore della lobby. Un tocco salva l'invito in
-   sospeso `{ conversationId, conversationName, setAt }` e apre la scheda Online del gioco.
-2. L'utente crea la stanza come sempre. Nella sala d'attesa `ShareToChat`, al montaggio, prende l'invito in sospeso
-   (se ha meno di 10 minuti; lo cancella comunque, così parte una volta sola), chiama `send_game_invite` e mostra in
-   cima «Invito inviato in <nome chat>», oppure il motivo per cui non è partito.
-3. `ShareToChat` elenca anche le chat (prima i gruppi, poi le 1 a 1, con i nomi già decifrati dallo store) con un
-   tasto «Invia» → «Inviato». Sta subito dopo la sezione «Invita amici» («Invita un amico» negli scacchi), alle stesse
-   condizioni (scacchi: solo chi ha creato la partita). Non compare senza utente, senza la migrazione o senza chat.
+   sospeso `{ conversationId, conversationName, kind, game, setAt }` (`game`: id del gioco di carte, `chess`,
+   `sudoku` o id del gioco del giorno) e apre la scheda Online del gioco.
+2. L'utente crea la stanza come sempre. Nella sala d'attesa `ShareToChat` (props `kind`, `roomId`, `game`, `isHost`)
+   manda l'invito in sospeso solo se ha meno di 10 minuti, `kind` e `game` sono quelli della sala d'attesa e l'utente
+   ha creato la stanza: solo allora lo consuma (parte una volta sola), chiama `send_game_invite` e mostra in cima
+   «Invito inviato in <nome chat>», oppure il motivo per cui non è partito. Altrimenti l'invito resta in sospeso
+   finché non scade (entrare nella stanza di un altro o in un altro gioco non lo manda). Si cancella anche al cambio
+   di account o all'uscita (`setUser` dello store della chat).
+3. `ShareToChat` elenca anche le chat con un tasto «Invia» → «Inviato»: le 5 più recenti, prima i gruppi e poi le
+   1 a 1 (nomi già decifrati dallo store), e sotto «Mostra tutte (N)» per l'elenco completo. Sta subito dopo la
+   sezione «Invita amici» («Invita un amico» negli scacchi). Si vede a tutti nella sala d'attesa delle carte, solo a
+   chi ha creato la partita negli scacchi, finché c'è posto nel Sudoku e nei giochi del giorno. Non compare senza
+   utente, senza la migrazione o senza chat.
 4. Il messaggio d'invito mostra icona e colore del gioco, «@luca ti invita a Briscola» (mio: «Hai invitato a
    Briscola») e «Codice ABC234». Sugli inviti degli altri «Entra» entra col codice (`join_card_room`,
    `join_chess_game`, `join_puzzle_room`, `join_room`) e apre la stanza; gli errori vanno in un Alert con i messaggi

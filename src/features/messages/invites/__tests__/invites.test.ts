@@ -12,10 +12,20 @@ import { joinPuzzleRoom, puzzleErrorMessage } from '@/features/puzzle/online';
 import { inviteErrorText } from '../api';
 import { inviteLook, inviteText, onlineHref, PUZZLE_LOOK, roomHref, SHAREABLE_GAMES } from '../games';
 import { JOINERS } from '../join';
-import { isPendingValid, PENDING_SHARE_TTL_MS, usePendingShare } from '../pendingShare';
+import { isPendingValid, matchesPending, PENDING_SHARE_TTL_MS, PendingShare, usePendingShare } from '../pendingShare';
+import { SHARE_SHORT_LIST, shareRows } from '../shareList';
 
 describe('invito in sospeso', () => {
-  const p = { conversationId: 'c1', conversationName: 'Amici del giovedì', setAt: 1_000_000 };
+  const p: PendingShare = {
+    conversationId: 'c1',
+    conversationName: 'Amici del giovedì',
+    kind: 'card',
+    game: 'briscola',
+    setAt: 1_000_000,
+  };
+  const briscolaHost = { kind: 'card' as const, game: 'briscola', isHost: true };
+
+  beforeEach(() => usePendingShare.getState().clear());
 
   it('vale 10 minuti', () => {
     expect(PENDING_SHARE_TTL_MS).toBe(600_000);
@@ -30,15 +40,74 @@ describe('invito in sospeso', () => {
     expect(isPendingValid(p, p.setAt - 1)).toBe(false);
   });
 
-  it('take lo restituisce una volta sola, e scaduto lo cancella senza restituirlo', () => {
-    const s = usePendingShare.getState();
-    s.set('c1', '@luca');
-    expect(s.take()).toMatchObject({ conversationId: 'c1', conversationName: '@luca' });
-    expect(usePendingShare.getState().take()).toBeNull();
+  it('parte solo con lo stesso gioco e se si è creata la stanza', () => {
+    const now = p.setAt + 1000;
+    expect(matchesPending(p, briscolaHost, now)).toBe(true);
+    expect(matchesPending(p, { ...briscolaHost, game: 'scopa' }, now)).toBe(false);
+    expect(matchesPending(p, { kind: 'chess', game: 'chess', isHost: true }, now)).toBe(false);
+    expect(matchesPending(p, { ...briscolaHost, isHost: false }, now)).toBe(false);
+    expect(matchesPending(p, briscolaHost, p.setAt + 600_001)).toBe(false);
+  });
 
-    usePendingShare.setState({ pending: { ...p, setAt: Date.now() - PENDING_SHARE_TTL_MS - 1 } });
-    expect(usePendingShare.getState().take()).toBeNull();
+  it('invio automatico: sì con il gioco giusto e da host, una volta sola', () => {
+    usePendingShare.getState().set('c1', '@luca', 'card', 'briscola');
+    expect(usePendingShare.getState().takeFor(briscolaHost)).toMatchObject({
+      conversationId: 'c1',
+      conversationName: '@luca',
+      kind: 'card',
+      game: 'briscola',
+    });
     expect(usePendingShare.getState().pending).toBeNull();
+    expect(usePendingShare.getState().takeFor(briscolaHost)).toBeNull();
+  });
+
+  it('con un altro gioco o senza essere host non parte e l\'invito resta in sospeso', () => {
+    usePendingShare.getState().set('c1', '@luca', 'card', 'briscola');
+    expect(usePendingShare.getState().takeFor({ kind: 'card', game: 'scopa', isHost: true })).toBeNull();
+    expect(usePendingShare.getState().takeFor({ kind: 'puzzle', game: 'words', isHost: true })).toBeNull();
+    expect(usePendingShare.getState().takeFor({ ...briscolaHost, isHost: false })).toBeNull();
+    expect(usePendingShare.getState().pending).toMatchObject({ conversationId: 'c1', game: 'briscola' });
+    // poi si crea la stanza giusta: parte
+    expect(usePendingShare.getState().takeFor(briscolaHost)).not.toBeNull();
+  });
+
+  it('rimasto in sospeso, scade: dopo 10 minuti non parte più e si cancella', () => {
+    usePendingShare.setState({ pending: { ...p, setAt: Date.now() - PENDING_SHARE_TTL_MS - 1 } });
+    expect(usePendingShare.getState().takeFor(briscolaHost)).toBeNull();
+    expect(usePendingShare.getState().pending).toBeNull();
+  });
+});
+
+describe('elenco corto delle chat', () => {
+  const chat = (id: string, kind: 'direct' | 'group') => ({ id, kind });
+  // dalla più recente
+  const list = [
+    chat('d1', 'direct'),
+    chat('g1', 'group'),
+    chat('d2', 'direct'),
+    chat('d3', 'direct'),
+    chat('g2', 'group'),
+    chat('d4', 'direct'),
+    chat('g3', 'group'),
+  ];
+
+  it('5 righe: le più recenti, prima i gruppi; poi «Mostra tutte (7)»', () => {
+    const r = shareRows(list, false);
+    expect(SHARE_SHORT_LIST).toBe(5);
+    expect(r.rows.map((c) => c.id)).toEqual(['g1', 'g2', 'd1', 'd2', 'd3']);
+    expect(r.hasMore).toBe(true);
+    expect(r.total).toBe(7);
+  });
+
+  it('«Mostra tutte»: tutte, prima i gruppi', () => {
+    const r = shareRows(list, true);
+    expect(r.rows.map((c) => c.id)).toEqual(['g1', 'g2', 'g3', 'd1', 'd2', 'd3', 'd4']);
+    expect(r.hasMore).toBe(false);
+  });
+
+  it('con 5 chat o meno non serve «Mostra tutte»', () => {
+    expect(shareRows(list.slice(0, 5), false).hasMore).toBe(false);
+    expect(shareRows([], false)).toEqual({ rows: [], total: 0, hasMore: false });
   });
 });
 

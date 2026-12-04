@@ -1,7 +1,8 @@
 /**
  * Sezione «Invita in una chat» delle sale d'attesa: le chat dell'utente (prima i gruppi, poi le 1 a 1) con un tasto
- * «Invia» che manda l'invito alla stanza. Se c'è un invito in sospeso (dal tasto «Gioca» di una chat) parte da solo
- * al montaggio. Non si mostra senza utente, senza la migrazione sul server o senza chat.
+ * «Invia» che manda l'invito alla stanza; si vedono le 5 più recenti, le altre con «Mostra tutte (N)». Se c'è un
+ * invito in sospeso (dal tasto «Gioca» di una chat) per questo gioco e l'utente ha creato la stanza, parte da solo.
+ * Non si mostra senza utente, senza la migrazione sul server o senza chat.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
@@ -15,11 +16,24 @@ import { useChat } from '../store';
 import { inviteErrorText, sendGameInvite } from './api';
 import type { InviteKind } from './games';
 import { usePendingShare } from './pendingShare';
+import { shareRows } from './shareList';
 import { isChatMissingOnServer } from '../api';
 
 type Notice = { ok: boolean; text: string };
 
-export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string }) {
+export function ShareToChat({
+  kind,
+  roomId,
+  game,
+  isHost,
+}: {
+  kind: InviteKind;
+  roomId: string;
+  /** Id del gioco della stanza: gioco di carte, 'chess', 'sudoku' o gioco del giorno. */
+  game: string;
+  /** L'utente ha creato la stanza: solo allora parte l'invito in sospeso. */
+  isHost: boolean;
+}) {
   const { user, configured } = useAuth();
   const { colors } = useTheme();
   const list = useChat((s) => s.list);
@@ -29,6 +43,7 @@ export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Notice | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const signedIn = configured && !!user;
 
@@ -37,10 +52,11 @@ export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string
     if (signedIn && useChat.getState().list === null) void useChat.getState().refresh();
   }, [signedIn]);
 
-  // invito in sospeso dal tasto «Gioca» di una chat: si manda da solo, una volta
+  // invito in sospeso dal tasto «Gioca» di una chat: si manda da solo, una volta, solo se è per questo gioco e
+  // l'utente ha creato la stanza (altrimenti resta in sospeso finché non scade)
   useEffect(() => {
     if (!signedIn) return;
-    const p = usePendingShare.getState().take();
+    const p = usePendingShare.getState().takeFor({ kind, game, isHost });
     if (!p) return;
     // niente controllo "ancora montato": con lo StrictMode l'effetto riparte, ma l'invito è già stato preso
     // e lo stato del componente resta lo stesso
@@ -55,7 +71,7 @@ export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string
         else setNotice({ ok: false, text: `Invito non inviato in ${p.conversationName}: ${inviteErrorText(e)}` });
       })
       .finally(() => setBusy((b) => withoutId(b, p.conversationId)));
-  }, [signedIn, kind, roomId]);
+  }, [signedIn, kind, game, isHost, roomId]);
 
   const send = async (conversationId: string) => {
     if (busy.has(conversationId) || sent.has(conversationId)) return;
@@ -78,8 +94,8 @@ export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string
 
   if (!signedIn || serverMissing || hidden || !list || list.length === 0) return null;
 
-  // prima i gruppi, poi le 1 a 1, ognuno nell'ordine della lista (le più recenti prima)
-  const chats = [...list.filter((c) => c.kind === 'group'), ...list.filter((c) => c.kind === 'direct')];
+  // le 5 più recenti (o tutte), prima i gruppi e poi le 1 a 1
+  const { rows: chats, total, hasMore } = shareRows(list, showAll);
 
   return (
     <View className="mt-4 gap-2">
@@ -139,6 +155,17 @@ export function ShareToChat({ kind, roomId }: { kind: InviteKind; roomId: string
           </View>
         );
       })}
+      {hasMore && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Mostra tutte le chat (${total})`}
+          onPress={() => setShowAll(true)}
+          className="min-h-11 flex-row items-center justify-center gap-1 rounded-xl active:opacity-60"
+        >
+          <AppText className="font-semibold text-indigo-600 dark:text-sky-400">Mostra tutte ({total})</AppText>
+          <Ionicons name="chevron-down" size={16} color={colors.accent} />
+        </Pressable>
+      )}
     </View>
   );
 }

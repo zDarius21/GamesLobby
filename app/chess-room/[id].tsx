@@ -175,7 +175,7 @@ function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId
           ))}
         </View>
       )}
-      {isHost && friends.length > 0 && <ShareToChat kind="chess" roomId={game.id} />}
+      {isHost && <ShareToChat kind="chess" roomId={game.id} game="chess" isHost={isHost} />}
     </Screen>
   );
 }

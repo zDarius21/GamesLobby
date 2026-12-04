@@ -138,7 +138,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
           )}
         </View>
       )}
-      {players.length < PUZZLE_MAX_PLAYERS && <ShareToChat kind="puzzle" roomId={room.id} />}
+      {players.length < PUZZLE_MAX_PLAYERS && <ShareToChat kind="puzzle" roomId={room.id} game={room.game} isHost={isHost} />}
 
       <View className="gap-2 pt-2">
         {isHost ? (

@@ -52,6 +52,7 @@ jest.mock('../crypto', () => ({
   invalidateConversationKeys: jest.fn(),
 }));
 
+import { usePendingShare } from '../invites/pendingShare';
 import { useChat, useChatSync } from '../store';
 
 const nothingCalled = () => {
@@ -109,5 +110,21 @@ describe('chat senza server o senza utente', () => {
     await useChat.getState().refresh();
     expect(mockRpc).toHaveBeenCalledWith('list_conversations');
     expect(mockAddEventListener).toHaveBeenCalled();
+  });
+});
+
+describe('cambio di account', () => {
+  it("l'invito a giocare in sospeso si cancella quando cambia l'utente o si esce", () => {
+    const s = useChat.getState();
+    s.setUser('u1');
+    usePendingShare.getState().set('c1', '@luca', 'card', 'briscola');
+    s.setUser('u1'); // stesso utente: resta
+    expect(usePendingShare.getState().pending).not.toBeNull();
+    s.setUser('u2'); // altro account
+    expect(usePendingShare.getState().pending).toBeNull();
+
+    usePendingShare.getState().set('c1', '@luca', 'card', 'briscola');
+    useChat.getState().setUser(null); // uscita dall'account
+    expect(usePendingShare.getState().pending).toBeNull();
   });
 });

@@ -252,7 +252,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
             ))}
         </View>
       )}
-      {friends.length > 0 && <ShareToChat kind="card" roomId={room.id} />}
+      <ShareToChat kind="card" roomId={room.id} game={room.game} isHost={isHost} />
     </Screen>
   );
 }
