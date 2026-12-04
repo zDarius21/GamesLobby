@@ -196,6 +196,7 @@ Su Windows, con Android Studio installato (Android SDK; l'NDK indicato nello scr
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1           # crea GamesLobby.apk
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Install  # e lo installa via USB
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -Clean    # rigenera tutto da zero
+powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -NoCcache # senza cache del compilatore
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
 ```
 
@@ -207,6 +208,10 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:
   rigenera da zero solo se cambiano pacchetti, `app.json` (la versione no), `app.config.js`, `plugins/`,
   `google-services.json`, `.env` o le icone; altrimenti si ricompila solo ciò che è cambiato. Con `-Clean` si
   rifà tutto da zero (utile se una build dà errori strani).
+- **Cache del compilatore**: se `ccache` è installato (`winget install Ccache.Ccache`, oppure quello che arriva
+  con Strawberry Perl) lo script lo usa per il codice C/C++. Serve soprattutto quando il progetto Android si
+  rigenera: il codice nativo già compilato si riprende dalla cache (`%LOCALAPPDATA%\ccache`, max 5 GB) invece
+  di ricompilarlo. A fine build lo script stampa quante compilazioni sono state riprese; `-NoCcache` la spegne.
 - In alternativa, nel cloud: `eas build -p android --profile preview`.
 
 **Aggiornamenti dall'app**: l'avviso nella lobby legge l'ultima release di GitHub

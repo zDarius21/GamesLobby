@@ -9,16 +9,20 @@
   pacchetti (package.json, package-lock.json), app.json (tranne la versione), app.config.js, plugins\,
   google-services.json, .env o le icone. Altrimenti si ricompilano solo il JavaScript e le parti cambiate.
   Gradle resta acceso in sottofondo (daemon) e riusa la sua cache.
+  Se ccache è installato fa da cache del compilatore C/C++: quando il progetto Android si rigenera, il codice
+  nativo già compilato in una build precedente non si ricompila (la cache sta in %LOCALAPPDATA%\ccache).
 
   Uso (PowerShell, dalla cartella del progetto):
     powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1
   Opzioni:
     -Install    installa l'APK sul telefono collegato via USB (debug USB attivo)
     -Clean      rigenera tutto da zero (se una build dà errori strani)
+    -NoCcache   non usa la cache del compilatore (se sospetti che dia problemi; meglio insieme a -Clean)
 #>
 param(
   [switch]$Install,
   [switch]$Clean,
+  [switch]$NoCcache,
   [string]$BuildDir = "C:\sp",
   # Vuoto = lo cerca da solo (Java di Android Studio, poi JAVA_HOME, poi C:\Program Files\Java)
   [string]$JavaHome = "",
@@ -84,6 +88,19 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:ANDROID_NDK_VERSION = $NdkVersion
 $env:NODE_ENV = "production"
 
+# Cache del compilatore C/C++: CMake (dalla 3.17) legge il "launcher" da queste variabili quando configura
+# le parti native, quindi vale per l'app e per tutti i moduli senza toccare i loro build.gradle.
+$ccache = if ($NoCcache) { $null } else { (Get-Command ccache -ErrorAction SilentlyContinue).Source }
+if ($ccache) {
+  $env:CMAKE_C_COMPILER_LAUNCHER = $ccache
+  $env:CMAKE_CXX_COMPILER_LAUNCHER = $ccache
+  & $ccache --zero-stats | Out-Null
+  Write-Host "Cache del compilatore: $ccache" -ForegroundColor DarkGray
+} else {
+  Remove-Item Env:CMAKE_C_COMPILER_LAUNCHER, Env:CMAKE_CXX_COMPILER_LAUNCHER -ErrorAction SilentlyContinue
+  if (-not $NoCcache) { Write-Host "ccache non trovato: compilo senza cache del compilatore (winget install Ccache.Ccache)" -ForegroundColor DarkGray }
+}
+
 Push-Location $BuildDir
 try {
   if ($full) {
@@ -120,6 +137,12 @@ $apk = Join-Path $src "GamesLobby.apk"
 Copy-Item "$BuildDir\android\app\build\outputs\apk\release\app-release.apk" $apk -Force
 $minutes = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
 Write-Host "4/4 APK pronto in $minutes minuti: $apk" -ForegroundColor Green
+if ($ccache) {
+  # quante compilazioni C/C++ di questa build sono state prese dalla cache
+  & $ccache --show-stats | Select-String -Pattern "^\s*(Hits|Misses):" | Select-Object -First 2 | ForEach-Object {
+    Write-Host "  ccache $($_.Line.Trim())" -ForegroundColor DarkGray
+  }
+}
 
 if ($Install) {
   adb install -r $apk
