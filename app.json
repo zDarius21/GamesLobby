@@ -2,7 +2,7 @@
   "expo": {
     "name": "GamesLobby",
     "slug": "sudoku-plus",
-    "version": "9.1.0",
+    "version": "10.0.0",
     "scheme": "gameslobby",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -19,8 +19,8 @@
       "package": "com.gameslobby.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#5b45e9",
-        "monochromeImage": "./assets/notification-icon.png"
+        "backgroundColor": "#1a1a1a",
+        "monochromeImage": "./assets/monochrome-icon.png"
       }
     },
     "plugins": [
@@ -41,7 +41,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#5b45e9"
+          "color": "#facb15"
         }
       ],
       [
@@ -56,10 +56,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#1a1a1a",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#000000"
+            "backgroundColor": "#1a1a1a"
           }
         }
       ]
