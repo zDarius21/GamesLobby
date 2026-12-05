@@ -12,6 +12,8 @@ import {
   searchUsers,
   sendFriendRequest,
 } from '@/features/multiplayer/api';
+import { openDirectChat } from '@/features/messages/actions';
+import { chatErrorText } from '@/features/messages/api';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { supabase, uniqueTopic } from '@/lib/supabase';
@@ -243,6 +245,20 @@ export function FriendsView({ title, edges = ['bottom', 'left', 'right'] }: { ti
             ) : (
               friends.map((f) => (
                 <Row key={f.id} name={f.username} avatar={f.avatar_url} online={onlineUsers.has(f.user_id)}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Scrivi a @${f.username}`}
+                    hitSlop={8}
+                    onPress={() => {
+                      if (!user) return;
+                      openDirectChat(user.id, f.user_id)
+                        .then((id) => router.push({ pathname: '/chat/[id]', params: { id } }))
+                        .catch((e) => Alert.alert('Impossibile aprire la chat', chatErrorText(e)));
+                    }}
+                    className="p-2"
+                  >
+                    <Ionicons name="chatbubble-outline" size={20} color={colors.muted} />
+                  </Pressable>
                   <Pressable accessibilityLabel={`Rimuovi @${f.username}`} hitSlop={8} onPress={() => confirmRemove(f)} className="p-2">
                     <Ionicons name="person-remove-outline" size={20} color={colors.muted} />
                   </Pressable>
