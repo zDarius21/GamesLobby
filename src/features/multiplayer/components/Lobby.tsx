@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
+import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card } from '@/ui/components';
 import { JoinPulse } from '@/ui/JoinPulse';
@@ -134,6 +135,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
           )}
         </View>
       )}
+      {players.length < MAX_PLAYERS && <ShareToChat kind="sudoku" roomId={room.id} game="sudoku" isHost={isHost} />}
 
       <View className="gap-2 pt-2">
         {isHost ? (
