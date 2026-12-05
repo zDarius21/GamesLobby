@@ -18,7 +18,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 export const CHAT_TEXT_MAX = 1000;
 /** Massimo di caratteri (code point, dopo trim) del nome di un gruppo. */
 export const GROUP_NAME_MAX = 40;
-/** Lunghezze massime accettate dal server (migrazione 20261211000001_chat.sql). */
+/** Lunghezze massime accettate dal server (migrazione 20261212000001_chat.sql). */
 export const SERVER_CIPHERTEXT_MAX = 6000;
 export const SERVER_NAME_CIPHERTEXT_MAX = 400;
 export const SERVER_WRAPPED_KEY_MAX = 200;

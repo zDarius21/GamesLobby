@@ -53,13 +53,16 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 
 ## Cosa c'è dentro
 
-- **Lobby e amici**: menu in basso *Giochi · Amici*; si cercano gli amici per username e si mandano le richieste.
+- **Lobby e amici**: menu in basso *Giochi · Chat · Amici*; si cercano gli amici per username e si mandano le richieste.
   Ogni gioco ha lo stesso menu: *Gioca · Online · Statistiche · Regole*.
 - **Contro il computer**, a 3 livelli (Facile, Medio, Difficile) in ogni gioco. Il Difficile ragiona davvero
   (immagina le carte che non vede, calcola le probabilità nel poker), ma resta battibile.
 - **Online con gli amici**: stanze con codice, inviti, scelta dei posti e del compagno; i posti liberi li prende il
   computer, e anche chi abbandona viene sostituito dal computer. Chat con frasi pronte, *Rigioca* a fine partita e
   notifiche push per inviti e richieste di amicizia.
+- **Chat**: chat 1 a 1 con gli amici e chat di gruppo, cifrate end-to-end (il server non legge i messaggi né i nomi
+  dei gruppi). Dal gruppo si invita a giocare a una stanza e gli altri entrano con *Entra*; notifiche per i nuovi
+  messaggi. Le chiavi restano solo sul telefono: reinstallando l'app i messaggi vecchi non si possono più leggere.
 - **Giochi del giorno**: una sfida al giorno uguale per tutti, allenamento senza limiti, serie e risultato da
   condividere; online, sfide da 2 a 4 amici in 5 round.
 - **Tavolo animato a schermo intero**: carte lanciate, pescate e raccolte, tavoli dedicati per poker e Blackjack,

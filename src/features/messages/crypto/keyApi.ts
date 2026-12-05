@@ -1,5 +1,5 @@
 /**
- * RPC delle chiavi della chat cifrata (migrazione 20261211000001_chat.sql). Gli errori arrivano come Error con
+ * RPC delle chiavi della chat cifrata (migrazione 20261212000001_chat.sql). Gli errori arrivano come Error con
  * il codice del server nel messaggio (es. "key_already_set"), come le altre chiamate di `rpc`.
  */
 import { rpc } from '@/features/multiplayer/api';

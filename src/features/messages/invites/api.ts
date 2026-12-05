@@ -20,7 +20,7 @@ const INVITE_ERRORS: Record<string, string> = {
 
 /** Messaggio in italiano per gli errori di send_game_invite. */
 export function inviteErrorText(e: unknown): string {
-  if (isChatMissingOnServer(e)) return 'Per gli inviti in chat serve l’aggiornamento del server (migrazione 20261211000001_chat.sql)';
+  if (isChatMissingOnServer(e)) return 'Per gli inviti in chat serve l’aggiornamento del server (migrazione 20261212000001_chat.sql)';
   const msg = e instanceof Error ? e.message : String(e);
   for (const k of Object.keys(INVITE_ERRORS)) if (msg.includes(k)) return INVITE_ERRORS[k];
   return chatErrorText(e);

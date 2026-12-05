@@ -167,6 +167,6 @@ describe('aspetto e testo dell\'invito', () => {
     expect(inviteErrorText(new Error('chat_too_fast'))).toMatch(/aspetta/);
     expect(inviteErrorText(new Error('not_member'))).toBe('Non fai più parte di questa chat');
     expect(inviteErrorText(new Error('not_friends'))).toMatch(/amici/);
-    expect(inviteErrorText(new Error('Could not find the function public.send_game_invite'))).toMatch(/20261211000001_chat\.sql/);
+    expect(inviteErrorText(new Error('Could not find the function public.send_game_invite'))).toMatch(/20261212000001_chat\.sql/);
   });
 });

@@ -59,7 +59,7 @@ export default function ChatTab() {
         <Card className="mt-4 gap-3">
           <Ionicons name="cloud-offline-outline" size={36} color={colors.muted} />
           <AppText variant="muted">
-            Per la chat serve l&apos;aggiornamento del server (migrazione 20261211000001_chat.sql)
+            Per la chat serve l&apos;aggiornamento del server (migrazione 20261212000001_chat.sql)
           </AppText>
         </Card>
       </SafeAreaView>

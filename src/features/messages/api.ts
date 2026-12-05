@@ -1,5 +1,5 @@
 /**
- * Chat private e di gruppo (migrazione 20261211000001_chat.sql, contratto in docs/chat-e2e.md): chiamate al server,
+ * Chat private e di gruppo (migrazione 20261212000001_chat.sql, contratto in docs/chat-e2e.md): chiamate al server,
  * tipi delle righe e messaggi d'errore. Le chiavi e la cifratura sono nel modulo ./crypto.
  */
 import { rpc } from '@/features/multiplayer/api';
@@ -155,7 +155,7 @@ export function chatErrorText(e: unknown): string {
   // codice esatto prima, poi contenuto (alcuni errori arrivano con altro testo intorno)
   if (ERRORS[msg]) return ERRORS[msg];
   for (const k of Object.keys(ERRORS)) if (msg.includes(k)) return ERRORS[k];
-  if (isChatMissingOnServer(e)) return 'Per la chat serve l’aggiornamento del server (migrazione 20261211000001_chat.sql)';
+  if (isChatMissingOnServer(e)) return 'Per la chat serve l’aggiornamento del server (migrazione 20261212000001_chat.sql)';
   if (/network|fetch/i.test(msg)) return 'Connessione assente. Riprova.';
   return 'Qualcosa è andato storto. Riprova.';
 }

@@ -105,7 +105,7 @@ Un messaggio che non si decifra (chiave mancante, dati alterati) si mostra come
 
 ## Database
 
-Migrazione: `supabase/migrations/20261211000001_chat.sql`. Stile delle migrazioni esistenti
+Migrazione: `supabase/migrations/20261212000001_chat.sql`. Stile delle migrazioni esistenti
 (vedi `20261207000001_room_chat.sql`): funzioni `security definer set search_path = ''`, nomi completi
 (`public.…`), errori con `raise exception '<codice>'`, nessuna scrittura diretta dai client (solo RPC).
 
@@ -427,7 +427,7 @@ La chat è una funzione **in più**: tutto quello che c'è oggi deve funzionare 
   sezione in fondo a una sala d'attesa, una riga di import). Niente rifacimenti, rinomine, spostamenti o cambi di
   comportamento di schermate, store, inviti, notifiche, aggiornamenti o giochi.
 - **Senza la migrazione nuova sul server** (o con un server vecchio) l'app deve funzionare come oggi: la scheda Chat
-  mostra «Per la chat serve l'aggiornamento del server (migrazione 20261211000001_chat.sql)» e nient'altro si rompe.
+  mostra «Per la chat serve l'aggiornamento del server (migrazione 20261212000001_chat.sql)» e nient'altro si rompe.
   Gli errori delle RPC nuove non devono mai finire in popup all'avvio o in altre schermate.
 - **Modalità ospite** (senza `.env`) e utenti non collegati: la scheda Chat mostra il riquadro «Accedi», come fa
   Amici; nessuna chiamata a SecureStore o al server.

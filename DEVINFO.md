@@ -30,6 +30,40 @@ le soluzioni dei 5 round le sceglie il server, che controlla ogni tentativo e ca
 arrivano solo i progressi (colori delle lettere, vicinanza), mai le risposte; la parola da indovinare resta sul server
 finché il round non è finito.
 
+## Come funziona la chat
+
+Le chat private e di gruppo sono **cifrate end-to-end**: testo dei messaggi e nome dei gruppi si cifrano e decifrano
+solo sui telefoni. La specifica completa (formati, tabelle, funzioni SQL) è in [docs/chat-e2e.md](docs/chat-e2e.md).
+
+```mermaid
+flowchart LR
+  subgraph T["Telefono (dispositivo)"]
+    P["chiave privata X25519<br/>(SecureStore)"]
+    K["chiave della conversazione<br/>(solo in memoria)"]
+  end
+  T -- "chiave pubblica" --> D[("device_keys")]
+  T -- "chiave della conversazione<br/>cifrata per ogni dispositivo" --> C[("conversation_keys")]
+  T -- "messaggi cifrati" --> M[("messages")]
+  M -- "Realtime + push<br/>(senza testo)" --> A[Altri telefoni]
+  C --> A
+```
+
+- Ogni installazione è un **dispositivo** con una coppia X25519: la chiave privata resta in `expo-secure-store`, la
+  pubblica va sul server. Ogni conversazione ha una chiave simmetrica per versione, che il server salva solo
+  **cifrata per ciascun dispositivo** dei membri (X25519 + HKDF-SHA256 + XChaCha20-Poly1305).
+- **Il server vede**: chi scrive a chi e quando, chi è in quale gruppo, la lunghezza approssimativa dei messaggi,
+  gli username, gli inviti a giocare (gioco e codice della stanza) e i messaggi di sistema (gruppo creato, membri
+  aggiunti o tolti, nome cambiato). **Non vede**: il testo dei messaggi, il nome dei gruppi, le chiavi in chiaro.
+- **Rotazione delle chiavi**: quando cambiano i membri di un gruppo il server alza la versione della chiave; il primo
+  membro che se ne accorge genera la chiave nuova, la cifra per i dispositivi dei membri attuali e ricifra il nome
+  del gruppo. Le versioni vecchie restano, quindi chi c'era continua a leggere i messaggi vecchi; chi entra non vede
+  quelli di prima. Le chat 1 a 1 non ruotano mai.
+- **Nuovi dispositivi**: chi ha già la chiave la cifra per i dispositivi che non ce l'hanno (`pending_conversation_keys`
+  → `share_conversation_keys`) all'avvio, al ritorno in primo piano, all'apertura della chat e ogni 60 secondi.
+  Non c'è backup delle chiavi: reinstallando l'app i messaggi vecchi non si leggono più.
+- Senza Supabase o senza utente la chat non fa nessuna chiamata; chiavi e testo in chiaro non finiscono mai in log,
+  AsyncStorage o messaggi d'errore.
+
 ## Avvio rapido
 
 Requisiti: Node 20+.
@@ -59,8 +93,8 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    `20261207000001_room_chat.sql` aggiunge la chat delle stanze e la sostituzione col computer di chi abbandona
    una partita di carte (serve anche la nuova versione di `card-game`); `20261208000001_reflex_online.sql` aggiunge
    l'online del Reflex tester; `20261209000001_blackjack_online.sql` le stanze di Blackjack (con la nuova `card-game`); `20261210000001_words_timer.sql`
-   i 3 minuti per ogni parola nelle sfide online di Indovina la parola; `20261211000001_chat.sql` aggiunge le chat
-   private e di gruppo cifrate end-to-end (serve l'app 10.4.0).
+   i 3 minuti per ogni parola nelle sfide online di Indovina la parola; `20261212000001_chat.sql` aggiunge le chat
+   private e di gruppo cifrate end-to-end (serve l'app 10.4).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -115,7 +149,8 @@ scacchi o del gioco del giorno (con l'invito da accettare), oppure gli amici.
 
 ```
 app/                         Schermate (Expo Router)
-  (home)/                    Lobby con il menu in basso: Giochi · Amici
+  (home)/                    Lobby con il menu in basso: Giochi · Chat · Amici
+  chat/                      Chat cifrate: conversazione ([id]), nuova chat o gruppo (new), dettagli del gruppo (info)
   friends.tsx                Amici aperti dalla scheda Online dei giochi
   sudoku/                    Menu del Sudoku (Gioca · Online · Statistiche · Profilo)
   cards/[game]/              Menu di ogni gioco di carte (Gioca · Online · Statistiche · Regole)
@@ -149,6 +184,9 @@ src/features/
   notifications/ invites/    Notifiche push e inviti mostrati nella lobby
   inProgress/                Partite in corso: elenco, chiusura di tutte, preferenza «Salva le partite in corso»
   chat/                      Chat delle stanze online (tutti i giochi)
+  messages/                  Chat private e di gruppo cifrate end-to-end: store, chiamate al server, schermate;
+                             crypto/ (chiavi del dispositivo e delle conversazioni, cifratura; si usa da index.ts),
+                             invites/ (invito a giocare dalla chat: scelta del gioco, invio, *Entra*)
 supabase/
   migrations/                Schema SQL con Row Level Security
   functions-src/             Sorgenti delle Edge Function card-game e chess-game
