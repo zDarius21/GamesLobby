@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import type { HandOrder } from './engine/deck';
 
 export type ItalianDeck = 'napoletane' | 'piacentine';
 export const ITALIAN_DECK_LABELS: Record<ItalianDeck, string> = { napoletane: 'Napoletane', piacentine: 'Piacentine' };
@@ -34,6 +35,9 @@ interface Prefs {
   pokerBlindIncrease: number;
   pokerBlindEvery: number;
   setPokerBlinds: (b: Partial<Pick<Prefs, 'pokerBlindPct' | 'pokerBlindIncrease' | 'pokerBlindEvery'>>) => void;
+  /** Scopa, Scopa accusa e Scopone: carte in mano per seme o per numero. */
+  scopaHandOrder: HandOrder;
+  setScopaHandOrder: (o: HandOrder) => void;
 }
 
 export const useCardPrefs = create<Prefs>()(
@@ -51,6 +55,8 @@ export const useCardPrefs = create<Prefs>()(
       pokerBlindIncrease: 50,
       pokerBlindEvery: 6,
       setPokerBlinds: (b) => set(b),
+      scopaHandOrder: 'suit',
+      setScopaHandOrder: (scopaHandOrder) => set({ scopaHandOrder }),
     }),
     { name: 'cards.prefs.v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

@@ -1,5 +1,5 @@
 import { mulberry32 } from '@/features/game/engine/rng';
-import { AI_LEVELS } from '../engine/deck';
+import { AI_LEVELS, sortHand } from '../engine/deck';
 import {
   applyScopaMove,
   captureOptions,
@@ -170,5 +170,19 @@ describe('scopa', () => {
         expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(11);
         playScopaGame('scopone', seed, level);
       }
+  });
+});
+
+describe('ordine delle carte in mano', () => {
+  const hand = ['7S', '1C', '10D', '7D', '3B', '1D'];
+
+  it('per seme (denari, coppe, spade, bastoni) e poi per valore', () => {
+    expect(sortHand(hand)).toEqual(['1D', '7D', '10D', '1C', '7S', '3B']);
+  });
+
+  it('per numero, a parità di numero nell’ordine dei semi', () => {
+    expect(sortHand(hand, undefined, 'rank')).toEqual(['1D', '1C', '3B', '7D', '7S', '10D']);
+    // la mano originale non cambia
+    expect(hand[0]).toBe('7S');
   });
 });

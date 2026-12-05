@@ -16,6 +16,7 @@ import {
   MyPuzzleRoom,
   PUZZLE_GAME_NAMES,
   PUZZLE_MAX_GUESSES,
+  PUZZLE_ROUND_MINUTES,
   PUZZLE_ROUNDS,
   PUZZLE_SAME,
   PuzzleGameId,
@@ -181,7 +182,7 @@ export function PuzzleOnlineScreen({ game }: { game: PuzzleGameId }) {
         <AppText variant="muted" className="text-sm">
           {game === 'reflex'
             ? `${PUZZLE_ROUNDS} round: in ognuno tutti hanno ${PUZZLE_SAME[game]} e giocano quando vogliono. Ogni round vale 1000 punti meno i millisecondi del tuo tempo; partire prima vale 0. Vince chi fa più punti, a parità chi finisce prima.`
-            : `${PUZZLE_ROUNDS} round: in ognuno tutti hanno ${PUZZLE_SAME[game]} e giocano ognuno per conto suo${game === 'words' ? ', con 3 minuti per ogni parola' : ''}. Più in fretta indovini, più punti prendi (${PUZZLE_MAX_GUESSES[game]} al primo tentativo, 1 all'ultimo); vince chi ne fa di più, a parità chi finisce prima. Vedi i progressi degli altri senza scoprire le loro risposte.`}
+            : `${PUZZLE_ROUNDS} round: in ognuno tutti hanno ${PUZZLE_SAME[game]} e giocano ognuno per conto suo${PUZZLE_ROUND_MINUTES[game] ? `, con ${PUZZLE_ROUND_MINUTES[game]} minuti per ogni parola` : ''}. Più in fretta indovini, più punti prendi (${PUZZLE_MAX_GUESSES[game]} al primo tentativo, 1 all'ultimo); vince chi ne fa di più, a parità chi finisce prima. Vedi i progressi degli altri senza scoprire le loro risposte.`}
         </AppText>
         <Button title="Crea stanza" icon="add" onPress={create} loading={busy === 'create'} disabled={needUsername} />
       </Card>

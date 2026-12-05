@@ -1,6 +1,6 @@
 /**
- * Online di "Indovina la parola", "Indovina la bandiera" e "Indovina l'angolo"
- * (funzioni SQL in 20261205000001_puzzle_online.sql e 20261206000001_puzzle_rounds.sql).
+ * Online di "Indovina la parola", "Indovina la bandiera", "Indovina l'angolo", "Pixel Lettere" e "Reflex tester"
+ * (funzioni SQL in 20261205000001_puzzle_online.sql, 20261206000001_puzzle_rounds.sql e nelle migrazioni successive).
  * Sfida da 2 a 4 in 5 round: in ogni round la stessa soluzione per tutti e ognuno va avanti al suo ritmo;
  * più in fretta si indovina più punti si prendono, a parità vince chi finisce prima.
  */
@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 import { AngleHint, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
 import { countryOf, MAX_GUESSES } from '@/features/flags/engine';
 import { mpErrorMessage, rpc } from '@/features/multiplayer/api';
+import { MAX_PIXEL_GUESSES, PIXEL_TITLE } from '@/features/pixel/engine';
 import { MAX_WORD_GUESSES } from '@/features/words/engine';
 import { supabase, uniqueTopic } from '@/lib/supabase';
 import { PUZZLE_ROUNDS, PuzzleGameId, roundPoints, RoundResult } from './rounds';
@@ -24,7 +25,10 @@ export interface PuzzleRoomPlayer {
   round: number;
   /** Tentativi nel round in corso. */
   attempts: number;
-  /** Progressi nel round in corso: parole = esiti per tentativo ("rpa.."), bandiere e angoli = vicinanza in %. */
+  /**
+   * Progressi nel round in corso: parole = esiti per tentativo ("rpa.."), Pixel Lettere = lettere giuste per
+   * tentativo ("ra..."), bandiere e angoli = vicinanza in %.
+   */
   pattern: (string | number)[];
   /** Esito del round in corso. */
   status: 'playing' | 'won' | 'lost';
@@ -41,7 +45,7 @@ export interface PuzzleRoomPlayer {
   round_started_at?: string | null;
 }
 
-/** Un mio tentativo: parola {w, m}, bandiera {c, p}, angolo {v, h}. */
+/** Un mio tentativo: parola e Pixel Lettere {w, m} (m nel formato del gioco), bandiera {c, p}, angolo {v, h}. */
 export type PuzzleGuess = { w: string; m: string } | { c: string; p: number } | { v: number; h: AngleHint } | { ms: number | null };
 
 export interface PuzzleRoomState {
@@ -68,7 +72,7 @@ export interface PuzzleRoomState {
   solutions: string[];
   /** Ora del server quando è stato letto lo stato (per il conto alla rovescia). */
   server_now?: string;
-  /** Durata massima di un round in millisecondi (null = senza limite; parola: 3 minuti). */
+  /** Durata massima di un round in millisecondi (null = senza limite; parola: 3 minuti, Pixel Lettere: 4). */
   round_limit_ms?: number | null;
 }
 
@@ -92,12 +96,14 @@ export const PUZZLE_GAME_NAMES: Record<PuzzleGameId, string> = {
   flags: 'Indovina la bandiera',
   words: 'Indovina la parola',
   angles: "Indovina l'angolo",
+  pixel: PIXEL_TITLE,
   reflex: 'Reflex tester',
 };
 export const PUZZLE_MAX_GUESSES: Record<PuzzleGameId, number> = {
   flags: MAX_GUESSES,
   words: MAX_WORD_GUESSES,
   angles: MAX_ANGLE_GUESSES,
+  pixel: MAX_PIXEL_GUESSES,
   reflex: 1,
 };
 /** "Tutti hanno …" */
@@ -105,13 +111,17 @@ export const PUZZLE_SAME: Record<PuzzleGameId, string> = {
   flags: 'la stessa bandiera',
   words: 'la stessa parola',
   angles: 'lo stesso angolo',
+  pixel: 'la stessa parola',
   reflex: 'la stessa attesa prima del verde',
 };
+/** Minuti per ogni round, nei giochi che hanno un limite (lo stesso di private.puzzle_round_ms nel database). */
+export const PUZZLE_ROUND_MINUTES: Partial<Record<PuzzleGameId, number>> = { words: 3, pixel: 4 };
 /** Scheda Online di ogni gioco. */
 export const PUZZLE_ONLINE_TAB = {
   flags: '/flags/online',
   words: '/words/online',
   angles: '/angles/online',
+  pixel: '/pixel/online',
   reflex: '/reflex/online',
 } as const satisfies Record<PuzzleGameId, string>;
 
@@ -135,7 +145,8 @@ export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: str
     };
   }
   const max = PUZZLE_MAX_GUESSES[game];
-  const timer = game === 'words' ? 'Per ogni parola hai 3 minuti: allo scadere il round è perso. ' : '';
+  const minutes = PUZZLE_ROUND_MINUTES[game];
+  const timer = minutes ? `Per ogni parola hai ${minutes} minuti: allo scadere il round è perso. ` : '';
   return {
     title: 'Online',
     body:
@@ -148,7 +159,7 @@ export function puzzleOnlineRule(game: PuzzleGameId): { title: string; body: str
   };
 }
 
-const MIGRATION_NEEDED = "Per giocare online servono le ultime migrazioni del database (fino a 20261208000001_reflex_online.sql)";
+const MIGRATION_NEEDED = "Per giocare online servono le ultime migrazioni del database (fino a 20261214000001_pixel_online.sql)";
 
 const EXTRA: Record<string, string> = {
   unknown_word: 'Parola non presente nel dizionario',
@@ -160,8 +171,9 @@ const EXTRA: Record<string, string> = {
   round_in_progress: 'Il round è ancora in corso',
   room_not_finished: 'La partita non è ancora finita',
   puzzle_data_missing: 'Mancano parole e bandiere sul server: esegui la migrazione 20261205000002_puzzle_data.sql',
-  // il server non conosce il gioco (l'angolo è arrivato con la migrazione dei round)
+  // il server non conosce il gioco (l'angolo è arrivato con la migrazione dei round, Pixel Lettere con la sua)
   invalid_game: MIGRATION_NEEDED,
+  puzzle_rooms_game_check: MIGRATION_NEEDED,
 };
 
 export function puzzleErrorMessage(e: unknown): string {

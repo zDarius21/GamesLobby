@@ -35,6 +35,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 🏳️ **Indovina la bandiera** | – | 1 · online 2–4 | indovina lo stato dalla bandiera nascosta in 6 tentativi: si parte da un quadratino e a ogni errore se ne scopre un po' (anche dove i colori coincidono), con distanza e direzione; a fine partita la cartina mostra dove si trova; bandiera del giorno, allenamento e sfida online a 5 round |
 | 🔤 **Indovina la parola** | – | 1 · online 2–4 | parola italiana di 5 lettere in 6 tentativi, lettere colorate (giusta, fuori posto, assente); parola del giorno, allenamento e sfida online a 5 round (3 minuti per parola) |
 | 📐 **Indovina l'angolo** | – | 1 · online 2–4 | ampiezza in gradi di un angolo disegnato e ruotato a caso, 4 tentativi, valore esatto, con più alto / più basso e il tentativo disegnato sopra; angolo del giorno, allenamento e sfida online a 5 round |
+| 🟦 **Pixel Lettere** | – | 1 · online 2–4 | parola italiana di 5 lettere in 5 tentativi, scritta con lettere a pixel: la lettera giusta diventa blu, delle altre si vede quali pixel ha anche la lettera giusta (verdi) e quali no (rossi), una riga in più a ogni tentativo; parola del giorno, allenamento e sfida online a 5 round (4 minuti per parola) |
 | ⚡ **Reflex tester** | – | 1 · online 2–4 | "Controlla ora se i riflessi li hai oltre allo specchio!": 5 round, tocca appena lo schermo diventa verde; media, record e giudizio; sfida online a 5 round con la stessa attesa per tutti |
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 6 stili di pezzi e 6 scacchiere (anche in legno, marmo e pietra) |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
@@ -45,6 +46,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco, scoperti alla seconda mano), in quattro busso, striscio e volo, ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
+| 🃟 **Burraco** | 2 mazzi francesi + jolly | 2 · 4 a coppie | 11 carte, pinelle e jolly come matte, si pesca dal tallone o si raccoglie tutto il pozzo; pozzetto, burraco pulito (200) e sporco (100), chiusura (100) solo con un burraco; si gioca a 1005, 1505 o 2005 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |
 | 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco · online 2–4 | fiches iniziali (fino a 50.000) e obiettivo (fino a 150.000 o nessuno) a scelta, con i limiti delle puntate che si adeguano; blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
 

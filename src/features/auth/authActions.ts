@@ -1,9 +1,6 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
-import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
-
-WebBrowser.maybeCompleteAuthSession();
 
 function client() {
   if (!supabase) throw new Error('Supabase non configurato: vedi README');
@@ -41,32 +38,6 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 export async function resetPassword(email: string) {
   const { error } = await client().auth.resetPasswordForEmail(email.trim());
   if (error) throw error;
-}
-
-/**
- * Google tramite OAuth di Supabase nel browser di sistema (funziona anche in Expo Go).
- * L'URL di ritorno va aggiunto in Supabase → Authentication → URL Configuration.
- */
-export async function signInWithGoogle() {
-  const sb = client();
-  const redirectTo = Linking.createURL('auth/callback');
-  const { data, error } = await sb.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true },
-  });
-  if (error) throw error;
-
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return false;
-
-  const { queryParams } = Linking.parse(result.url);
-  const code = typeof queryParams?.code === 'string' ? queryParams.code : null;
-  const errDesc = queryParams?.error_description;
-  if (errDesc) throw new Error(String(errDesc));
-  if (!code) throw new Error('Accesso con Google non completato');
-  const { error: e2 } = await sb.auth.exchangeCodeForSession(code);
-  if (e2) throw e2;
-  return true;
 }
 
 export async function isAppleAvailable() {

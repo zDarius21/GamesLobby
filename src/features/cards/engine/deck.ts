@@ -28,11 +28,14 @@ export function newDeck(rng: Rng): Card[] {
   return shuffle(deck, rng);
 }
 
-/** Ordina una mano per seme e valore (per mostrarla in modo leggibile). */
-export function sortHand(hand: Card[], strength?: (c: Card) => number): Card[] {
+/** Come mostrare le carte in mano: raggruppate per seme o in fila per valore. */
+export type HandOrder = 'suit' | 'rank';
+
+/** Ordina una mano per seme e poi per valore (o, con `by: 'rank'`, per valore e poi per seme). */
+export function sortHand(hand: Card[], strength?: (c: Card) => number, by: HandOrder = 'suit'): Card[] {
   const so = (c: Card) => SUITS.indexOf(suitOf(c));
   const st = strength ?? rankOf;
-  return hand.slice().sort((a, b) => so(a) - so(b) || st(a) - st(b));
+  return hand.slice().sort((a, b) => (by === 'rank' ? st(a) - st(b) || so(a) - so(b) : so(a) - so(b) || st(a) - st(b)));
 }
 
 export type AiLevel = 'easy' | 'medium' | 'hard';
@@ -48,6 +51,7 @@ export type CardGameId =
   | 'tresette'
   | 'tresette-perdere'
   | 'scala40'
+  | 'burraco'
   | 'texas'
   | 'blackjack';
 

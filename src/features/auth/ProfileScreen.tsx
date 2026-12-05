@@ -9,6 +9,7 @@ import { pickAndUploadAvatar } from '@/features/auth/profileApi';
 import { DeckPicker } from '@/features/cards/components/DeckPicker';
 import { TablePicker } from '@/features/cards/components/TablePicker';
 import { TURN_SECONDS, useTurnTimerPrefs } from '@/features/cards/components/TurnTimer';
+import { useCardPrefs } from '@/features/cards/prefs';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useJumpscarePrefs } from '@/features/game/jumpscare';
 import { closeInProgress, listInProgress, useInProgressPrefs } from '@/features/inProgress/inProgress';
@@ -171,6 +172,9 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
       <View className="mt-3">
         <TurnTimerRow />
       </View>
+      <View className="mt-3">
+        <ScopaOrderRow />
+      </View>
 
       <AppText variant="heading" className="mb-3 mt-8">
         Tavolo da gioco
@@ -203,6 +207,28 @@ function TurnTimerRow() {
         </AppText>
       </View>
       <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel={`Tempo per tirare una carta: ${TURN_SECONDS} secondi`} />
+    </View>
+  );
+}
+
+/** Scopa e Scopone: carte in mano in fila per numero invece che raggruppate per seme. */
+function ScopaOrderRow() {
+  const byRank = useCardPrefs((p) => p.scopaHandOrder === 'rank');
+  const setOrder = useCardPrefs((p) => p.setScopaHandOrder);
+  return (
+    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
+      <Ionicons name="swap-horizontal" size={22} color="#10b981" />
+      <View className="flex-1">
+        <AppText className="font-semibold">Scopa: carte in ordine di numero</AppText>
+        <AppText variant="caption" className="text-sm">
+          {byRank ? 'Dall’asso al re, senza guardare il seme' : 'Spento: raggruppate per seme'}. Si cambia anche al tavolo
+        </AppText>
+      </View>
+      <Switch
+        value={byRank}
+        onValueChange={(v) => setOrder(v ? 'rank' : 'suit')}
+        accessibilityLabel="Scopa: carte in mano in ordine di numero"
+      />
     </View>
   );
 }

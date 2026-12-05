@@ -32,6 +32,11 @@ var FRANK_LABELS = ["\u2605", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10",
 var fRank = (c) => parseInt(c, 10);
 var fSuit = (c) => c.charAt(c.length - 2);
 var isJoker = (c) => fSuit(c) === "X";
+function fCardName(c) {
+  if (isJoker(c)) return "Jolly";
+  const names = ["", "Asso", "Due", "Tre", "Quattro", "Cinque", "Sei", "Sette", "Otto", "Nove", "Dieci", "Jack", "Donna", "Re"];
+  return `${names[fRank(c)]} di ${FSUIT_NAMES[fSuit(c)]}`;
+}
 function newFrenchDeck(rng, copies = 1, jokers = 0) {
   const deck = [];
   for (let k = 0; k < copies; k++) for (const s of FRENCH_SUITS) for (let r = 1; r <= 13; r++) deck.push(`${r}${s}${k}`);
@@ -673,6 +678,470 @@ function blackjackTableNeedsAuto(s, isBot) {
   return s.phase === "playing" && s.turn >= 0 && isBot(s.turn);
 }
 
+// src/features/cards/engine/burraco.ts
+var BURRACO_HAND = 11;
+var BURRACO_GOALS = [2005, 1505, 1005];
+var BURRACO_BONUS = { clean: 200, dirty: 100 };
+var CLOSING_BONUS = 100;
+var POZZETTO_PENALTY = 100;
+var STOCK_END = 2;
+var burracoTeam = (p) => p % 2;
+var isWild = (c) => isJoker(c) || fRank(c) === 2;
+function burracoValue(c) {
+  if (isJoker(c)) return 30;
+  const r = fRank(c);
+  if (r === 2) return 20;
+  if (r === 1) return 15;
+  return r >= 8 ? 10 : 5;
+}
+var cardsValue = (cards) => cards.reduce((a, c) => a + burracoValue(c), 0);
+var SUIT_ORDER = ["H", "D", "C", "S"];
+function asSet(cards) {
+  const wilds = cards.filter(isWild);
+  const nat = cards.filter((c) => !isWild(c));
+  if (wilds.length > 1 || nat.length < 2) return null;
+  const r = fRank(nat[0]);
+  if (!nat.every((c) => fRank(c) === r)) return null;
+  const sorted = nat.slice().sort((a, b) => SUIT_ORDER.indexOf(fSuit(a)) - SUIT_ORDER.indexOf(fSuit(b)) || a.localeCompare(b));
+  return { kind: "set", cards: [...sorted, ...wilds], wild: wilds[0] ?? null };
+}
+function placeRun(nat, wild) {
+  const aces = nat.filter((c) => fRank(c) === 1);
+  if (aces.length > 2) return null;
+  for (let mask = 0; mask < 1 << aces.length; mask++) {
+    const pos = nat.map((c) => {
+      if (fRank(c) !== 1) return fRank(c);
+      return mask & 1 << aces.indexOf(c) ? 14 : 1;
+    });
+    if (new Set(pos).size !== pos.length) continue;
+    const min = Math.min(...pos);
+    const max = Math.max(...pos);
+    const gaps = max - min + 1 - nat.length;
+    if (gaps > (wild ? 1 : 0)) continue;
+    const byPos = new Map(nat.map((c, i) => [pos[i], c]));
+    let lo = min;
+    let hi = max;
+    if (wild && gaps === 0) {
+      if (hi < 14) hi++;
+      else if (lo > 1) lo--;
+      else continue;
+    }
+    const out = [];
+    for (let p = lo; p <= hi; p++) out.push(byPos.get(p) ?? wild);
+    return out;
+  }
+  return null;
+}
+function asRun(cards) {
+  if (cards.length > 14) return null;
+  const jokers = cards.filter(isJoker);
+  if (jokers.length > 1) return null;
+  const choices = jokers.length ? [jokers[0]] : [null, ...cards.filter((c) => fRank(c) === 2)];
+  for (const wild of choices) {
+    const nat = cards.filter((c) => c !== wild);
+    if (nat.length < 2 || nat.some(isJoker)) continue;
+    const suit = fSuit(nat[0]);
+    if (!nat.every((c) => fSuit(c) === suit)) continue;
+    const ordered = placeRun(nat, wild);
+    if (ordered) return { kind: "run", cards: ordered, wild };
+  }
+  return null;
+}
+function analyzeBurracoMeld(cards, kind) {
+  if (cards.length < 3 || new Set(cards).size !== cards.length) return null;
+  if (kind !== "run") {
+    const set = asSet(cards);
+    if (set) return set;
+  }
+  return kind === "set" ? null : asRun(cards);
+}
+var isBurraco = (m) => m.cards.length >= 7;
+function isCleanMeld(m) {
+  return analyzeBurracoMeld(m.cards, m.kind)?.wild === null;
+}
+var teamHasBurraco = (s, team) => s.melds.some((m) => m.team === team && isBurraco(m));
+function createBurracoGame(seed, players = 2, target = BURRACO_GOALS[0]) {
+  const n = players === 4 ? 4 : 2;
+  return deal3({
+    kind: "burraco",
+    game: "burraco",
+    numPlayers: n,
+    hands: [],
+    stock: [],
+    discard: [],
+    pozzetti: [[], []],
+    pozzettoBy: [-1, -1],
+    melds: [],
+    nextMeldId: 1,
+    turn: 0,
+    phase: "draw",
+    lastAction: null,
+    lastTake: null,
+    dealer: Math.floor(mulberry32(seed)() * n),
+    handNo: 0,
+    scores: [0, 0],
+    target: BURRACO_GOALS.includes(target) ? target : BURRACO_GOALS[0],
+    lastHand: null,
+    seed
+  });
+}
+function deal3(s) {
+  const handNo = s.handNo + 1;
+  const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0), 2, 4);
+  const n = s.numPlayers;
+  const hands = Array.from({ length: n }, (_, p) => deck.slice(p * BURRACO_HAND, (p + 1) * BURRACO_HAND));
+  let k = n * BURRACO_HAND;
+  const pozzetti = [deck.slice(k, k + BURRACO_HAND), deck.slice(k + BURRACO_HAND, k + 2 * BURRACO_HAND)];
+  k += 2 * BURRACO_HAND;
+  return {
+    ...s,
+    hands,
+    pozzetti,
+    pozzettoBy: [-1, -1],
+    discard: [deck[k]],
+    stock: deck.slice(k + 1),
+    melds: [],
+    turn: (s.dealer + 1) % n,
+    phase: "draw",
+    lastAction: null,
+    lastTake: null,
+    handNo
+  };
+}
+function check3(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+var without = (hand, cards) => hand.filter((c) => !cards.includes(c));
+var setHand = (s, p, hand) => s.hands.map((h, i) => i === p ? hand : h);
+var articled = (c) => {
+  if (isJoker(c)) return "un jolly";
+  const r = fRank(c);
+  const art = r === 1 || r === 8 ? "l'" : r === 11 ? "il " : r === 12 ? "la " : "il ";
+  return `${art}${fCardName(c).toLowerCase()}`;
+};
+function takePozzetto(s, p) {
+  const t = burracoTeam(p);
+  return {
+    ...s,
+    hands: setHand(s, p, s.pozzetti[t]),
+    pozzetti: s.pozzetti.map((x, i) => i === t ? [] : x),
+    pozzettoBy: s.pozzettoBy.map((x, i) => i === t ? p : x)
+  };
+}
+function settle3(s, p) {
+  const t = burracoTeam(p);
+  const left = s.hands[p].length;
+  if (left === 0) {
+    check3(s.pozzettoBy[t] < 0, "Devi tenere una carta: si chiude scartando l'ultima");
+    const next = takePozzetto(s, p);
+    return { ...next, lastAction: { player: p, text: "prende il pozzetto al volo" } };
+  }
+  if (left === 1 && s.pozzettoBy[t] >= 0) {
+    check3(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco: tieni almeno due carte");
+  }
+  return s;
+}
+function burracoDraw(s, p, from) {
+  check3(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
+  if (from === "discard") {
+    check3(s.discard.length > 0, "Non ci sono scarti");
+    const n = s.discard.length;
+    return {
+      ...s,
+      hands: setHand(s, p, [...s.hands[p], ...s.discard]),
+      discard: [],
+      phase: "play",
+      lastTake: { player: p, cards: s.discard },
+      lastAction: { player: p, text: n === 1 ? "prende lo scarto" : `prende gli scarti (${n} carte)` }
+    };
+  }
+  check3(s.stock.length > 0, "Il mazzo \xE8 finito");
+  return {
+    ...s,
+    hands: setHand(s, p, [...s.hands[p], s.stock[0]]),
+    stock: s.stock.slice(1),
+    phase: "play",
+    lastTake: null,
+    lastAction: { player: p, text: "pesca dal mazzo" }
+  };
+}
+function burracoMeld(s, p, cards) {
+  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check3(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  const info = analyzeBurracoMeld(cards);
+  check3(info, "Le carte non formano una combinazione valida (scala dello stesso seme o carte dello stesso valore, una sola matta)");
+  const next = {
+    ...s,
+    hands: setHand(s, p, without(s.hands[p], cards)),
+    melds: [...s.melds, { id: s.nextMeldId, team: burracoTeam(p), kind: info.kind, cards: info.cards }],
+    nextMeldId: s.nextMeldId + 1,
+    lastAction: { player: p, text: info.kind === "run" ? "cala una scala" : "cala un tris" }
+  };
+  return settle3(next, p);
+}
+function burracoAttach(s, p, cards, meldId) {
+  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check3(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  const meld = s.melds.find((m) => m.id === meldId);
+  check3(meld, "Combinazione inesistente");
+  check3(meld.team === burracoTeam(p), "Puoi attaccare solo alle combinazioni della tua squadra");
+  const info = analyzeBurracoMeld([...meld.cards, ...cards], meld.kind);
+  check3(info, cards.length === 1 ? "Questa carta non si attacca qui" : "Queste carte non si attaccano qui");
+  const before = isBurraco(meld);
+  const next = {
+    ...s,
+    hands: setHand(s, p, without(s.hands[p], cards)),
+    melds: s.melds.map((m) => m.id === meldId ? { ...m, cards: info.cards } : m),
+    lastAction: {
+      player: p,
+      text: !before && info.cards.length >= 7 ? `fa un burraco ${info.wild ? "sporco" : "pulito"}!` : cards.length === 1 ? `attacca ${articled(cards[0])}` : `attacca ${cards.length} carte`
+    }
+  };
+  return settle3(next, p);
+}
+function burracoDiscard(s, p, card) {
+  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check3(s.hands[p].includes(card), "Carta non valida");
+  const t = burracoTeam(p);
+  const hand = s.hands[p].filter((c) => c !== card);
+  let next = {
+    ...s,
+    hands: setHand(s, p, hand),
+    discard: [...s.discard, card],
+    turn: (p + 1) % s.numPlayers,
+    phase: "draw",
+    lastTake: null,
+    lastAction: { player: p, text: `scarta ${articled(card)}` }
+  };
+  if (hand.length === 0) {
+    if (s.pozzettoBy[t] >= 0) {
+      check3(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco");
+      return endHand({ ...next, lastAction: { player: p, text: "chiude!" } }, t);
+    }
+    next = { ...takePozzetto(next, p), lastAction: { player: p, text: `scarta ${articled(card)} e prende il pozzetto` } };
+  }
+  return next.stock.length <= STOCK_END ? endHand(next, -1) : next;
+}
+function endHand(s, closer) {
+  const teams = [0, 1];
+  const melds = (t) => s.melds.filter((m) => m.team === t);
+  const melded = teams.map((t) => melds(t).reduce((a, m) => a + cardsValue(m.cards), 0));
+  const burraco = teams.map((t) => {
+    const b = melds(t).filter(isBurraco);
+    const clean = b.filter(isCleanMeld).length;
+    return { clean, dirty: b.length - clean };
+  });
+  const bonus = burraco.map((b) => b.clean * BURRACO_BONUS.clean + b.dirty * BURRACO_BONUS.dirty);
+  const inHand = teams.map((t) => s.hands.reduce((a, h, p) => burracoTeam(p) === t ? a + cardsValue(h) : a, 0));
+  const pozzetto = teams.map((t) => s.pozzettoBy[t] < 0 ? -POZZETTO_PENALTY : 0);
+  const closing = teams.map((t) => t === closer ? CLOSING_BONUS : 0);
+  const points = teams.map((t) => melded[t] + bonus[t] - inHand[t] + pozzetto[t] + closing[t]);
+  const scores = s.scores.map((v, t) => v + points[t]);
+  const over = Math.max(...scores) >= s.target && scores[0] !== scores[1];
+  return {
+    ...s,
+    scores,
+    lastHand: { closer, melded, burraco, bonus, inHand, pozzetto, closing, points },
+    phase: over ? "gameOver" : "handOver"
+  };
+}
+function nextBurracoHand(s) {
+  if (s.phase !== "handOver") return s;
+  return deal3({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+}
+
+// src/features/cards/engine/burracoAi.ts
+var attempt = (f) => {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+};
+function naturalMelds(hand) {
+  const out = [];
+  const nat = hand.filter((c) => !isWild(c));
+  const byRank = /* @__PURE__ */ new Map();
+  for (const c of nat) byRank.set(fRank(c), [...byRank.get(fRank(c)) ?? [], c]);
+  for (const cs of byRank.values()) if (cs.length >= 3) out.push(cs);
+  for (const suit of FRENCH_SUITS) {
+    const byPos = /* @__PURE__ */ new Map();
+    for (const c of hand) {
+      if (isJoker(c) || fSuit(c) !== suit) continue;
+      const r = fRank(c);
+      byPos.set(r, [...byPos.get(r) ?? [], c]);
+      if (r === 1) byPos.set(14, [...byPos.get(14) ?? [], c]);
+    }
+    const used = /* @__PURE__ */ new Set();
+    let seg = [];
+    const close = () => {
+      if (seg.length >= 3) {
+        out.push(seg);
+        seg.forEach((c) => used.add(c));
+      }
+      seg = [];
+    };
+    for (let p = 1; p <= 15; p++) {
+      const c = p <= 14 ? (byPos.get(p) ?? []).find((x) => !used.has(x) && !seg.includes(x)) : void 0;
+      if (c) seg.push(c);
+      else close();
+    }
+  }
+  return out;
+}
+function wildMelds(hand) {
+  const wilds = hand.filter(isWild);
+  if (!wilds.length) return [];
+  const wild = wilds.find(isJoker) ?? wilds[0];
+  const nat = hand.filter((c) => !isWild(c));
+  const out = [];
+  for (let i = 0; i < nat.length; i++) {
+    for (let j = i + 1; j < nat.length; j++) {
+      const g = [nat[i], nat[j], wild];
+      if (analyzeBurracoMeld(g)) out.push(g);
+    }
+  }
+  return out.sort((a, b) => burracoValue(b[0]) + burracoValue(b[1]) - burracoValue(a[0]) - burracoValue(a[1]));
+}
+function attachOne(s, p, which) {
+  const t = burracoTeam(p);
+  const melds = s.melds.filter((m) => m.team === t).sort((a, b) => b.cards.length - a.cards.length);
+  for (const c of s.hands[p]) {
+    for (const m of melds) {
+      const clean = analyzeBurracoMeld(m.cards, m.kind)?.wild === null;
+      if (!which(c, m.cards.length, clean)) continue;
+      if (!analyzeBurracoMeld([...m.cards, c], m.kind)) continue;
+      const r = attempt(() => burracoAttach(s, p, [c], m.id));
+      if (r) return r;
+    }
+  }
+  return null;
+}
+function meldAll(s, p, level) {
+  let st = s;
+  let melded = 0;
+  let attached = 0;
+  for (let guard = 0; guard < 80 && st.phase === "play" && st.turn === p; guard++) {
+    const nat = naturalMelds(st.hands[p]).sort((a, b) => b.length - a.length);
+    const laid = nat.map((g) => attempt(() => burracoMeld(st, p, g))).find(Boolean);
+    if (laid) {
+      st = laid;
+      melded++;
+      continue;
+    }
+    const nAtt = attachOne(st, p, (c) => !isWild(c));
+    if (nAtt) {
+      st = nAtt;
+      attached++;
+      continue;
+    }
+    const w = playWild(st, p, level);
+    if (w) {
+      st = w.state;
+      if (w.kind === "meld") melded++;
+      else attached++;
+      continue;
+    }
+    break;
+  }
+  return { state: st, melded, attached };
+}
+function shouldTakePile(s, p, level) {
+  if (!s.discard.length) return false;
+  const top = s.discard[s.discard.length - 1];
+  if (isWild(top) && s.discard.length <= 6) return true;
+  if (level === "easy" && s.discard.length > 3) return false;
+  const taken = attempt(() => burracoDraw(s, p, "discard"));
+  if (!taken) return false;
+  const tried = meldAll(taken, p, level);
+  if (tried.melded + tried.attached > 0) return true;
+  if (level === "easy") return false;
+  return s.discard.length >= (level === "hard" ? 4 : 6);
+}
+function burracoAiDraw(s, p, level) {
+  return burracoDraw(s, p, shouldTakePile(s, p, level) ? "discard" : "stock");
+}
+function burracoAiPlay(s, p, level, rng) {
+  const t = burracoTeam(p);
+  const burracoBefore = s.melds.filter((m) => m.team === t && isBurraco(m)).length;
+  const pozzettoBefore = s.pozzettoBy[t];
+  const { state: st, melded, attached } = meldAll(s, p, level);
+  const card = chooseDiscard(st, p, level, rng);
+  const order = [card, ...sortForDiscard(st, p)];
+  let after = null;
+  for (const c of order) {
+    after = attempt(() => burracoDiscard(st, p, c));
+    if (after) break;
+  }
+  if (!after) throw new Error("Il computer non riesce a scartare");
+  const parts = [];
+  if (pozzettoBefore < 0 && st.pozzettoBy[t] === p) parts.push("prende il pozzetto al volo");
+  if (melded) parts.push(`cala ${melded} ${melded === 1 ? "combinazione" : "combinazioni"}`);
+  if (attached) parts.push(`attacca ${attached} ${attached === 1 ? "carta" : "carte"}`);
+  const made = st.melds.filter((m) => m.team === t && isBurraco(m)).length - burracoBefore;
+  if (made > 0) parts.push(made === 1 ? "fa un burraco" : `fa ${made} burraco`);
+  parts.push(after.lastAction?.text ?? "scarta");
+  return { ...after, lastAction: { player: p, text: parts.join(", ") } };
+}
+function playWild(s, p, level) {
+  const hand = s.hands[p];
+  if (!hand.some(isWild)) return null;
+  const t = burracoTeam(p);
+  const needBurraco = s.pozzettoBy[t] >= 0 && !teamHasBurraco(s, t);
+  const late = s.stock.length < 15 || hand.length <= 4;
+  if (needBurraco || late || level !== "hard") {
+    const r = attachOne(s, p, (c, len) => isWild(c) && len === 6);
+    if (r) return { state: r, kind: "attach" };
+  }
+  const wilds = hand.filter(isWild).length;
+  if (level !== "hard" || hand.length >= 7 || wilds >= 2 || late) {
+    for (const g of wildMelds(hand)) {
+      const r = attempt(() => burracoMeld(s, p, g));
+      if (r) return { state: r, kind: "meld" };
+    }
+  }
+  if (hand.length <= 3 || needBurraco) {
+    const r = attachOne(s, p, (c, _len, clean) => isWild(c) && (clean || needBurraco));
+    if (r) return { state: r, kind: "attach" };
+  }
+  return null;
+}
+function keepScore(s, p, level) {
+  const hand = s.hands[p];
+  const opp = 1 - burracoTeam(p);
+  const oppMelds = s.melds.filter((m) => m.team === opp);
+  const pos = (c) => fRank(c) === 1 ? [1, 14] : [fRank(c)];
+  return (c) => {
+    if (isWild(c)) return 1e3;
+    let v = -burracoValue(c) * 0.3;
+    for (const o of hand) {
+      if (o === c || isWild(o)) continue;
+      if (fRank(o) === fRank(c)) v += 12;
+      else if (fSuit(o) === fSuit(c)) {
+        const d = Math.min(...pos(c).flatMap((a) => pos(o).map((b) => Math.abs(a - b))));
+        if (d === 1) v += 10;
+        else if (d === 2) v += 6;
+      }
+    }
+    if (level !== "easy" && oppMelds.some((m) => analyzeBurracoMeld([...m.cards, c], m.kind))) v += 40;
+    if (level === "hard") {
+      if (s.discard.some((d) => fRank(d) === fRank(c))) v += 6;
+    }
+    return v;
+  };
+}
+function sortForDiscard(s, p, level = "medium") {
+  const score = keepScore(s, p, level);
+  return s.hands[p].slice().sort((a, b) => score(a) - score(b));
+}
+function chooseDiscard(s, p, level, rng) {
+  const hand = s.hands[p];
+  if (hand.length === 1) return hand[0];
+  const ranked = sortForDiscard(s, p, level);
+  if (level === "easy") return ranked[Math.floor(rng() * Math.min(3, ranked.length - 1))];
+  return ranked[0];
+}
+
 // src/features/cards/engine/poker.ts
 var START_CHIPS = 1e3;
 var POKER_START_OPTIONS = [500, 1e3, 2500, 5e3, 1e4];
@@ -1177,7 +1646,7 @@ function analyzeMeld(cards) {
   return null;
 }
 function createScala40Game(seed) {
-  return deal3({
+  return deal4({
     kind: "scala40",
     game: "scala40",
     numPlayers: 2,
@@ -1200,7 +1669,7 @@ function createScala40Game(seed) {
     seed
   });
 }
-function deal3(s) {
+function deal4(s) {
   const handNo = s.handNo + 1;
   const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0), 2, 4);
   const n = s.numPlayers;
@@ -1223,16 +1692,16 @@ function deal3(s) {
     handNo
   };
 }
-function check3(cond, msg) {
+function check4(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 var removeCards = (hand, cards) => hand.filter((c) => !cards.includes(c));
 function drawCard(s, p, from) {
-  check3(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
+  check4(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
   let stock = s.stock;
   let discard = s.discard;
   if (from === "discard") {
-    check3(discard.length > 0, "Non ci sono scarti");
+    check4(discard.length > 0, "Non ci sono scarti");
     const card = discard[discard.length - 1];
     return {
       ...s,
@@ -1245,12 +1714,12 @@ function drawCard(s, p, from) {
   }
   let reshuffles = s.reshuffles ?? 0;
   if (stock.length === 0) {
-    if (reshuffles >= 2) return endHand(s, -1);
+    if (reshuffles >= 2) return endHand2(s, -1);
     reshuffles++;
     stock = shuffleWith(discard.slice(0, -1), s.seed + discard.length);
     discard = discard.slice(-1);
   }
-  check3(stock.length > 0, "Il mazzo \xE8 finito");
+  check4(stock.length > 0, "Il mazzo \xE8 finito");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? [...h, stock[0]] : h),
@@ -1272,7 +1741,7 @@ function shuffleWith(cards, seed) {
   return a;
 }
 function undoDiscardDraw(s, p) {
-  check3(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
+  check4(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
   const card = s.mustUse;
   return {
     ...s,
@@ -1283,15 +1752,15 @@ function undoDiscardDraw(s, p) {
   };
 }
 function openWith(s, p, groups) {
-  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check3(!s.opened[p], "Hai gi\xE0 aperto");
+  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check4(!s.opened[p], "Hai gi\xE0 aperto");
   const all = groups.flat();
-  check3(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check4(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const infos = groups.map(analyzeMeld);
-  check3(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
+  check4(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
   const total = infos.reduce((a, m) => a + m.value, 0);
-  check3(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
-  check3(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
+  check4(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
+  check4(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
   let id = s.nextMeldId;
   const melds = [...s.melds, ...infos.map((m) => ({ id: id++, owner: p, cards: m.cards }))];
   return {
@@ -1304,12 +1773,12 @@ function openWith(s, p, groups) {
   };
 }
 function layMeld(s, p, cards) {
-  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check3(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check3(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check4(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const info = analyzeMeld(cards);
-  check3(info, "Combinazione non valida");
-  check3(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
+  check4(info, "Combinazione non valida");
+  check4(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? removeCards(h, cards) : h),
@@ -1319,15 +1788,15 @@ function layMeld(s, p, cards) {
   };
 }
 function attachCard(s, p, card, meldId) {
-  check3(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
-  check3(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check3(s.hands[p].includes(card), "Carta non valida");
+  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
+  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check4(s.hands[p].includes(card), "Carta non valida");
   const meld = s.melds.find((m) => m.id === meldId);
-  check3(meld, "Combinazione inesistente");
+  check4(meld, "Combinazione inesistente");
   const before = analyzeMeld(meld.cards);
   const attached = analyzeMeld([...meld.cards, card]);
   if (attached && attached.kind === before.kind) {
-    check3(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
+    check4(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
     return replaceMeld(s, p, meld.id, attached.cards, [card], []);
   }
   const joker = meld.cards.find(isJoker);
@@ -1348,9 +1817,9 @@ function replaceMeld(s, p, id, cards, out, back) {
   };
 }
 function discardCard(s, p, card) {
-  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check3(s.hands[p].includes(card), "Carta non valida");
-  check3(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
+  check4(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check4(s.hands[p].includes(card), "Carta non valida");
+  check4(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
   const hands = s.hands.map((h, i) => i === p ? h.filter((c) => c !== card) : h);
   const next = {
     ...s,
@@ -1361,9 +1830,9 @@ function discardCard(s, p, card) {
     mustUse: null,
     actedThisTurn: false
   };
-  return hands[p].length === 0 ? endHand(next, p) : next;
+  return hands[p].length === 0 ? endHand2(next, p) : next;
 }
-function endHand(s, closer) {
+function endHand2(s, closer) {
   const penalties = s.hands.map(
     (h, p) => p === closer ? 0 : s.opened[p] ? h.reduce((a, c) => a + penaltyValue(c), 0) : 100
   );
@@ -1373,7 +1842,7 @@ function endHand(s, closer) {
 }
 function nextScala40Hand(s) {
   if (s.phase !== "handOver") return s;
-  return deal3({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scala40Ai.ts
@@ -1510,7 +1979,7 @@ function playTurn(s, p, level, rng) {
     return null;
   }
   if (st.mustUse && st.hands[p].includes(st.mustUse)) return null;
-  const card = chooseDiscard(st, p, level, rng);
+  const card = chooseDiscard2(st, p, level, rng);
   const parts = [];
   if (melded && !s.opened[p]) parts.push("apre");
   else if (melded) parts.push(`cala ${melded} ${melded === 1 ? "combinazione" : "combinazioni"}`);
@@ -1519,11 +1988,11 @@ function playTurn(s, p, level, rng) {
   const after = discardCard(st, p, card);
   return { ...after, lastAction: `Il computer ${parts.join(", ")}` };
 }
-function chooseDiscard(s, p, level, rng) {
+function chooseDiscard2(s, p, level, rng) {
   const hand = s.hands[p];
   if (hand.length === 1) return hand[0];
   const opp = (p + 1) % s.numPlayers;
-  const keepScore = (c) => {
+  const keepScore2 = (c) => {
     if (isJoker(c)) return 1e3;
     let score2 = -penaltyValue(c);
     for (const o of hand) {
@@ -1538,7 +2007,7 @@ function chooseDiscard(s, p, level, rng) {
     if (level !== "easy" && s.opened[opp] && s.melds.some((m) => analyzeMeld([...m.cards, c]))) score2 += 20;
     return score2;
   };
-  const score = level === "hard" ? hardKeepScore(s, p) : keepScore;
+  const score = level === "hard" ? hardKeepScore(s, p) : keepScore2;
   const ranked = hand.slice().sort((a, b) => score(a) - score(b));
   if (level === "easy") return ranked[Math.floor(rng() * Math.min(3, ranked.length - 1))];
   return ranked[0];
@@ -1617,7 +2086,7 @@ var ACCUSO_POINTS = 3;
 var scopaTeam = (player) => player % 2;
 function createScopaGame(game, seed) {
   const numPlayers = game === "scopone" ? 4 : 2;
-  return deal4({
+  return deal5({
     kind: "scopa",
     game,
     numPlayers,
@@ -1640,13 +2109,13 @@ function createScopaGame(game, seed) {
     seed
   });
 }
-function deal4(s) {
+function deal5(s) {
   const handNo = s.handNo + 1;
   const n = s.numPlayers;
   let deck;
-  let attempt = 0;
+  let attempt2 = 0;
   do {
-    deck = newDeck(mulberry32(s.seed + handNo * 7919 + attempt++ * 104729 >>> 0));
+    deck = newDeck(mulberry32(s.seed + handNo * 7919 + attempt2++ * 104729 >>> 0));
   } while (s.game !== "scopone" && deck.slice(n * 3, n * 3 + 4).filter((c) => rankOf(c) === 10).length >= 3);
   const perHand = s.game === "scopone" ? 10 : 3;
   const first = (s.dealer + 1) % n;
@@ -1774,7 +2243,7 @@ function applyScopaMove(s, player, move) {
       const lastAccusi = s.game === "scopa-accusa" ? findAccusi(nh) : [];
       next = { ...next, hands: nh, stock, turn: first, lastAccusi };
     } else {
-      next = endHand2(next);
+      next = endHand3(next);
     }
   }
   return next;
@@ -1808,7 +2277,7 @@ function scoreHand(captured, scope, accusi = [0, 0]) {
   );
   return { cards, denari, settebello, primiera, scope, accusi, points, winners };
 }
-function endHand2(s) {
+function endHand3(s) {
   let captured = s.captured;
   if (s.table.length && s.lastTaker !== null) {
     const t = scopaTeam(s.lastTaker);
@@ -1821,7 +2290,7 @@ function endHand2(s) {
 }
 function nextScopaHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal5({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scopaAi.ts
@@ -1882,7 +2351,7 @@ function determinize(s, p, rng) {
   const fits = (h, q) => h.length !== 3 || findAccusi([h]).length === announced[q];
   let bag = [];
   let hands = [];
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt2 = 0; attempt2 < 30; attempt2++) {
     bag = pool.slice();
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -2020,9 +2489,9 @@ function createTrickGame(game, seed, players, goal) {
     seed,
     ...game === "briscola" && chosen > 1 ? { matchWins: chosen, handWins: new Array(teams).fill(0) } : {}
   };
-  return deal5(base);
+  return deal6(base);
 }
-function deal5(s) {
+function deal6(s) {
   const handNo = s.handNo + 1;
   const deck = newDeck(mulberry32(s.seed + handNo * 7919 + (s.redeals ?? 0) * 104729 >>> 0));
   const n = s.numPlayers;
@@ -2064,7 +2533,7 @@ function canAmmontare(s, player) {
 function ammontare(s, player) {
   if (!canAmmontare(s, player)) throw new Error("Puoi ammontare solo con al massimo 1 punto e \u2153, prima di giocare");
   const thirds = handThirds(s.hands[player]);
-  const redealt = deal5({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
+  const redealt = deal6({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
   return { ...redealt, lastAmmonto: { player, thirds } };
 }
 function findTresetteAccusi(hand, player) {
@@ -2205,9 +2674,9 @@ function resolveTrick(s) {
     lastDraws: showDraws ? draws : null,
     shown
   });
-  return hands.every((h) => h.length === 0) ? endHand3(next) : next;
+  return hands.every((h) => h.length === 0) ? endHand4(next) : next;
 }
-function endHand3(s) {
+function endHand4(s) {
   const teams = numTeams(s);
   const raw = new Array(teams).fill(0);
   s.captured.forEach((cards, p) => {
@@ -2267,7 +2736,7 @@ function isGameOver(s) {
 }
 function nextHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal5({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal6({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/trickAi.ts
@@ -2456,7 +2925,7 @@ function determinize2(s, p, rng) {
   const others = s.hands.map((_, i) => i).filter((i) => i !== p);
   const stockHidden = trumpInStock ? s.stock.length - 1 : s.stock.length;
   const voids = s.voids ?? [];
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt2 = 0; attempt2 < 12; attempt2++) {
     const bag = pool.filter((c) => !others.some((q) => forced.get(q)?.includes(c)));
     shuffleInPlace(bag, rng);
     const hands = s.hands.map((h) => h.slice());
@@ -2465,7 +2934,7 @@ function determinize2(s, p, rng) {
     for (const q of order) {
       const need = s.hands[q].length;
       const mine = (forced.get(q) ?? []).slice(0, need);
-      const allowed = (c) => attempt >= 10 || !(voids[q] ?? []).includes(suitOf(c));
+      const allowed = (c) => attempt2 >= 10 || !(voids[q] ?? []).includes(suitOf(c));
       for (let i = 0; i < bag.length && mine.length < need; ) {
         if (allowed(bag[i])) mine.push(bag.splice(i, 1)[0]);
         else i++;
@@ -2553,6 +3022,8 @@ function createCardState(game, seed, players, level, goal, blackjack, poker) {
       return createScopaGame(game, seed);
     case "scala40":
       return createScala40Game(seed);
+    case "burraco":
+      return createBurracoGame(seed, players, goal);
     case "texas":
       return createPokerGame(seed, goal, poker);
     default:
@@ -2566,6 +3037,7 @@ function currentActor(state) {
     case "scopa":
       return state.phase === "playing" ? state.turn : -1;
     case "scala40":
+    case "burraco":
       return state.phase === "draw" || state.phase === "play" ? state.turn : -1;
     case "poker":
       return state.phase === "betting" ? state.turn : -1;
@@ -2600,6 +3072,8 @@ function autoStep(state, level, rng) {
       return applyScopaMove(state, state.turn, chooseScopaMove(state, state.turn, level, rng));
     case "scala40":
       return state.phase === "draw" ? scala40AiDraw(state, state.turn, level) : scala40AiPlay(state, state.turn, level, rng);
+    case "burraco":
+      return state.phase === "draw" ? burracoAiDraw(state, state.turn, level) : burracoAiPlay(state, state.turn, level, rng);
     case "poker":
       try {
         return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
@@ -2638,6 +3112,20 @@ function applyMove(state, seat, m) {
           return undoDiscardDraw(state, seat);
       }
       break;
+    case "burraco":
+      switch (m.kind) {
+        case "draw":
+          return burracoDraw(state, seat, m.from);
+        case "meld":
+          return burracoMeld(state, seat, m.cards);
+        case "attach":
+          return burracoAttach(state, seat, [m.card], m.meldId);
+        case "attachCards":
+          return burracoAttach(state, seat, m.cards, m.meldId);
+        case "discard":
+          return burracoDiscard(state, seat, m.card);
+      }
+      break;
     case "poker":
       if (m.kind !== "poker") break;
       return pokerAct(state, seat, m.action);
@@ -2658,6 +3146,8 @@ function nextHandOf(state) {
       return nextHand(state);
     case "scala40":
       return nextScala40Hand(state);
+    case "burraco":
+      return nextBurracoHand(state);
     case "poker":
       return nextPokerHand(state);
     case "blackjack":
@@ -2769,6 +3259,36 @@ function viewFor(state, seat) {
         lastHand: s.lastHand && {
           closer: P(s.lastHand.closer),
           penalties: rotPlayers(s.lastHand.penalties)
+        },
+        seed: 0
+      };
+    }
+    case "burraco": {
+      const s = state;
+      const team = (t) => T(t, 2);
+      const h = s.lastHand;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        // i pozzetti restano coperti finché qualcuno non li prende
+        pozzetti: rotTeams(s.pozzetti.map(hide)),
+        pozzettoBy: rotTeams(s.pozzettoBy.map(P)),
+        melds: s.melds.map((m) => ({ ...m, team: team(m.team) })),
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        lastAction: s.lastAction && { ...s.lastAction, player: P(s.lastAction.player) },
+        lastTake: s.lastTake && { ...s.lastTake, player: P(s.lastTake.player) },
+        scores: rotTeams(s.scores),
+        lastHand: h && {
+          closer: h.closer < 0 ? h.closer : team(h.closer),
+          melded: rotTeams(h.melded),
+          burraco: rotTeams(h.burraco),
+          bonus: rotTeams(h.bonus),
+          inHand: rotTeams(h.inHand),
+          pozzetto: rotTeams(h.pozzetto),
+          closing: rotTeams(h.closing),
+          points: rotTeams(h.points)
         },
         seed: 0
       };

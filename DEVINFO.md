@@ -94,20 +94,14 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    una partita di carte (serve anche la nuova versione di `card-game`); `20261208000001_reflex_online.sql` aggiunge
    l'online del Reflex tester; `20261209000001_blackjack_online.sql` le stanze di Blackjack (con la nuova `card-game`); `20261210000001_words_timer.sql`
    i 3 minuti per ogni parola nelle sfide online di Indovina la parola; `20261212000001_chat.sql` aggiunge le chat
-   private e di gruppo cifrate end-to-end (serve l'app 10.4).
+   private e di gruppo cifrate end-to-end (serve l'app 10.4); `20261213000001_burraco_online.sql` le stanze di
+   Burraco (con la nuova `card-game`); `20261214000001_pixel_online.sql` l'online di Pixel Lettere (va eseguita dopo
+   quella delle chat).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
 4. Copia `.env.example` in `.env` e inserisci *Project URL* e chiave **publishable/anon** (mai la `service_role`).
 5. **Authentication → URL Configuration → Redirect URLs**: aggiungi `exp://**` e `gameslobby://**`.
-
-<details>
-<summary>Accesso con Google (facoltativo)</summary>
-
-1. [Google Cloud Console](https://console.cloud.google.com) → *Credentials → OAuth client ID* → **Web application**.
-2. *Authorized redirect URIs*: `https://<ref>.supabase.co/auth/v1/callback`.
-3. Supabase → **Authentication → Providers → Google**: abilita e incolla Client ID e Secret.
-</details>
 
 <details>
 <summary>Accesso con Apple (solo iPhone)</summary>
@@ -159,15 +153,16 @@ app/                         Schermate (Expo Router)
   flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
   words/ · words-play.tsx    Indovina la parola: menu (Gioca · Online · Statistiche · Regole) e partita
   angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Online · Statistiche · Regole) e partita
+  pixel/ · pixel-play.tsx    Pixel Lettere: menu (Gioca · Online · Statistiche · Regole) e partita
   reflex/ · reflex-play.tsx  Reflex tester: menu (Gioca · Online · Statistiche · Regole) e prova
   puzzle-room/[id].tsx       Sfida online dei giochi del giorno (attesa, round, classifica)
   chess-room/[id].tsx        Partita a scacchi online
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
 src/features/
-  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, poker, blackjack,
-                             IA (trickAi, scopaAi, scala40Ai, pokerAi), viste online (views), funzioni comuni (auto)
-  cards/components/          Tavoli (Table, Scala40Table, PokerTable, BlackjackTable), carte, animazioni, riepiloghi
+  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, burraco, poker, blackjack,
+                             IA (trickAi, scopaAi, scala40Ai, burracoAi, pokerAi), viste online (views), funzioni comuni (auto)
+  cards/components/          Tavoli (Table, Scala40Table, BurracoTable, PokerTable, BlackjackTable), carte, animazioni, riepiloghi
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
@@ -175,6 +170,8 @@ src/features/
                              cartina finale (LocationMap; forme in worldShapes e riquadri in countryBoxes, generati)
   words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
   angles/                    Indovina l'angolo: regole (engine), disegno e tastierino, store
+  pixel/                     Pixel Lettere: alfabeto a pixel (font, copiato nel database), regole (engine),
+                             lettere e griglia, store
   reflex/                    Reflex tester: regole e punti (engine), riquadro del test (ReflexPad), statistiche
   puzzle/                    Parti comuni dei giochi del giorno (data, statistiche, menu, regole) e il loro online
                              (stanze, round e punti, attesa, partita)
@@ -216,6 +213,9 @@ in quattro, 11 o 21 a smazzata nel Tresette più gli accusi, conservazione delle
 vista online mostri carte altrui (tranne quelle pubbliche, come le carte pescate nel Tresette in due).
 Le regole particolari hanno test dedicati: scambio del 7 e obblighi a mazzo finito nel 151, accuse alla
 distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
+Il **Burraco** ha test sulle combinazioni (scale e combinazioni, matte, pulito e sporco), su pozzetto e chiusura e
+sui punti di fine smazzata, più partite intere tra computer in 2 e in 4 a ogni livello che controllano che le 108
+carte restino sempre tutte in gioco.
 Il **Blackjack** è verificato mano per mano con sabot preparati apposta (pagamenti 3 a 2, sbirciata del banco,
 assicurazione, divisioni e assi divisi, raddoppio, resa, banco sul 17 soft) e con una simulazione di decine di
 migliaia di mani giocate con la strategia di base, il cui vantaggio del banco deve restare intorno ai valori teorici
@@ -224,8 +224,8 @@ Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione ini
 tra livelli del computer, compreso il finale donna contro re portato al matto.
 Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coordinate, nomi che non si confondono,
 parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
-della bandiera a ogni errore, sugli indizi dell'angolo, sulla sfida del giorno uguale per tutti e sui punti e la
-classifica delle sfide online.
+della bandiera a ogni errore, sugli indizi dell'angolo, sui pixel di Pixel Lettere (con l'alfabeto confrontato con quello
+del database), sulla sfida del giorno uguale per tutti e sui punti e la classifica delle sfide online.
 
 ## Compilare l'APK
 

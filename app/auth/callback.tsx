@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { supabase } from '@/lib/supabase';
 
-/** Destinazione dei link di conferma email e del ritorno da Google. */
+/** Destinazione dei link di conferma email. */
 export default function AuthCallback() {
   const { code } = useLocalSearchParams<{ code?: string }>();
 

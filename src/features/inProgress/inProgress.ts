@@ -15,6 +15,7 @@ import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useGameStore } from '@/features/game/store/gameStore';
+import { usePixelStore } from '@/features/pixel/store';
 import { useWordStore } from '@/features/words/store';
 
 interface InProgressPrefs {
@@ -48,6 +49,7 @@ const PUZZLES = [
   { key: 'flags', name: 'Indovina la bandiera', store: useFlagStore },
   { key: 'words', name: 'Indovina la parola', store: useWordStore },
   { key: 'angles', name: "Indovina l'angolo", store: useAngleStore },
+  { key: 'pixel', name: 'Pixel Lettere', store: usePixelStore },
 ] as const;
 
 /** Partite in corso adesso. */
@@ -74,6 +76,7 @@ export function useInProgressGames(): InProgressGame[] {
   useFlagStore((s) => s.games);
   useWordStore((s) => s.games);
   useAngleStore((s) => s.games);
+  usePixelStore((s) => s.games);
   return listInProgress();
 }
 
@@ -130,7 +133,7 @@ const hydrated = (store: Persisted) =>
 /** All'avvio: con la preferenza spenta chiude le partite rimaste aperte (app chiusa durante una partita). */
 export function useCloseLeftoversAtStartup() {
   useEffect(() => {
-    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCardStore, useFlagStore, useWordStore, useAngleStore];
+    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCardStore, useFlagStore, useWordStore, useAngleStore, usePixelStore];
     Promise.all(stores.map((s) => hydrated(s as unknown as Persisted)))
       .then(() => {
         if (!useInProgressPrefs.getState().keep) closeInProgress({ daily: false });

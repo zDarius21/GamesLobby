@@ -8,6 +8,8 @@ import { AngleHint } from '@/features/angles/engine';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, FlagGame, suggest } from '@/features/flags/engine';
 import { LocationMap } from '@/features/flags/LocationMap';
+import { AlphabetButton, fitPixelSize, PIXEL_REVEAL_MS, PixelBoard, PixelLegend, usePixelColors } from '@/features/pixel/components';
+import { parsePixelMarks, PIXEL_WORD_LENGTH, PixelMark } from '@/features/pixel/engine';
 import { TryDots } from '@/features/reflex/components';
 import { formatTry, REFLEX_ROUNDS } from '@/features/reflex/engine';
 import { ReflexPad } from '@/features/reflex/ReflexPad';
@@ -118,7 +120,22 @@ function proxColor(p: number): string {
 /** Progressi di un giocatore nel round in corso, senza svelare niente: colori (parole) o vicinanza (bandiere, angoli). */
 function Pattern({ game, p }: { game: PuzzleGameId; p: PuzzleRoomPlayer }) {
   const c = useMarkColors();
+  const px = usePixelColors();
   if (game === 'reflex') return <Ionicons name="hourglass-outline" size={16} color="#94a3b8" accessibilityLabel="Sta giocando il round" />;
+  if (game === 'pixel') {
+    // Pixel Lettere: per ogni tentativo le lettere giuste (blu) e le altre (grigio)
+    return (
+      <View style={{ gap: 1.5 }}>
+        {(p.pattern as string[]).map((row, r) => (
+          <View key={r} style={{ flexDirection: 'row', gap: 1.5 }}>
+            {row.split('').map((ch, i) => (
+              <View key={i} style={{ width: 6, height: 6, borderRadius: 1, backgroundColor: ch === 'r' ? px.right : px.unknown }} />
+            ))}
+          </View>
+        ))}
+      </View>
+    );
+  }
   if (game === 'words') {
     return (
       <View style={{ gap: 1.5 }}>
@@ -496,6 +513,127 @@ export function WordsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
             marks={kbMarks}
             onKey={onKey}
             canSend={playing && settled && !busy && current.length === WORD_LENGTH}
+          />
+        </View>
+      ) : (
+        <View className="pb-2 pt-2">
+          <RoundDone state={state} me={me} reload={reload} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+// ---------- Pixel Lettere ----------
+
+/** Pixel Lettere non dice se una lettera c'è nella parola: la tastiera resta senza colori. */
+const NO_KEY_MARKS = {};
+
+export function PixelOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
+  const f = useAnimFactor();
+  const { width: screenW } = useWindowDimensions();
+  const [current, setCurrent] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [shake, setShake] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [boardH, setBoardH] = useState(0);
+
+  const rows = state.me.guesses as { w: string; m: string }[];
+  const guesses = rows.map((g) => g.w);
+  const marks: PixelMark[][] = useMemo(() => rows.map((g) => parsePixelMarks(g.m)), [rows]);
+  const mine = state.players.find((p) => p.user_id === me);
+  const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
+  const round = mine?.round ?? 0;
+  const n = guesses.length;
+
+  // lettere già comparse nel round (quelle che c'erano quando si è aperta la stanza non si rivelano di nuovo)
+  const [shown, setShown] = useState({ round, n });
+  const shownN = shown.round === round ? shown.n : 0;
+  const revealing = n > shownN;
+  const settled = !revealing;
+
+  useEffect(() => {
+    if (!revealing) return;
+    const t = setTimeout(() => setShown({ round, n }), PIXEL_REVEAL_MS * f);
+    return () => clearTimeout(t);
+  }, [revealing, round, n, f]);
+
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(null), 1800);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  // 4 minuti per ogni parola
+  const left = useRoundCountdown(state, mine, playing, reload);
+
+  if (done && settled) return <FinalResults state={state} me={me} />;
+
+  const onKey = async (k: string) => {
+    if (!playing || busy || !settled) return;
+    if (k === '<<') return setCurrent('');
+    if (k === '<') return setCurrent((c) => c.slice(0, -1));
+    if (k === '>') {
+      if (current.length < PIXEL_WORD_LENGTH) {
+        setMessage('Mancano delle lettere');
+        setShake((s) => s + 1);
+        return;
+      }
+      setBusy(true);
+      try {
+        await puzzleGuess(state.room.id, current);
+        setCurrent('');
+        await reload();
+      } catch (e) {
+        setMessage(puzzleErrorMessage(e));
+        setShake((s) => s + 1);
+        safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (current.length < PIXEL_WORD_LENGTH) {
+      setCurrent((c) => c + k);
+      safe(Haptics.selectionAsync());
+    }
+  };
+
+  const size = fitPixelSize(Math.min(screenW, 520) - 32, boardH || 360, 56);
+
+  return (
+    <View className="flex-1">
+      <OpponentsBar state={state} me={me} />
+      <View className="h-12 flex-row items-center">
+        <View className="w-12" />
+        <View className="flex-1 flex-row items-center justify-center gap-2">
+          {message ? <Toast message={message} /> : left !== null ? <Countdown ms={left} /> : null}
+        </View>
+        <AlphabetButton className="-mr-3" />
+      </View>
+      <View className="flex-1 items-center justify-center" onLayout={(e) => setBoardH(e.nativeEvent.layout.height)}>
+        <PixelBoard
+          key={round}
+          guesses={guesses}
+          marks={marks}
+          current={current}
+          size={size}
+          revealLast={revealing}
+          shake={shake}
+          showCurrent={playing}
+        />
+      </View>
+      <View className="pt-1">
+        <PixelLegend />
+      </View>
+      {playing || !settled ? (
+        <View className="-mx-2 items-center pb-2 pt-2">
+          <WordKeyboard
+            width={Math.min(screenW - 16, 560)}
+            marks={NO_KEY_MARKS}
+            onKey={onKey}
+            canSend={playing && settled && !busy && current.length === PIXEL_WORD_LENGTH}
           />
         </View>
       ) : (

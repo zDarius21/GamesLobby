@@ -226,7 +226,7 @@ README), come per Android.
 | L'app si installa ma non si apre | Attiva la Modalità sviluppatore (4.3). |
 | L'app funziona ma senza account e partite online | Mancano le chiavi di Supabase su EAS (3.3): aggiungile e ricompila. |
 | "Accedi con Apple" dà errore | Controlla che l'identificativo dell'app sia in *Client IDs* del provider Apple su Supabase (3.4). |
-| Dopo il login con Google o via email non torna nell'app | Controlla che `gameslobby://**` sia tra i *Redirect URLs* di Supabase. |
+| Dopo la conferma dell'email non torna nell'app | Controlla che `gameslobby://**` sia tra i *Redirect URLs* di Supabase. |
 | Expo Go segnala una versione non compatibile | Expo Go supporta solo l'ultima versione di Expo: usa la strada A o B. |
 | La build resta a lungo "in coda" | È normale con il piano gratuito di Expo: aspetta, oppure valuta un piano a pagamento. |
 
@@ -246,7 +246,7 @@ Limiti dell'Apple ID gratuito:
 
 - l'app **scade dopo 7 giorni**: poi non si apre più e va reinstallata (passo 8.4). Dati e accesso restano;
 - l'**accesso con Apple non funziona**: gli account gratuiti non possono firmarlo. Il pulsante compare ma dà
-  errore; Google ed email funzionano;
+  errore; l'accesso con email funziona;
 - l'app usa un identificativo diverso, `com.sudokuplus.app.local`, perché `com.sudokuplus.app` è riservato al team
   a pagamento. Può convivere con la versione installata da EAS o TestFlight.
 

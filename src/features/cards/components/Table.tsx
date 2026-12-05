@@ -6,7 +6,7 @@ import { LayoutChangeEvent, Modal, Pressable, Text, useWindowDimensions, View } 
 import { AppText, Button } from '@/ui/components';
 import { seatNames } from '../catalog';
 import { TABLE_BACKGROUNDS, useCardPrefs } from '../prefs';
-import { Card, CardGameId, cardName, rankOf, sortHand } from '../engine/deck';
+import { Card, CardGameId, cardName, HandOrder, rankOf, sortHand } from '../engine/deck';
 import { Accuso, ACCUSO_POINTS, accusaLabel, accusiCount, captureOptions, ScopaMove, ScopaState, scopaTeam } from '../engine/scopa';
 import {
   canAmmontare,
@@ -821,7 +821,9 @@ export function ScopaTable({
   const [choosing, setChoosing] = useState<{ card: Card; options: Card[][] } | null>(null);
   const animF = useAnimFactor();
   const myTurn = state.phase === 'playing' && state.turn === 0;
-  const hand = sortHand(state.hands[0]);
+  const order = useCardPrefs((p) => p.scopaHandOrder);
+  const setOrder = useCardPrefs((p) => p.setScopaHandOrder);
+  const hand = sortHand(state.hands[0], undefined, order);
   const active = (p: number) => state.phase === 'playing' && state.turn === p;
   const lm = state.lastMove;
 
@@ -1003,7 +1005,7 @@ export function ScopaTable({
               <AccusiBanner names={names} accusi={accusi} numPlayers={state.numPlayers} />
             )}
             {lm && <LastMove names={names} move={lm} />}
-            <View className="flex-row items-center gap-3">
+            <View className="flex-row flex-wrap items-center justify-center gap-3 px-2">
               {/* mazzo da cui si distribuiscono le carte (Scopa e Scopa accusa) */}
               {state.stock.length > 0 && (
                 <View className="items-center gap-0.5">
@@ -1017,6 +1019,7 @@ export function ScopaTable({
                 active={active(0)}
                 extra={captureInfo(scopaTeam(0))}
               />
+              {state.hands[0].length > 1 && <HandOrderButton order={order} onChange={setOrder} />}
             </View>
           </View>
         </View>
@@ -1089,6 +1092,25 @@ export function ScopaTable({
         <MyHand cards={hand} playable={() => myTurn} onPlay={tap} />
       )}
     </View>
+  );
+}
+
+const ORDER_TEXT: Record<HandOrder, string> = { suit: 'seme', rank: 'numero' };
+
+/** Cambia l'ordine delle carte in mano: per seme o per numero (resta salvato). */
+function HandOrderButton({ order, onChange }: { order: HandOrder; onChange: (o: HandOrder) => void }) {
+  const next: HandOrder = order === 'suit' ? 'rank' : 'suit';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Carte in mano ordinate per ${ORDER_TEXT[order]}. Tocca per ordinarle per ${ORDER_TEXT[next]}`}
+      onPress={() => onChange(next)}
+      hitSlop={8}
+      className="flex-row items-center gap-1 rounded-full bg-black/25 px-3 py-1 active:opacity-60"
+    >
+      <Ionicons name="swap-horizontal" size={14} color="#fff" />
+      <AppText className="text-xs font-semibold text-white">Per {ORDER_TEXT[order]}</AppText>
+    </Pressable>
   );
 }
 

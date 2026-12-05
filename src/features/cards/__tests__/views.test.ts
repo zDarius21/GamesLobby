@@ -44,6 +44,6 @@ describe('viste online', () => {
 
 /** Carte visibili a tutti (tavolo, prese, scarti, combinazioni, briscola, ultima mossa). */
 function isPublic(v: any, c: string): boolean {
-  const pub = JSON.stringify([v.table, v.captured, v.trick, v.lastTrick, v.trump, v.discard, v.melds, v.lastMove, v.board, v.lastHand, v.lastAccusi, v.mustUse]);
+  const pub = JSON.stringify([v.table, v.captured, v.trick, v.lastTrick, v.trump, v.discard, v.melds, v.lastMove, v.board, v.lastHand, v.lastAccusi, v.mustUse, v.lastTake]);
   return pub.includes(`"${c}"`);
 }

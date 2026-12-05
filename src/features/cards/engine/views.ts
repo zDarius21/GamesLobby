@@ -3,6 +3,7 @@
  * il posto 0 (come contro il computer) e le carte che non deve vedere sono nascoste ("??").
  */
 import type { CardState } from './auto';
+import type { BurracoState } from './burraco';
 import type { PokerState } from './poker';
 import type { Scala40State } from './scala40';
 import type { ScopaState } from './scopa';
@@ -114,6 +115,36 @@ export function viewFor(state: CardState, seat: number): CardState {
         lastHand: s.lastHand && {
           closer: P(s.lastHand.closer),
           penalties: rotPlayers(s.lastHand.penalties),
+        },
+        seed: 0,
+      };
+    }
+    case 'burraco': {
+      const s: BurracoState = state;
+      const team = (t: number) => T(t, 2)!;
+      const h = s.lastHand;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        // i pozzetti restano coperti finché qualcuno non li prende
+        pozzetti: rotTeams(s.pozzetti.map(hide)),
+        pozzettoBy: rotTeams(s.pozzettoBy.map(P)),
+        melds: s.melds.map((m) => ({ ...m, team: team(m.team) })),
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        lastAction: s.lastAction && { ...s.lastAction, player: P(s.lastAction.player) },
+        lastTake: s.lastTake && { ...s.lastTake, player: P(s.lastTake.player) },
+        scores: rotTeams(s.scores),
+        lastHand: h && {
+          closer: h.closer < 0 ? h.closer : team(h.closer),
+          melded: rotTeams(h.melded),
+          burraco: rotTeams(h.burraco),
+          bonus: rotTeams(h.bonus),
+          inHand: rotTeams(h.inHand),
+          pozzetto: rotTeams(h.pozzetto),
+          closing: rotTeams(h.closing),
+          points: rotTeams(h.points),
         },
         seed: 0,
       };

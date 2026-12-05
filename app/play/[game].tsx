@@ -7,6 +7,7 @@ import { GameOverModal, HandOverModal } from '@/features/cards/components/Result
 import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
+import { BurracoTable } from '@/features/cards/components/BurracoTable';
 import { BlackjackTable } from '@/features/cards/components/BlackjackTable';
 import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
@@ -44,7 +45,7 @@ function Play({ game }: { game: CardGameId }) {
   useEffect(() => {
     if (!state || !needsAutoStep(state)) return;
     // le pause seguono la velocità delle animazioni scelta nel profilo
-    const delay = (state.phase === 'trickDone' ? 750 : state.kind === 'scala40' ? 900 : 750) * animF;
+    const delay = (state.phase === 'trickDone' ? 750 : state.kind === 'scala40' || state.kind === 'burraco' ? 900 : 750) * animF;
     const t = setTimeout(() => step(game), delay);
     return () => clearTimeout(t);
   }, [state, step, game, animF]);
@@ -158,6 +159,8 @@ function Play({ game }: { game: CardGameId }) {
         <ScopaTable game={game} state={state} onMove={(m) => playHumanScopa(game, m)} />
       ) : state.kind === 'scala40' ? (
         <Scala40Table state={state} onMove={(m) => humanMove(game, m)} />
+      ) : state.kind === 'burraco' ? (
+        <BurracoTable state={state} onMove={(m) => humanMove(game, m)} />
       ) : state.kind === 'blackjack' ? (
         <BlackjackTable state={state} onAct={(a) => humanMove(game, { kind: 'blackjack', action: a })} />
       ) : state.kind === 'poker' ? (

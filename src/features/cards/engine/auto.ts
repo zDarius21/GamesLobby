@@ -13,6 +13,18 @@ import {
   BlackjackTableState,
   createBlackjackTable,
 } from './blackjackTable';
+import {
+  BURRACO_GOALS,
+  burracoAttach,
+  burracoDiscard,
+  burracoDraw,
+  burracoMeld,
+  burracoOutcome,
+  BurracoState,
+  createBurracoGame,
+  nextBurracoHand,
+} from './burraco';
+import { burracoAiDraw, burracoAiPlay } from './burracoAi';
 import type { AiLevel, Card, CardGameId } from './deck';
 import type { FCard } from './french';
 import {
@@ -64,7 +76,7 @@ import {
 } from './trick';
 import { chooseTrickCard } from './trickAi';
 
-export type CardState = TrickState | ScopaState | Scala40State | PokerState | BlackjackState | BlackjackTableState;
+export type CardState = TrickState | ScopaState | Scala40State | BurracoState | PokerState | BlackjackState | BlackjackTableState;
 export type Outcome = 'won' | 'lost' | 'draw';
 
 /** Mossa di un giocatore, indipendente dal posto a tavola. */
@@ -80,6 +92,8 @@ export type CardMove =
   | { kind: 'open'; groups: FCard[][] }
   | { kind: 'meld'; cards: FCard[] }
   | { kind: 'attach'; card: FCard; meldId: number }
+  /** Burraco: attacca una o più carte a una combinazione della squadra. */
+  | { kind: 'attachCards'; cards: FCard[]; meldId: number }
   | { kind: 'discard'; card: FCard }
   | { kind: 'undoDraw' }
   | { kind: 'poker'; action: PokerAction }
@@ -95,6 +109,7 @@ export const PLAYERS: Record<CardGameId, number> = {
   tresette: 4,
   'tresette-perdere': 4,
   scala40: 2,
+  burraco: 2,
   texas: 4,
   blackjack: 1,
 };
@@ -121,6 +136,8 @@ export function playerOptions(game: CardGameId): number[] {
     case 'tresette':
     case 'tresette-perdere':
       return trickPlayerOptions(game);
+    case 'burraco':
+      return [2, 4];
     default:
       return [PLAYERS[game]];
   }
@@ -133,6 +150,8 @@ export function goalOptions(game: CardGameId): { value: number; label: string }[
     case 'tresette':
     case 'tresette-perdere':
       return trickGoalOptions(game);
+    case 'burraco':
+      return BURRACO_GOALS.map((g) => ({ value: g, label: `A ${g}` }));
     case 'texas':
       // nel poker si sceglie con quante fiches parte ciascuno
       return POKER_START_OPTIONS.map((v) => ({ value: v, label: fmtPokerChips(v) }));
@@ -150,6 +169,7 @@ export function defaultGoal(options: { value: number }[], game: CardGameId): num
 /** Lunghezza scelta per una partita (da mostrare), o null. */
 export function goalLabel(state: CardState): string | null {
   if (state.kind === 'poker') return `${fmtPokerChips(state.startChips ?? START_CHIPS)} fiches a testa`;
+  if (state.kind === 'burraco') return `a ${state.target}`;
   if (state.kind !== 'trick') return null;
   if (state.game === 'briscola') return isBriscolaMatch(state) ? `${state.matchWins} su ${state.matchWins! * 2 - 1}` : null;
   return null;
@@ -189,6 +209,8 @@ export function createCardState(
       return createScopaGame(game, seed);
     case 'scala40':
       return createScala40Game(seed);
+    case 'burraco':
+      return createBurracoGame(seed, players, goal);
     case 'texas':
       return createPokerGame(seed, goal, poker);
     default:
@@ -204,6 +226,8 @@ export function outcomeFor(state: CardState): Outcome {
       return trickOutcome(state);
     case 'scala40':
       return scala40Outcome(state);
+    case 'burraco':
+      return burracoOutcome(state);
     case 'poker':
       return pokerOutcome(state);
     case 'blackjack':
@@ -221,6 +245,7 @@ export function currentActor(state: CardState): number {
     case 'scopa':
       return state.phase === 'playing' ? state.turn : -1;
     case 'scala40':
+    case 'burraco':
       return state.phase === 'draw' || state.phase === 'play' ? state.turn : -1;
     case 'poker':
       return state.phase === 'betting' ? state.turn : -1;
@@ -264,6 +289,10 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
       return state.phase === 'draw'
         ? scala40AiDraw(state, state.turn, level)
         : scala40AiPlay(state, state.turn, level, rng);
+    case 'burraco':
+      return state.phase === 'draw'
+        ? burracoAiDraw(state, state.turn, level)
+        : burracoAiPlay(state, state.turn, level, rng);
     case 'poker':
       try {
         return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
@@ -305,6 +334,20 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
           return undoDiscardDraw(state, seat);
       }
       break;
+    case 'burraco':
+      switch (m.kind) {
+        case 'draw':
+          return burracoDraw(state, seat, m.from);
+        case 'meld':
+          return burracoMeld(state, seat, m.cards);
+        case 'attach':
+          return burracoAttach(state, seat, [m.card], m.meldId);
+        case 'attachCards':
+          return burracoAttach(state, seat, m.cards, m.meldId);
+        case 'discard':
+          return burracoDiscard(state, seat, m.card);
+      }
+      break;
     case 'poker':
       if (m.kind !== 'poker') break;
       return pokerAct(state, seat, m.action);
@@ -326,6 +369,8 @@ export function nextHandOf(state: CardState): CardState {
       return nextHand(state);
     case 'scala40':
       return nextScala40Hand(state);
+    case 'burraco':
+      return nextBurracoHand(state);
     case 'poker':
       return nextPokerHand(state);
     case 'blackjack':

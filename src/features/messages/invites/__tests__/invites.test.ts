@@ -133,13 +133,14 @@ describe('rotte e ingresso per ogni tipo', () => {
     expect(onlineHref('puzzle', 'flags')).toBe('/flags/online');
     expect(onlineHref('puzzle', 'words')).toBe('/words/online');
     expect(onlineHref('puzzle', 'angles')).toBe('/angles/online');
+    expect(onlineHref('puzzle', 'pixel')).toBe('/pixel/online');
     expect(onlineHref('puzzle', 'reflex')).toBe('/reflex/online');
   });
 
-  it('nel foglio dei giochi ci sono Sudoku, scacchi, tutti i giochi di carte e i quattro del giorno', () => {
+  it('nel foglio dei giochi ci sono Sudoku, scacchi, tutti i giochi di carte e i cinque del giorno', () => {
     const ids = SHAREABLE_GAMES.map((g) => g.id);
-    expect(ids).toEqual(expect.arrayContaining(['sudoku', 'chess', 'flags', 'words', 'angles', 'reflex', ...CARD_GAME_IDS]));
-    expect(ids).toHaveLength(6 + CARD_GAME_IDS.length);
+    expect(ids).toEqual(expect.arrayContaining(['sudoku', 'chess', 'flags', 'words', 'angles', 'pixel', 'reflex', ...CARD_GAME_IDS]));
+    expect(ids).toHaveLength(7 + CARD_GAME_IDS.length);
   });
 });
 

@@ -61,6 +61,8 @@ function RootNavigator() {
         <Stack.Screen name="words-play" />
         <Stack.Screen name="angles" />
         <Stack.Screen name="angles-play" />
+        <Stack.Screen name="pixel" />
+        <Stack.Screen name="pixel-play" />
         <Stack.Screen name="reflex" />
         <Stack.Screen name="reflex-play" options={{ gestureEnabled: false }} />
         <Stack.Screen name="puzzle-room/[id]" options={{ gestureEnabled: false }} />

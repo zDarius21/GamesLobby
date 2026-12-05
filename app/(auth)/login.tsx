@@ -8,7 +8,6 @@ import {
   resetPassword,
   signInWithApple,
   signInWithEmail,
-  signInWithGoogle,
 } from '@/features/auth/authActions';
 import { AppText, Button, Input, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
@@ -16,7 +15,7 @@ import { useTheme } from '@/ui/theme';
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState<'email' | 'google' | 'apple' | null>(null);
+  const [busy, setBusy] = useState<'email' | 'apple' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [apple, setApple] = useState(false);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -26,7 +25,7 @@ export default function LoginScreen() {
     if (Platform.OS === 'ios') isAppleAvailable().then(setApple);
   }, []);
 
-  const run = async (kind: 'email' | 'google' | 'apple', fn: () => Promise<unknown>) => {
+  const run = async (kind: 'email' | 'apple', fn: () => Promise<unknown>) => {
     setBusy(kind);
     setError(null);
     try {
@@ -98,22 +97,14 @@ export default function LoginScreen() {
           <Button title="Password dimenticata?" variant="ghost" onPress={forgot} />
         </View>
 
-        <View className="my-6 flex-row items-center gap-3">
-          <View className="h-px flex-1 bg-slate-200 dark:bg-neutral-800" />
-          <AppText variant="caption">oppure</AppText>
-          <View className="h-px flex-1 bg-slate-200 dark:bg-neutral-800" />
-        </View>
-
-        <View className="gap-3">
-          <Button
-            title="Continua con Google"
-            icon="logo-google"
-            variant="secondary"
-            loading={busy === 'google'}
-            disabled={busy !== null}
-            onPress={() => run('google', signInWithGoogle)}
-          />
-          {apple && (
+        {/* accesso con Apple (solo iPhone) */}
+        {apple && (
+          <>
+            <View className="my-6 flex-row items-center gap-3">
+              <View className="h-px flex-1 bg-slate-200 dark:bg-neutral-800" />
+              <AppText variant="caption">oppure</AppText>
+              <View className="h-px flex-1 bg-slate-200 dark:bg-neutral-800" />
+            </View>
             <AppleAuthentication.AppleAuthenticationButton
               buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
               buttonStyle={
@@ -125,8 +116,8 @@ export default function LoginScreen() {
               style={{ height: 56 }}
               onPress={() => run('apple', signInWithApple)}
             />
-          )}
-        </View>
+          </>
+        )}
 
         <Button
           title="Non hai un account? Registrati"

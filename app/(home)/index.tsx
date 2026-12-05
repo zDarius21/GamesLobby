@@ -14,6 +14,8 @@ import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useWordStore } from '@/features/words/store';
 import { useAngleStore } from '@/features/angles/store';
+import { PIXEL_TITLE } from '@/features/pixel/engine';
+import { usePixelStore } from '@/features/pixel/store';
 import { REFLEX_TAGLINE, REFLEX_TITLE } from '@/features/reflex/engine';
 import { UpdateBanner } from '@/features/updates/UpdateBanner';
 import { Avatar } from '@/ui/Avatar';
@@ -30,6 +32,7 @@ export default function LobbyScreen() {
   const flagDaily = useFlagStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
   const angleDaily = useAngleStore((s) => s.games.daily);
+  const pixelDaily = usePixelStore((s) => s.games.daily);
 
   return (
     <Screen scroll>
@@ -92,6 +95,16 @@ export default function LobbyScreen() {
           color="#7c3aed"
           inProgress={angleDaily?.day === todayKey() && angleDaily.status === 'playing' && angleDaily.guesses.length > 0}
           href="/angles"
+        />
+      </View>
+      <View className="mt-3">
+        <GameTile
+          name={PIXEL_TITLE}
+          tagline="Indovina la parola dai pixel: ogni tentativo scopre una riga in più"
+          icon="checkerboard"
+          color="#2563eb"
+          inProgress={pixelDaily?.day === todayKey() && pixelDaily.status === 'playing' && pixelDaily.guesses.length > 0}
+          href="/pixel"
         />
       </View>
 

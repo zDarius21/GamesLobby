@@ -10,6 +10,7 @@ import { GameOverModal, HandOverModal } from '@/features/cards/components/Result
 import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
+import { BurracoTable } from '@/features/cards/components/BurracoTable';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { BlackjackOnlineTable } from '@/features/cards/components/BlackjackOnline';
 import { applyMove, CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
@@ -111,7 +112,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
   const [invited, setInvited] = useState<string[]>([]);
   const [starting, setStarting] = useState(false);
-  const teams = room.seats === 4 && ['scopone', 'tresette', 'briscola'].includes(room.game);
+  const teams = room.seats === 4 && ['scopone', 'tresette', 'briscola', 'burraco'].includes(room.game);
 
   useEffect(() => {
     listFriendships()
@@ -472,6 +473,8 @@ function RoomGame({
         <ScopaTable game={room.game} state={shown} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
       ) : state.kind === 'scala40' ? (
         <Scala40Table state={state} names={names} onMove={move} />
+      ) : state.kind === 'burraco' ? (
+        <BurracoTable state={state} names={names} onMove={move} />
       ) : state.kind === 'poker' ? (
         <PokerTable state={state} names={names} onMove={move} />
       ) : state.kind === 'bjtable' ? (

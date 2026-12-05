@@ -303,6 +303,51 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
     ],
   },
+  burraco: {
+    id: 'burraco',
+    name: 'Burraco',
+    tagline: 'Scale, tris, pozzetto e burraco: in due o a coppie',
+    players: 'Tu contro il computer',
+    playersBy: { 2: 'Tu contro il computer', 4: 'Tu e il tuo compagno contro due avversari' },
+    icon: 'cards-playing-heart-multiple',
+    deck: 'francesi',
+    color: '#c2410c',
+    levels: {
+      easy: 'Prende gli scarti di rado e scarta un po\' a caso',
+      medium: 'Prende gli scarti quando gli servono',
+      hard: 'Cerca il burraco pulito e non ti passa carte utili',
+    },
+    rules: [
+      {
+        title: 'Il mazzo',
+        body: 'Due mazzi francesi con 4 jolly (108 carte). Si gioca in due oppure in quattro a coppie, col compagno di fronte. Ognuno riceve 11 carte; altre due mani da 11 carte coperte sono i pozzetti, uno per squadra. Una carta scoperta inizia gli scarti.',
+      },
+      {
+        title: 'Il turno',
+        body: "Si pesca una carta dal mazzo oppure si prendono tutti gli scarti insieme. Poi si possono calare combinazioni e attaccare carte a quelle della propria squadra, e infine si scarta una carta.",
+      },
+      {
+        title: 'Combinazioni',
+        body: "Scala: almeno 3 carte consecutive dello stesso seme (l'asso può stare prima del 2 o dopo il re). Tris: almeno 3 carte dello stesso valore, di semi qualsiasi. Jolly e pinelle (i 2) sono matte e sostituiscono qualsiasi carta, ma al massimo una per combinazione; un 2 nella scala del suo seme, al suo posto, è una carta normale. Se si attacca la carta che la matta sostituisce, la matta si sposta in fondo alla scala.",
+      },
+      {
+        title: 'Burraco',
+        body: 'Una combinazione di 7 carte o più è un burraco: pulito se non ha matte (200 punti), sporco se ne ha una (100 punti).',
+      },
+      {
+        title: 'Pozzetto e chiusura',
+        body: "Chi finisce le carte prende il pozzetto della sua squadra: se le ha finite calando lo gioca subito, se le ha finite scartando lo gioca al turno dopo. Per chiudere la squadra deve aver preso il pozzetto e avere almeno un burraco: si chiude scartando l'ultima carta. Dopo il pozzetto, finché non c'è un burraco, bisogna tenere almeno due carte.",
+      },
+      {
+        title: 'Punti',
+        body: "Carte calate: jolly 30, pinella 20, asso 15, dall'8 al re 10, dal 3 al 7 5. Si aggiungono i burraco e 100 punti a chi chiude; si tolgono le carte rimaste in mano (stessi valori) e 100 punti a chi non ha preso il pozzetto. La smazzata finisce anche quando nel mazzo restano 2 carte, senza i punti della chiusura.",
+      },
+      {
+        title: 'Fine partita',
+        body: 'Si gioca a 2005, 1505 o 1005 punti, a scelta prima di iniziare: vince la squadra che a fine smazzata arriva al punteggio con più punti dell\'altra (a pari punti si gioca un\'altra smazzata).',
+      },
+    ],
+  },
   texas: {
     id: 'texas',
     name: "Texas Hold'em",
@@ -427,6 +472,7 @@ export function goalCaption(game: CardGameId, goal?: number): string {
   if (game === 'tresette') return `vince chi arriva a ${goal ?? 21}`;
   if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
   if (game === 'texas') return `${fmtPokerChips(goal ?? START_CHIPS)} fiches a testa`;
+  if (game === 'burraco') return `vince chi arriva prima a ${goal ?? 2005}`;
   if (game === 'blackjack') return `si parte da 1000 fiches: vince chi arriva a ${goal ?? 2500} (o chi ne ha di più dopo 30 mani)`;
   return '';
 }

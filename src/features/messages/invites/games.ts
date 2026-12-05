@@ -14,7 +14,7 @@ type McIcon = ComponentProps<typeof MaterialCommunityIcons>['name'];
 /** Tipo di stanza per send_game_invite. */
 export type InviteKind = InvitePayload['kind'];
 
-export type PuzzleId = 'flags' | 'words' | 'angles' | 'reflex';
+export type PuzzleId = 'flags' | 'words' | 'angles' | 'pixel' | 'reflex';
 
 export interface ShareableGame {
   /** `sudoku`, `chess`, l'id del gioco di carte o del gioco del giorno */
@@ -36,9 +36,10 @@ export const PUZZLE_LOOK: Record<PuzzleId, { icon: McIcon; color: string }> = {
   flags: { icon: 'flag-variant', color: '#0d9488' },
   words: { icon: 'alphabetical-variant', color: '#16a34a' },
   angles: { icon: 'angle-acute', color: '#7c3aed' },
+  pixel: { icon: 'checkerboard', color: '#2563eb' },
   reflex: { icon: 'lightning-bolt', color: '#ea580c' },
 };
-export const PUZZLE_IDS: PuzzleId[] = ['flags', 'words', 'angles', 'reflex'];
+export const PUZZLE_IDS: PuzzleId[] = ['flags', 'words', 'angles', 'pixel', 'reflex'];
 
 /** Scheda Online di un gioco. */
 export function onlineHref(kind: InviteKind, game: string): Href {

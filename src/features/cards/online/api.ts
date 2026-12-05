@@ -54,7 +54,9 @@ const EXTRA: Record<string, string> = {
   seat_taken: 'Posto già occupato',
   invalid_seat: 'Posto non valido',
   invalid_seats: "Numero di giocatori non valido per questo gioco (hai eseguito l'ultima migrazione del database?)",
-  invalid_goal: 'Lunghezza della partita non valida per questo gioco',
+  // il server non conosce ancora il gioco (manca la migrazione)
+  card_rooms_game_check: "Per giocare online a Burraco serve l'ultima migrazione del database (20261213000001_burraco_online.sql)",
+  invalid_goal: "Lunghezza della partita non valida per questo gioco (hai eseguito l'ultima migrazione del database?)",
   invalid_options: 'Impostazioni della partita non valide',
   p_options: "Per scegliere i bui del poker serve l'ultima migrazione del database (20261211000001_poker_options.sql)",
   p_goal: "Per scegliere la lunghezza della partita serve l'ultima migrazione del database (20261203000001_card_goal.sql)",
@@ -74,8 +76,8 @@ export function cardErrorMessage(e: unknown): string {
 
 /**
  * `seats`: solo per i giochi che si possono fare in 2 o in 4 (serve la migrazione 20261201000001).
- * `goal`: lunghezza della partita per Briscola, Tresette e Blackjack, fiches iniziali per il Poker
- * (serve la migrazione 20261203000001; per il Poker la 20261211000001).
+ * `goal`: lunghezza della partita per Briscola, Tresette, Burraco e Blackjack, fiches iniziali per il Poker
+ * (serve la migrazione 20261203000001; per il Poker la 20261211000001, per il Burraco la 20261213000001).
  * `poker`: bui iniziali, aumento e ogni quante mani salgono (migrazione 20261211000001).
  */
 export const createCardRoom = (game: CardGameId, level: AiLevel, seats?: number, goal?: number, poker?: PokerOptions) =>

@@ -7,6 +7,7 @@ import { CardGameInfo, seatNames, teamNames } from '../catalog';
 import type { CardGameId } from '../engine/deck';
 import { PokerState } from '../engine/poker';
 import { Scala40State } from '../engine/scala40';
+import { BurracoState } from '../engine/burraco';
 import { FrenchCard } from './FrenchCard';
 import { ScopaState } from '../engine/scopa';
 import { formatThirds, TrickState } from '../engine/trick';
@@ -138,6 +139,43 @@ function Scala40Breakdown({ s, names: seat }: { s: Scala40State; names?: string[
   );
 }
 
+function BurracoBreakdown({ s, names: seat }: { s: BurracoState; names?: string[] }) {
+  const h = s.lastHand!;
+  const names = headsFor('burraco', s.numPlayers, 2, seat);
+  const sign = (v: number) => (v > 0 ? `+${v}` : String(v));
+  return (
+    <View className="gap-3">
+      <AppText className="text-center font-semibold">
+        {h.closer === -1
+          ? 'Mazzo finito: nessuno ha chiuso'
+          : s.numPlayers === 2
+            ? h.closer === 0
+              ? 'Hai chiuso tu!'
+              : `Ha chiuso ${names[h.closer]}`
+            : h.closer === 0
+              ? 'Avete chiuso voi!'
+              : 'Hanno chiuso loro'}
+      </AppText>
+      <ScoreTable
+        heads={names}
+        rows={[
+          { label: 'Carte calate', values: h.melded.map(sign) },
+          { label: 'Burraco', values: h.burraco.map((b) => (b.clean + b.dirty ? `${b.clean}P ${b.dirty}S` : '–')) },
+          { label: 'Premio burraco', values: h.bonus.map(sign) },
+          { label: 'Chiusura', values: h.closing.map((v) => (v ? sign(v) : '–')) },
+          { label: 'Pozzetto non preso', values: h.pozzetto.map((v) => (v ? sign(v) : '–')) },
+          { label: 'Carte in mano', values: h.inHand.map((v) => (v ? sign(-v) : '–')) },
+          { label: 'Punti smazzata', values: h.points.map(sign), bold: true },
+          { label: `Totale (a ${s.target})`, values: s.scores.map(String), bold: true },
+        ]}
+      />
+      <AppText variant="caption" className="text-center">
+        P = burraco pulito (200), S = sporco (100)
+      </AppText>
+    </View>
+  );
+}
+
 function PokerBreakdown({ s, names: seat }: { s: PokerState; names?: string[] }) {
   const h = s.lastHand!;
   const names = seat ?? seatNames('texas');
@@ -185,6 +223,8 @@ function Breakdown({ state, names }: { state: CardState; names?: string[] }) {
       return <TrickBreakdown s={state} names={names} />;
     case 'scala40':
       return <Scala40Breakdown s={state} names={names} />;
+    case 'burraco':
+      return <BurracoBreakdown s={state} names={names} />;
     case 'poker':
       return <PokerBreakdown s={state} names={names} />;
     case 'blackjack':
