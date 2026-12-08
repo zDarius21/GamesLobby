@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
 import { AngleHint } from '@/features/angles/engine';
+import { GuessRow as CountryGuessRow, EmptyRows as CountryEmptyRows, HeatLegend, Silhouette } from '@/features/country/components';
+import { guessColor, RIGHT_COLOR } from '@/features/country/engine';
+import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM } from '@/features/country/Globe';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, FlagGame, suggest } from '@/features/flags/engine';
 import { LocationMap } from '@/features/flags/LocationMap';
@@ -117,7 +120,7 @@ function proxColor(p: number): string {
   return '#64748b';
 }
 
-/** Progressi di un giocatore nel round in corso, senza svelare niente: colori (parole) o vicinanza (bandiere, angoli). */
+/** Progressi di un giocatore nel round in corso, senza svelare niente: colori (parole) o vicinanza (bandiere, nazioni, angoli). */
 function Pattern({ game, p }: { game: PuzzleGameId; p: PuzzleRoomPlayer }) {
   const c = useMarkColors();
   const px = usePixelColors();
@@ -237,7 +240,7 @@ export function OpponentsBar({ state, me }: { state: PuzzleRoomState; me: string
 function Answer({ game, target }: { game: PuzzleGameId; target: string }) {
   return (
     <View className="flex-row items-center justify-center gap-2">
-      {game === 'flags' && <MiniFlag code={target} width={40} height={28} />}
+      {(game === 'flags' || game === 'country') && <MiniFlag code={target} width={40} height={28} />}
       <AppText className="font-semibold">Era {answerLabel(game, target)}</AppText>
     </View>
   );
@@ -367,7 +370,7 @@ export function OnlineResults({ state, me, onExit }: { state: PuzzleRoomState; m
                 <AppText variant="caption" className="w-14">
                   Round {i + 1}
                 </AppText>
-                {room.game === 'flags' && <MiniFlag code={s} width={24} height={16} />}
+                {(room.game === 'flags' || room.game === 'country') && <MiniFlag code={s} width={24} height={16} />}
                 <AppText className="flex-1 font-medium" numberOfLines={1}>
                   {answerLabel(room.game, s)}
                 </AppText>
@@ -764,6 +767,151 @@ export function FlagsOnlineGame({ state, me, reload }: { state: PuzzleRoomState;
           <GuessRow key={c} code={c} target={target} />
         ))}
         {playing && <EmptyRows used={codes.length} />}
+      </View>
+    </View>
+  );
+}
+
+// ---------- Indovina la nazione ----------
+
+/** Campo per scrivere uno stato, con i suggerimenti. */
+function CountryInput({ exclude, busy, onSubmit, error, setError }: {
+  exclude: string[];
+  busy: boolean;
+  onSubmit: (code: string) => void;
+  error: string | null;
+  setError: (e: string | null) => void;
+}) {
+  const { colors } = useTheme();
+  const [text, setText] = useState('');
+  const options = useMemo(() => suggest(text, exclude, 4), [text, exclude]);
+  const submit = (code?: string) => {
+    const c = code ? countryOf(code) : (findCountry(text) ?? (options.length === 1 ? options[0] : null));
+    if (!c) {
+      setError(options.length ? 'Scegli uno stato dalla lista' : 'Stato non trovato');
+      return;
+    }
+    setText('');
+    onSubmit(c.code);
+  };
+  return (
+    <View className="gap-2">
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setError(null);
+        }}
+        onSubmitEditing={() => submit()}
+        placeholder="Scrivi il nome di uno stato…"
+        placeholderTextColor={colors.muted}
+        autoCorrect={false}
+        autoCapitalize="words"
+        returnKeyType="send"
+        editable={!busy}
+        accessibilityLabel="Nome dello stato"
+        className="h-12 rounded-2xl border border-slate-300 bg-white px-4 text-base text-slate-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-50"
+      />
+      {options.map((c) => (
+        <Pressable
+          key={c.code}
+          accessibilityRole="button"
+          accessibilityLabel={`Prova ${c.name}`}
+          onPress={() => submit(c.code)}
+          disabled={busy}
+          className="h-11 flex-row items-center gap-3 rounded-2xl bg-indigo-50 px-3 active:opacity-70 dark:bg-neutral-800"
+        >
+          <AppText className="flex-1 font-medium" numberOfLines={1}>
+            {c.name}
+          </AppText>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Prova</Text>
+        </Pressable>
+      ))}
+      {error && (
+        <View className="items-center">
+          <Toast message={error} tone="error" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function CountryOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
+  const { colors } = useTheme();
+  const { width: screenW } = useWindowDimensions();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rows = state.me.guesses as { c: string; p: number }[];
+  const codes = useMemo(() => rows.map((g) => g.c), [rows]);
+  const mine = state.players.find((p) => p.user_id === me);
+  const playing = state.room.status === 'playing' && mine?.status === 'playing';
+  const done = state.room.status === 'finished' || !!mine?.done;
+  const round = mine?.round ?? 0;
+  const target = state.target;
+
+  // il globo gira sull'ultimo stato provato, a fine round sulla soluzione, a inizio round mostra il mondo
+  const seq = useRef(0);
+  const [focus, setFocus] = useState<GlobeCam & { key: number }>({ ...WORLD_CAM, key: 0 });
+  const flyTo = (code: string | null) => setFocus({ ...(code ? camFor(code) : WORLD_CAM), key: ++seq.current });
+  const autoCode = !playing ? target : (codes[codes.length - 1] ?? null);
+  const autoKey = `${round}:${codes.length}:${playing}:${target}`;
+  useEffect(() => {
+    flyTo(autoCode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoKey]);
+
+  const marks = useMemo<GlobeMark[]>(() => {
+    if (!target) return [];
+    const list: GlobeMark[] = codes.map((c) => ({ code: c, color: guessColor(c, target), label: true }));
+    if (!playing && !codes.includes(target)) list.push({ code: target, color: RIGHT_COLOR, label: true });
+    return list;
+  }, [codes, target, playing]);
+
+  if (!target) return null;
+  const boxW = Math.min(screenW, 520) - 32;
+
+  const submit = async (code: string) => {
+    if (!playing || busy) return;
+    setBusy(true);
+    try {
+      await puzzleGuess(state.room.id, code);
+      setError(null);
+      await reload();
+      safe(
+        code === target
+          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+      );
+    } catch (e) {
+      setError(puzzleErrorMessage(e));
+      safe(Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="gap-2">
+      <OpponentsBar state={state} me={me} />
+      <View className="items-center rounded-3xl bg-slate-100 py-3 dark:bg-neutral-900">
+        <Silhouette key={round} code={target} width={boxW - 24} height={150} color={playing ? colors.text : RIGHT_COLOR} />
+      </View>
+      {playing ? (
+        <CountryInput exclude={codes} busy={busy} onSubmit={submit} error={error} setError={setError} />
+      ) : done ? (
+        <OnlineResults state={state} me={me} onExit={() => router.dismissTo(PUZZLE_ONLINE_TAB.country)} />
+      ) : (
+        <RoundDone state={state} me={me} reload={reload} />
+      )}
+      <View className="items-center pt-1">
+        <Globe width={boxW} height={boxW} marks={marks} focus={focus} />
+      </View>
+      <HeatLegend />
+      <View className="gap-2 pt-1">
+        {codes.map((c) => (
+          <CountryGuessRow key={c} code={c} target={target} onPress={() => flyTo(c)} />
+        ))}
+        {playing && <CountryEmptyRows used={codes.length} />}
       </View>
     </View>
   );

@@ -4,6 +4,7 @@
  * Solo calcoli, niente React: così si può provare con i test.
  */
 import { WORLD_COARSE, WORLD_FINE, WorldShape } from '@/features/flags/worldShapes';
+import { SMALL_SHAPES, SMALL_UNIT } from './smallShapes';
 
 const RAD = Math.PI / 180;
 // Proiezione dei dati (vedi scripts/build-world-map.js): x = lng + 180, y = 84 - lat, in centesimi di grado.
@@ -39,19 +40,19 @@ export interface GlobeView {
   h: number;
 }
 
-/** Legge un percorso "Mx yl dx dy … z" (uno o più anelli) in anelli di [lng, lat]. */
-export function parseRings(d: string): [number, number][][] {
+/** Legge un percorso "Mx yl dx dy … z" (uno o più anelli) in anelli di [lng, lat]; `unit` = parti di grado. */
+export function parseRings(d: string, unit = UNIT): [number, number][][] {
   const rings: [number, number][][] = [];
   for (const part of d.split('M')) {
     const nums = part.match(/-?\d+/g);
     if (!nums || nums.length < 6) continue;
     let x = Number(nums[0]);
     let y = Number(nums[1]);
-    const ring: [number, number][] = [[x / UNIT - 180, LAT_TOP - y / UNIT]];
+    const ring: [number, number][] = [[x / unit - 180, LAT_TOP - y / unit]];
     for (let i = 2; i + 1 < nums.length; i += 2) {
       x += Number(nums[i]);
       y += Number(nums[i + 1]);
-      ring.push([x / UNIT - 180, LAT_TOP - y / UNIT]);
+      ring.push([x / unit - 180, LAT_TOP - y / unit]);
     }
     rings.push(ring);
   }
@@ -65,9 +66,20 @@ export function toVec(lat: number, lng: number): [number, number, number] {
   return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
 }
 
-export function buildRingSet(shapes: WorldShape[]): RingSet {
-  const all: { code: string; pts: [number, number][] }[] = [];
-  for (const s of shapes) for (const pts of parseRings(s[5])) all.push({ code: s[0], pts });
+/** Un anello letto dai dati: codice dello stato e punti [lng, lat]. */
+export type RawRing = { code: string; pts: [number, number][] };
+
+export function rawRings(shapes: WorldShape[], unit = UNIT): RawRing[] {
+  const all: RawRing[] = [];
+  for (const s of shapes) for (const pts of parseRings(s[5], unit)) all.push({ code: s[0], pts });
+  return all;
+}
+
+export function buildRingSet(shapes: WorldShape[], unit = UNIT): RingSet {
+  return ringSetFrom(rawRings(shapes, unit));
+}
+
+function ringSetFrom(all: RawRing[]): RingSet {
   const total = all.reduce((n, r) => n + r.pts.length, 0);
   const set: RingSet = {
     xyz: new Float64Array(total * 3),
@@ -125,7 +137,67 @@ let fine: RingSet | null = null;
 /** Per il globo intero. */
 export const coarseRings = () => (coarse ??= buildRingSet(WORLD_COARSE));
 /** Per lo zoom e per le sagome. */
-export const fineRings = () => (fine ??= buildRingSet(WORLD_FINE));
+export const fineRings = () => {
+  if (!fine) {
+    fine = ringSetFrom(withSmallShapes(rawRings(WORLD_FINE), rawRings(SMALL_SHAPES, SMALL_UNIT)));
+  }
+  return fine;
+};
+
+const boxOf = (pts: [number, number][]) => {
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const [x, y] of pts) {
+    w = Math.min(w, x);
+    e = Math.max(e, x);
+    s = Math.min(s, y);
+    n = Math.max(n, y);
+  }
+  return [w, s, e, n];
+};
+
+/**
+ * Gli stati piccoli con i confini dettagliati al posto di quelli della cartina delle bandiere. Se uno di loro sta
+ * dentro un altro stato (Vaticano e San Marino nell'Italia), anche il buco nell'altro stato prende i confini
+ * dettagliati: altrimenti con lo zoom si vedrebbe il mare attorno.
+ */
+export function withSmallShapes(base: RawRing[], small: RawRing[]): RawRing[] {
+  const detailed = new Set(small.map((r) => r.code));
+  const old = base.filter((r) => detailed.has(r.code)).map((r) => ({ code: r.code, box: boxOf(r.pts) }));
+  const out: RawRing[] = [];
+  for (const r of base) {
+    if (detailed.has(r.code)) continue;
+    const b = boxOf(r.pts);
+    // il buco ha lo stesso riquadro dello stato che ci sta dentro
+    const hole = old.find((o) => o.box.every((v, i) => Math.abs(v - b[i]) < 0.015));
+    if (hole) out.push(...small.filter((x) => x.code === hole.code).map((x) => ({ code: r.code, pts: x.pts })));
+    else out.push(r);
+  }
+  return [...out, ...small];
+}
+
+/** Centro (gradi) e raggio (gradi d'arco) del territorio principale di uno stato, dai suoi confini. */
+export function countryFocus(code: string): { lat: number; lng: number; radius: number } | null {
+  const set = fineRings();
+  const rings = set.byCode.get(code);
+  if (!rings) return null;
+  const near = mainRings(set, rings);
+  // centro: media dei centri pesata con l'area (circa il raggio al quadrato)
+  let x = 0, y = 0, z = 0;
+  for (const i of near) {
+    const w = set.radius[i] ** 2 + 1e-12;
+    x += set.center[i * 3] * w;
+    y += set.center[i * 3 + 1] * w;
+    z += set.center[i * 3 + 2] * w;
+  }
+  const m = Math.hypot(x, y, z) || 1;
+  const c = [x / m, y / m, z / m];
+  let radius = 0;
+  for (const i of near) {
+    const dot = c[0] * set.center[i * 3] + c[1] * set.center[i * 3 + 1] + c[2] * set.center[i * 3 + 2];
+    radius = Math.max(radius, Math.acos(Math.max(-1, Math.min(1, dot))) + set.radius[i]);
+  }
+  return { lat: Math.asin(c[2]) / RAD, lng: Math.atan2(c[1], c[0]) / RAD, radius: radius / RAD };
+}
 
 /** Rotazione dell'inquadratura: dal punto sulla sfera alle coordinate sullo schermo (z > 0 = davanti). */
 function rotation(v: GlobeView) {

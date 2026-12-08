@@ -1,24 +1,22 @@
 /**
  * Indovina la nazione: indovina lo stato dalla sua sagoma.
  *
- * Si vede solo la forma del territorio principale dello stato. A ogni tentativo lo stato provato si colora sul
- * mappamondo (più è vicino, più il colore è caldo) e si vedono distanza, direzione e vicinanza.
+ * Si vede solo la forma del territorio principale dello stato (ci sono anche i più piccoli: sul globo si trovano
+ * con lo zoom). A ogni tentativo lo stato provato si colora sul mappamondo (più è vicino, più il colore è caldo) e
+ * si vedono distanza, direzione e vicinanza.
  * Nomi, ricerca e distanze sono quelli di "Indovina la bandiera".
  */
-import { COUNTRY_BOXES } from '@/features/flags/countryBoxes';
 import { COUNTRIES } from '@/features/flags/countries';
 import { countryOf, proximity } from '@/features/flags/engine';
 import { mulberry32 } from '@/features/game/engine/rng';
 import { dayNumber, todayKey } from '@/features/puzzle/stats';
+import { countryFocus } from './orthographic';
 
 export { todayKey };
 
 export const MAX_GUESSES = 6;
 /** Nome del gioco. */
 export const COUNTRY_TITLE = 'Indovina la nazione';
-/** Gli stati più piccoli di così (in gradi quadrati, circa 5000 km²) non escono da indovinare: non si vedono. */
-export const MIN_TARGET_AREA = 0.4;
-
 export type CountryMode = 'daily' | 'free';
 
 export interface CountryGame {
@@ -30,38 +28,30 @@ export interface CountryGame {
   status: 'playing' | 'won' | 'lost';
 }
 
-/** Area approssimativa (gradi quadrati) del territorio principale di uno stato. */
-export function mainArea(code: string): number {
-  const b = COUNTRY_BOXES[code];
-  if (!b) return 0;
-  const [w, s, e, n] = b;
-  return (e - w) * (n - s) * Math.cos((((s + n) / 2) * Math.PI) / 180);
-}
+/** Stati che possono uscire da indovinare: tutti, anche i più piccoli (in ordine alfabetico di codice). */
+export const TARGETS: string[] = COUNTRIES.map((c) => c.code).sort();
 
-/** Stati che possono uscire da indovinare (in ordine alfabetico di codice). */
-export const TARGETS: string[] = COUNTRIES.map((c) => c.code)
-  .filter((c) => mainArea(c) >= MIN_TARGET_AREA)
-  .sort();
+const focusCache = new Map<string, { lat: number; lng: number; radius: number }>();
+/** Centro e raggio del territorio principale, dai confini (o dalle coordinate dello stato se mancano). */
+function focusOf(code: string) {
+  let f = focusCache.get(code);
+  if (!f) {
+    const c = countryOf(code);
+    f = countryFocus(code) ?? { lat: c.lat, lng: c.lng, radius: 0.05 };
+    focusCache.set(code, f);
+  }
+  return f;
+}
 
 /** Centro del territorio principale (latitudine, longitudine). */
 export function mainCenter(code: string): { lat: number; lng: number } {
-  const b = COUNTRY_BOXES[code];
-  if (!b) {
-    const c = countryOf(code);
-    return { lat: c.lat, lng: c.lng };
-  }
-  return { lat: (b[1] + b[3]) / 2, lng: (b[0] + b[2]) / 2 };
+  const { lat, lng } = focusOf(code);
+  return { lat, lng };
 }
 
-/** Raggio (in gradi d'arco) del territorio principale: dal centro a un angolo del riquadro. */
+/** Raggio (in gradi d'arco) del territorio principale. */
 export function mainRadius(code: string): number {
-  const b = COUNTRY_BOXES[code];
-  if (!b) return 1;
-  const r = Math.PI / 180;
-  const { lat, lng } = mainCenter(code);
-  const h =
-    Math.sin(((b[3] - lat) * r) / 2) ** 2 + Math.cos(lat * r) * Math.cos(b[3] * r) * Math.sin(((b[2] - lng) * r) / 2) ** 2;
-  return Math.max(0.3, (2 * Math.asin(Math.sqrt(h))) / r);
+  return focusOf(code).radius;
 }
 
 /** Ordine fisso (mescolato una volta) degli stati per le sfide del giorno. */

@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
-import { AnglesOnlineGame, FlagsOnlineGame, PixelOnlineGame, ReflexOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
+import { AnglesOnlineGame, CountryOnlineGame, FlagsOnlineGame, PixelOnlineGame, ReflexOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
 import { PuzzleLobby } from '@/features/puzzle/OnlineLobby';
 import { leavePuzzleRoom, PUZZLE_GAME_NAMES, PUZZLE_ONLINE_TAB, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
-/** Stanza online dei giochi del giorno (parola, bandiera, angolo, Pixel Lettere, riflessi): sala d'attesa, round e classifica. */
+/** Stanza online dei giochi del giorno (parola, bandiera, nazione, angolo, Pixel Lettere, riflessi): sala d'attesa, round e classifica. */
 export default function PuzzleRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
@@ -81,14 +81,16 @@ export default function PuzzleRoomScreen() {
     body = <PixelOnlineGame state={state} me={user.id} reload={reload} />;
   } else if (state.room.game === 'reflex') {
     body = <ReflexOnlineGame state={state} me={user.id} reload={reload} />;
+  } else if (state.room.game === 'country') {
+    body = <CountryOnlineGame state={state} me={user.id} reload={reload} />;
   } else if (state.room.game === 'angles') {
     body = <AnglesOnlineGame state={state} me={user.id} reload={reload} />;
   } else {
     body = <FlagsOnlineGame state={state} me={user.id} reload={reload} />;
   }
 
-  // parole, Pixel Lettere e angoli occupano tutto lo schermo (tastiera in basso); sala d'attesa e bandiere scorrono
-  const scroll = !state || state.room.status === 'lobby' || state.room.game === 'flags';
+  // parole, Pixel Lettere e angoli occupano tutto lo schermo (tastiera in basso); sala d'attesa, bandiere e nazioni scorrono
+  const scroll = !state || state.room.status === 'lobby' || state.room.game === 'flags' || state.room.game === 'country';
 
   let caption = '';
   if (state?.room.status === 'lobby') caption = 'Sala d’attesa';

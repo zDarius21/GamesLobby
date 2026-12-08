@@ -11,13 +11,18 @@ const SPACE = '#0f172a';
 const SEA = '#aacdeb';
 const LAND = '#f1ede0';
 const BORDER = '#8c8c8c';
-/** Ingrandimento massimo (rispetto al globo intero). */
-const MAX_ZOOM = 40;
+/** Ingrandimento massimo (rispetto al globo intero): abbastanza per vedere bene anche il Vaticano. */
+const MAX_ZOOM = 3000;
+/** Di quanto ingrandiscono e rimpiccioliscono i tasti + e −. */
+const ZOOM_STEP = 2.5;
 /** Da questo ingrandimento in su si usano i confini dettagliati. */
 const FINE_ZOOM = 3;
 
 /** Inquadratura: centro del globo (gradi) e ingrandimento (1 = globo intero nella cornice). */
 export type GlobeCam = { lat: number; lng: number; zoom: number };
+
+/** Il globo intero, con Europa e Africa davanti. */
+export const WORLD_CAM: GlobeCam = { lat: 25, lng: 12, zoom: 1 };
 
 /** Stato da colorare sul globo. */
 export interface GlobeMark {
@@ -32,7 +37,7 @@ const clampZoom = (z: number) => Math.max(1, Math.min(MAX_ZOOM, z));
 const normLng = (lng: number) => ((((lng + 180) % 360) + 360) % 360) - 180;
 
 /** Inquadratura che mostra bene uno stato, con un po' di mondo attorno. */
-export function camFor(code: string, maxZoom = 6): GlobeCam {
+export function camFor(code: string, maxZoom = 8): GlobeCam {
   const { lat, lng } = mainCenter(code);
   const r = (mainRadius(code) * Math.PI) / 180;
   return { lat, lng, zoom: clampZoom(Math.min(maxZoom, 0.3 / Math.sin(Math.min(r, Math.PI / 2)))) };
@@ -82,7 +87,7 @@ export function Globe({
   /** Inquadratura da raggiungere; `key` diverso = si rifà il viaggio anche verso lo stesso punto. */
   focus?: GlobeCam & { key: string | number };
 }) {
-  const [cam, setCam] = useState<GlobeCam>(() => (focus ? { lat: focus.lat, lng: focus.lng, zoom: focus.zoom } : { lat: 25, lng: 12, zoom: 1 }));
+  const [cam, setCam] = useState<GlobeCam>(() => (focus ? { lat: focus.lat, lng: focus.lng, zoom: focus.zoom } : WORLD_CAM));
   const [moving, setMoving] = useState(false);
   const [touched, setTouched] = useState(false);
   const camRef = useRef(cam);
@@ -113,18 +118,21 @@ export function Globe({
     const dLng = normLng(to.lng - from.lng);
     const dur = 900 * animFactor();
     const t0 = Date.now();
-    // si allontana un po' a metà viaggio se la strada è lunga, poi si avvicina
-    const far = Math.hypot(dLng, to.lat - from.lat) > 40;
-    const midZoom = far ? Math.min(from.zoom, to.zoom, 1.3) : Math.min(from.zoom, to.zoom);
+    // se la strada è lunga rispetto a quello che si vede, a metà viaggio si allontana e poi si avvicina
+    const cosLat = Math.cos((((from.lat + to.lat) / 2) * Math.PI) / 180);
+    const dist = (Math.hypot(dLng * cosLat, to.lat - from.lat) * Math.PI) / 180;
+    const midZoom = clampZoom(Math.min(from.zoom, to.zoom, 1.2 / Math.max(dist, 1e-9)));
+    // lo zoom cambia in scala logaritmica (da 1 a 3000 non deve sembrare un salto)
+    const lerpLog = (a: number, b: number, k: number) => Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k);
     setMoving(true);
     const step = () => {
       const t = Math.min(1, (Date.now() - t0) / Math.max(1, dur));
       const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-      const zoomLin = t < 0.5 ? from.zoom + (midZoom - from.zoom) * (t * 2) : midZoom + (to.zoom - midZoom) * (t * 2 - 1);
+      const zoom = e < 0.5 ? lerpLog(from.zoom, midZoom, e * 2) : lerpLog(midZoom, to.zoom, e * 2 - 1);
       const c = {
         lat: from.lat + (to.lat - from.lat) * e,
         lng: normLng(from.lng + dLng * e),
-        zoom: clampZoom(far ? zoomLin : from.zoom + (to.zoom - from.zoom) * e),
+        zoom: clampZoom(zoom),
       };
       camRef.current = c;
       setCam(c);
@@ -316,8 +324,8 @@ export function Globe({
         </View>
       )}
       <View style={{ position: 'absolute', right: 8, top: 8, gap: 8 }}>
-        <GlobeButton icon="add" label="Ingrandisci" onPress={() => flyTo({ ...camRef.current, zoom: clampZoom(camRef.current.zoom * 2) })} />
-        <GlobeButton icon="remove" label="Rimpicciolisci" onPress={() => flyTo({ ...camRef.current, zoom: clampZoom(camRef.current.zoom / 2) })} />
+        <GlobeButton icon="add" label="Ingrandisci" onPress={() => flyTo({ ...camRef.current, zoom: clampZoom(camRef.current.zoom * ZOOM_STEP) })} />
+        <GlobeButton icon="remove" label="Rimpicciolisci" onPress={() => flyTo({ ...camRef.current, zoom: clampZoom(camRef.current.zoom / ZOOM_STEP) })} />
         {!world && <GlobeButton icon="globe-outline" label="Mostra il globo intero" onPress={() => flyTo({ ...camRef.current, zoom: 1 })} />}
       </View>
     </View>

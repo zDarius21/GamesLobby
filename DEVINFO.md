@@ -96,7 +96,8 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    i 3 minuti per ogni parola nelle sfide online di Indovina la parola; `20261212000001_chat.sql` aggiunge le chat
    private e di gruppo cifrate end-to-end (serve l'app 10.4); `20261213000001_burraco_online.sql` le stanze di
    Burraco (con la nuova `card-game`); `20261214000001_pixel_online.sql` l'online di Pixel Lettere (va eseguita dopo
-   quella delle chat).
+   quella delle chat); `20261215000001_country_online.sql` l'online di Indovina la nazione (dopo quella di Pixel
+   Lettere).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -196,6 +197,7 @@ assets/
   sounds/                    Voce di vittoria e pianto del Sudoku
 scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
                              dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
+                             confini dettagliati degli stati piccoli (build-small-shapes),
                              texture di scacchiere e tavoli (build-textures), pezzi degli scacchi
                              (build-chess-pieces), download Piacentine, icone e banca dei Sudoku
 IOS.md                       Come compilare e installare l'app su iPhone

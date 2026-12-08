@@ -1,10 +1,10 @@
 /**
- * Sfide online a round di parola, bandiera, angolo, Pixel Lettere e riflessi: punteggio e classifica
+ * Sfide online a round di parola, bandiera, nazione, angolo, Pixel Lettere e riflessi: punteggio e classifica
  * (le stesse regole delle funzioni SQL in 20261206000001_puzzle_rounds.sql, 20261208000001_reflex_online.sql
  * e 20261214000001_pixel_online.sql).
  */
 
-export type PuzzleGameId = 'flags' | 'words' | 'angles' | 'pixel' | 'reflex';
+export type PuzzleGameId = 'flags' | 'country' | 'words' | 'angles' | 'pixel' | 'reflex';
 
 /** Round di una sfida online. */
 export const PUZZLE_ROUNDS = 5;

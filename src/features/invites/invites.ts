@@ -43,6 +43,7 @@ export const INVITE_TABLES = ['room_invites', 'card_room_invites', 'chess_invite
 /** Icona e colore dei giochi a indovinelli (gli stessi delle schede della lobby). */
 const PUZZLE_LOOK: Record<PuzzleGameId, { icon: McIcon; color: string }> = {
   flags: { icon: 'flag-variant', color: '#0d9488' },
+  country: { icon: 'earth', color: '#0284c7' },
   words: { icon: 'alphabetical-variant', color: '#16a34a' },
   angles: { icon: 'angle-acute', color: '#7c3aed' },
   pixel: { icon: 'checkerboard', color: '#2563eb' },

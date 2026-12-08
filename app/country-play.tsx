@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, TextInput, useWindowDimensions, View } from 'react-native';
 import { EmptyRows, GuessRow, HeatLegend, Silhouette } from '@/features/country/components';
 import { CountryMode, guessColor, MAX_GUESSES, RIGHT_COLOR, shareText } from '@/features/country/engine';
-import { camFor, Globe, GlobeCam, GlobeMark } from '@/features/country/Globe';
+import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM as WORLD } from '@/features/country/Globe';
 import { useCountryStore } from '@/features/country/store';
 import { MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, suggest } from '@/features/flags/engine';
@@ -14,7 +14,6 @@ import { Toast } from '@/ui/KeyButton';
 import { useTheme } from '@/ui/theme';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
-const WORLD: GlobeCam = { lat: 25, lng: 12, zoom: 1 };
 
 export default function CountryPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();

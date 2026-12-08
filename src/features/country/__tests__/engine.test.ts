@@ -6,9 +6,9 @@ import {
   guessColor,
   guessCountry,
   heatColor,
-  mainArea,
+  mainCenter,
+  mainRadius,
   MAX_GUESSES,
-  MIN_TARGET_AREA,
   newCountryGame,
   RIGHT_COLOR,
   shareText,
@@ -19,12 +19,26 @@ import { fineRings, mainRings, silhouettePath } from '../orthographic';
 const game = (target: string): CountryGame => ({ ...newCountryGame('free', 7), target });
 
 describe('stati da indovinare', () => {
-  it('ci sono gli stati grandi, non quelli minuscoli', () => {
-    expect(TARGETS.length).toBeGreaterThan(150);
-    expect(TARGETS.length).toBeLessThan(COUNTRIES.length);
-    for (const c of ['it', 'ru', 'us', 'br', 'lu', 'jm', 'cy']) expect(TARGETS).toContain(c);
-    for (const c of ['va', 'mc', 'sm', 'mv', 'tv', 'mt']) expect(TARGETS).not.toContain(c);
-    for (const c of TARGETS) expect(mainArea(c)).toBeGreaterThanOrEqual(MIN_TARGET_AREA);
+  it('ci sono tutti gli stati, anche i più piccoli', () => {
+    expect(TARGETS).toHaveLength(COUNTRIES.length);
+    for (const c of ['it', 'ru', 'us', 'va', 'mc', 'sm', 'mv', 'tv']) expect(TARGETS).toContain(c);
+  });
+
+  it('gli stati piccoli hanno i confini dettagliati, anche nel buco dentro l’Italia', () => {
+    const set = fineRings();
+    // Vaticano: circa 1 km (nella cartina delle bandiere era un quadratino)
+    const va = mainRadius('va');
+    expect(va).toBeGreaterThan(0.003);
+    expect(va).toBeLessThan(0.01);
+    expect(set.byCode.get('va')!.reduce((n, i) => n + set.len[i], 0)).toBeGreaterThan(15);
+    expect(set.byCode.get('tv')).toBeDefined();
+    // il buco dell'Italia attorno al Vaticano è proprio il Vaticano
+    const vaRing = set.byCode.get('va')![0];
+    const same = set.byCode.get('it')!.filter((i) => set.len[i] === set.len[vaRing]);
+    expect(same.length).toBeGreaterThanOrEqual(1);
+    const c = mainCenter('va');
+    expect(c.lat).toBeCloseTo(41.904, 2);
+    expect(c.lng).toBeCloseTo(12.452, 2);
   });
 
   it('ognuno ha una sagoma', () => {

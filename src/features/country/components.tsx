@@ -16,7 +16,8 @@ export function Silhouette({ code, width, height, color }: { code: string; width
   const d = useMemo(() => silhouettePath(code, width, height), [code, width, height]);
   return (
     <Svg width={width} height={height} accessibilityLabel="Sagoma dello stato da indovinare">
-      {d && <Path d={d} fill={color ?? colors.text} fillRule="evenodd" strokeLinejoin="round" />}
+      {/* il contorno dello stesso colore tiene visibili anche le isole più piccole (Maldive, Tuvalu…) */}
+      {d && <Path d={d} fill={color ?? colors.text} fillRule="evenodd" stroke={color ?? colors.text} strokeWidth={2} strokeLinejoin="round" />}
     </Svg>
   );
 }
