@@ -16,8 +16,9 @@ Gioca contro il computer, da solo o online con gli amici.
 
 <br />
 
-<video src="https://github.com/user-attachments/assets/daa148b7-6dbb-4772-9691-11243871fa20" poster="docs/media/gameslobby.jpg" width="720" controls playsinline></video>
-
+<a href="docs/media/gameslobby.mp4">
+  <img src="docs/media/gameslobby.gif" width="720" alt="Video di presentazione di GamesLobby: 18 giochi in un'unica app" />
+</a>
 </div>
 
 ---
