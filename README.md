@@ -14,6 +14,14 @@ Gioca contro il computer, da solo o online con gli amici.
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Edge-3ecf8e?logo=supabase&logoColor=white)
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-blue)](LICENSE)
 
+<br />
+
+<a href="docs/media/gameslobby.mp4">
+  <img src="docs/media/gameslobby.jpg" width="720" alt="Video di presentazione di GamesLobby: 18 giochi in un'unica app" />
+</a>
+
+▶️ **[Guarda il video di presentazione](docs/media/gameslobby.mp4)**
+
 </div>
 
 ---
