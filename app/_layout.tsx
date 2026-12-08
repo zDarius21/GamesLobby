@@ -57,6 +57,8 @@ function RootNavigator() {
         <Stack.Screen name="chess" />
         <Stack.Screen name="flags" />
         <Stack.Screen name="flags-play" />
+        <Stack.Screen name="country" />
+        <Stack.Screen name="country-play" />
         <Stack.Screen name="words" />
         <Stack.Screen name="words-play" />
         <Stack.Screen name="angles" />

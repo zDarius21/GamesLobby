@@ -12,6 +12,8 @@ import { closeInProgress, useInProgressGames } from '@/features/inProgress/inPro
 import { useGameStore } from '@/features/game/store/gameStore';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
+import { COUNTRY_TITLE } from '@/features/country/engine';
+import { useCountryStore } from '@/features/country/store';
 import { useWordStore } from '@/features/words/store';
 import { useAngleStore } from '@/features/angles/store';
 import { PIXEL_TITLE } from '@/features/pixel/engine';
@@ -30,6 +32,7 @@ export default function LobbyScreen() {
   const cardSessions = useCardStore((s) => s.sessions);
   const chessSession = useChessStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
+  const countryDaily = useCountryStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
   const angleDaily = useAngleStore((s) => s.games.daily);
   const pixelDaily = usePixelStore((s) => s.games.daily);
@@ -75,6 +78,16 @@ export default function LobbyScreen() {
           color="#0d9488"
           inProgress={flagDaily?.day === todayKey() && flagDaily.status === 'playing' && flagDaily.guesses.length > 0}
           href="/flags"
+        />
+      </View>
+      <View className="mt-3">
+        <GameTile
+          name={COUNTRY_TITLE}
+          tagline="Riconosci lo stato dalla sagoma, con il mappamondo"
+          icon="earth"
+          color="#0284c7"
+          inProgress={countryDaily?.day === todayKey() && countryDaily.status === 'playing' && countryDaily.guesses.length > 0}
+          href="/country"
         />
       </View>
       <View className="mt-3">

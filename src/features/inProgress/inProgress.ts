@@ -12,6 +12,7 @@ import { useAngleStore } from '@/features/angles/store';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
+import { useCountryStore } from '@/features/country/store';
 import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useGameStore } from '@/features/game/store/gameStore';
@@ -47,6 +48,7 @@ const startedToday = (g: PuzzleGame) => started(g) && g!.day === todayKey();
 
 const PUZZLES = [
   { key: 'flags', name: 'Indovina la bandiera', store: useFlagStore },
+  { key: 'country', name: 'Indovina la nazione', store: useCountryStore },
   { key: 'words', name: 'Indovina la parola', store: useWordStore },
   { key: 'angles', name: "Indovina l'angolo", store: useAngleStore },
   { key: 'pixel', name: 'Pixel Lettere', store: usePixelStore },
@@ -74,6 +76,7 @@ export function useInProgressGames(): InProgressGame[] {
   useChessStore((s) => s.session);
   useCardStore((s) => s.sessions);
   useFlagStore((s) => s.games);
+  useCountryStore((s) => s.games);
   useWordStore((s) => s.games);
   useAngleStore((s) => s.games);
   usePixelStore((s) => s.games);
@@ -133,7 +136,7 @@ const hydrated = (store: Persisted) =>
 /** All'avvio: con la preferenza spenta chiude le partite rimaste aperte (app chiusa durante una partita). */
 export function useCloseLeftoversAtStartup() {
   useEffect(() => {
-    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCardStore, useFlagStore, useWordStore, useAngleStore, usePixelStore];
+    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCardStore, useFlagStore, useCountryStore, useWordStore, useAngleStore, usePixelStore];
     Promise.all(stores.map((s) => hydrated(s as unknown as Persisted)))
       .then(() => {
         if (!useInProgressPrefs.getState().keep) closeInProgress({ daily: false });
