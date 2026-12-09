@@ -1,8 +1,7 @@
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { AppText } from '@/ui/components';
 import { ITALIAN_DECK_LABELS, ItalianDeck, useCardPrefs } from '../prefs';
 import { DECK_IMAGES } from './deckImages';
-import { Image } from 'react-native';
 
 const PREVIEW = ['1D', '7D', '10C'];
 

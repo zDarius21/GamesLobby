@@ -149,7 +149,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
         ) : (
           <Card className="flex-row items-center justify-center gap-2">
             <ActivityIndicator color={colors.accent} />
-            <AppText variant="muted">In attesa che l'host avvii la partita…</AppText>
+            <AppText variant="muted">In attesa che l’host avvii la partita…</AppText>
           </Card>
         )}
         <Button title={isHost ? 'Chiudi la stanza' : 'Esci dalla stanza'} variant="danger" onPress={onLeave} />

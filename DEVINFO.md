@@ -210,7 +210,12 @@ npm test              # test veloci (circa 40 s): regole, IA, viste online, Sudo
 npm run test:changed  # solo i test toccati dalle modifiche non ancora committate
 npm run test:all      # anche i test lenti (*.slow.test.ts, circa 2-3 minuti): li esegue anche la CI
 npm run typecheck     # TypeScript
+npm run lint          # ESLint (configurazione di Expo, in eslint.config.js)
 ```
+
+In `eslint.config.js` sono spente le regole del React Compiler (`react-hooks/refs`, `set-state-in-effect`,
+`immutability`, `purity`, `use-memo`): l'app non lo usa e segnalerebbero schemi voluti, come `shared.value = …`
+di Reanimated.
 
 I test lenti sono le partite intere simulate tra computer di Scopa, Briscola, Tresette e 151, in file separati
 (`src/features/cards/__tests__/*.slow.test.ts`) così girano in parallelo; le funzioni comuni sono in `playGames.ts`.

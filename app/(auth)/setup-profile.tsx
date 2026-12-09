@@ -36,7 +36,8 @@ export default function SetupProfileScreen() {
       }
       await updateUsername(user.id, name);
       await refreshProfile();
-      router.canGoBack() ? router.back() : router.replace('/');
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
     } catch (e: any) {
       setError(e?.message ?? String(e));
     } finally {

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
 import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
 import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';

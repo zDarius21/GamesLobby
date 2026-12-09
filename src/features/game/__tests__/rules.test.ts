@@ -10,7 +10,7 @@ import {
   stringToGrid,
   toggleNote,
   undo,
-  useHint,
+  useHint as applyHint,
 } from '../engine';
 
 const PUZZLE = stringToGrid(
@@ -75,17 +75,17 @@ describe('regole di gioco', () => {
   it(`limita i suggerimenti a ${MAX_HINTS}`, () => {
     let b = createBoard(PUZZLE, SOLUTION);
     for (let k = 0; k < MAX_HINTS; k++) {
-      const r = useHint(b, null);
+      const r = applyHint(b, null);
       expect(r.cell).not.toBeNull();
       expect(r.board.values[r.cell!]).toBe(SOLUTION[r.cell!]);
       b = r.board;
     }
     expect(b.hintsUsed).toBe(MAX_HINTS);
-    expect(useHint(b, null).cell).toBeNull();
+    expect(applyHint(b, null).cell).toBeNull();
   });
 
   it('il suggerimento usa la cella selezionata se è vuota', () => {
-    const r = useHint(createBoard(PUZZLE, SOLUTION), CELL);
+    const r = applyHint(createBoard(PUZZLE, SOLUTION), CELL);
     expect(r.cell).toBe(CELL);
     expect(r.board.values[CELL]).toBe(4);
   });

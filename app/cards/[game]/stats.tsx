@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useCardGameId } from '@/features/cards/GameContext';
 import { CARD_GAMES, isCardGameId, teamNames } from '@/features/cards/catalog';
-import { AI_LEVEL_LABELS, AI_LEVELS, AiLevel, CardGameId } from '@/features/cards/engine/deck';
+import { AI_LEVEL_LABELS, AI_LEVELS, CardGameId } from '@/features/cards/engine/deck';
 import { emptyStats, StatsLevel, statsKey, useCardStore } from '@/features/cards/store';
 import { StatTile } from '@/features/stats/StatTile';
 import { AppText, Card, Screen, SegmentedControl } from '@/ui/components';

@@ -8,7 +8,8 @@ import type { RoomState } from './types';
 /** Griglia di una partita multiplayer (Gara: la mia griglia; Cooperativa: quella condivisa). */
 export function useRoomBoard(state: RoomState | null, me?: string) {
   const room = state?.room;
-  const puzzle = useMemo(() => (room ? stringToGrid(room.puzzle) : new Array(CELLS).fill(0)), [room?.puzzle]);
+  const puzzleText = room?.puzzle;
+  const puzzle = useMemo(() => (puzzleText ? stringToGrid(puzzleText) : new Array(CELLS).fill(0)), [puzzleText]);
 
   const { confirmed, colors } = useMemo(() => {
     if (!state) return { confirmed: puzzle, colors: undefined };
