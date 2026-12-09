@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { GestureResponderEvent, PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText, Button } from '@/ui/components';
@@ -217,7 +217,9 @@ export function Scala40Table({
   // la PanResponder è creata una volta sola: legge i valori aggiornati da qui
   const live = useRef({ hand, sel, slotAt, cw, ch, f, locked: false });
   live.current = { ...live.current, hand, sel, slotAt, cw, ch, f };
-  const drag = useRef<{ card: FCard; grab: Vec; origin: Vec } | null>(null);
+  const drag = useRef<{ card: FCard; origin: Vec } | null>(null);
+  /** Punto (sullo schermo) dove il dito ha toccato: `x0`/`y0` della PanResponder valgono 0 finché non parte il trascinamento. */
+  const touchStart = useRef<Vec | null>(null);
   const canDrag = !(state.phase === 'handOver' || state.phase === 'gameOver');
   const canDragRef = useRef(canDrag);
   canDragRef.current = canDrag;
@@ -237,33 +239,51 @@ export function Scala40Table({
       const hb = boxes.current.hand;
       return hb ? { x: pageX - hb.x, y: pageY - hb.y } : null;
     };
+    /** Spostamento del dito dal punto in cui ha toccato. */
+    const moved = (e: GestureResponderEvent): Vec => {
+      const s = touchStart.current;
+      return s ? { x: e.nativeEvent.pageX - s.x, y: e.nativeEvent.pageY - s.y } : { x: 0, y: 0 };
+    };
     return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, g) => {
-        if (!canDragRef.current || live.current.locked || Math.hypot(g.dx, g.dy) < DRAG_START) return false;
-        const p = local(g.x0, g.y0);
+      // non prende il tocco (le carte restano toccabili): si segna solo dove è iniziato
+      onStartShouldSetPanResponderCapture: (e) => {
+        touchStart.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+        // la mano può essersi spostata (es. sono comparsi dei pulsanti): si rimisura prima che il dito si muova
+        measure('hand');
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (e) => {
+        const s = touchStart.current;
+        if (!s || !canDragRef.current || live.current.locked) return false;
+        const m = moved(e);
+        if (Math.hypot(m.x, m.y) < DRAG_START) return false;
+        const p = local(s.x, s.y);
         return !!p && hit(p) >= 0;
       },
       onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (_e, g) => {
-        const p = local(g.x0, g.y0);
+      onPanResponderGrant: (e) => {
+        const s = touchStart.current;
+        const p = s ? local(s.x, s.y) : null;
         const k = p ? hit(p) : -1;
         if (!p || k < 0) return;
-        const { hand: h, sel: s, slotAt: at } = live.current;
+        const { hand: h, sel: sl, slotAt: at } = live.current;
         const q = at(k);
         const card = h[k];
-        const origin = { x: q.x, y: s.includes(card) ? q.y - RAISE : q.y };
-        drag.current = { card, grab: { x: p.x - origin.x, y: p.y - origin.y }, origin };
-        fx.value = origin.x + g.dx;
-        fy.value = origin.y + g.dy;
+        const origin = { x: q.x, y: sl.includes(card) ? q.y - RAISE : q.y };
+        drag.current = { card, origin };
+        const m = moved(e);
+        fx.value = origin.x + m.x;
+        fy.value = origin.y + m.y;
         lift.value = withTiming(1.12, { duration: 120 });
         live.current.locked = true;
         setDragging(card);
       },
-      onPanResponderMove: (_e, g) => {
+      onPanResponderMove: (e) => {
         const d = drag.current;
         if (!d) return;
-        const x = d.origin.x + g.dx;
-        const y = d.origin.y + g.dy;
+        const m = moved(e);
+        const x = d.origin.x + m.x;
+        const y = d.origin.y + m.y;
         fx.value = x;
         fy.value = y;
         // la carta trascinata prende il posto più vicino: le altre scorrono per farle spazio
