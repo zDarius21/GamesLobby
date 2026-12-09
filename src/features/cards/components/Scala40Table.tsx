@@ -319,7 +319,7 @@ export function Scala40Table({
   return (
     <View className="flex-1">
       <View className="flex-1">
-        <View className="flex-row items-center justify-between px-3 pt-3">
+        <View className="flex-row items-center justify-between pl-3 pt-1">
           <View className={`rounded-full px-3 py-1 ${!myTurn && state.phase !== 'handOver' ? 'bg-amber-400' : 'bg-black/25'}`}>
             <AppText className={`text-xs font-bold ${!myTurn ? 'text-black' : 'text-white'}`}>
               {names[1]} · {state.hands[1].length} carte · {state.opened[1] ? 'aperto' : 'non aperto'}

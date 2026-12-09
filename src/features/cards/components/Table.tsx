@@ -109,6 +109,24 @@ function SideFan({ count, width = 22 }: { count: number; width?: number }) {
   );
 }
 
+/** Margine orizzontale del contenitore della partita (TableShell): annullandolo si arriva al bordo. */
+const SHELL_PAD = 12;
+/** Quanto le carte di un avversario di lato escono oltre il bordo dello schermo. */
+const EDGE_OUT = 10;
+
+/** Avversario seduto di lato, a filo del bordo dello schermo: carte coricate (un po' fuori) e nome. */
+function EdgeSeat({ side, name, cards, active }: { side: 'left' | 'right'; name: string; cards: number; active: boolean }) {
+  const left = side === 'left';
+  return (
+    <View className="items-center gap-1.5" style={{ width: 68, [left ? 'marginLeft' : 'marginRight']: -SHELL_PAD }}>
+      <View style={{ alignSelf: left ? 'flex-start' : 'flex-end', transform: [{ translateX: left ? -EDGE_OUT : EDGE_OUT }] }}>
+        <SideFan count={cards} />
+      </View>
+      <SeatLabel compact name={name} cards={cards} active={active} />
+    </View>
+  );
+}
+
 /**
  * Tasto in alto a sinistra sul tavolo per rivedere l'ultima presa: apre una finestra con le carte
  * (evidenziata quella di chi ha preso / la carta giocata). Si chiude toccando ovunque.
@@ -387,7 +405,7 @@ export function TrickTable({
       {state.game === 'tresette' && <AccusiButton names={names} accusi={state.accusi ?? []} revealed={capturedCards > 0} />}
       <Felt>
         {state.numPlayers === 2 ? (
-          <View className="flex-1 items-center justify-between py-3">
+          <View className="flex-1 items-center justify-between pb-3">
             <View className="items-center gap-2">
               <BackFan count={state.hands[1].length} />
               <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={`${takenCount(1)} prese`} />
@@ -773,16 +791,13 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
     );
   };
   return (
-    <View className="flex-1 justify-between py-3">
+    <View className="flex-1 justify-between pb-3">
       <View className="items-center gap-2">
         <BackFan count={state.hands[2].length} width={24} />
         <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
       </View>
-      <View className="flex-row items-center justify-between px-2">
-        <View className="w-20 items-center gap-1.5">
-          <SideFan count={state.hands[3].length} />
-          <SeatLabel compact name={names[3]} cards={state.hands[3].length} active={active(3)} />
-        </View>
+      <View className="flex-row items-center justify-between">
+        <EdgeSeat side="left" name={names[3]} cards={state.hands[3].length} active={active(3)} />
         <View className="items-center">
           {slot(2)}
           <View className="flex-row gap-12" style={{ marginVertical: -CROSS_TUCK }}>
@@ -791,10 +806,7 @@ function FourSeats({ state, names, winner }: { state: TrickState; names: string[
           </View>
           {slot(0)}
         </View>
-        <View className="w-20 items-center gap-1.5">
-          <SideFan count={state.hands[1].length} />
-          <SeatLabel compact name={names[1]} cards={state.hands[1].length} active={active(1)} />
-        </View>
+        <EdgeSeat side="right" name={names[1]} cards={state.hands[1].length} active={active(1)} />
       </View>
       <View className="flex-row items-center justify-center gap-4">
         {/* Briscola in quattro: mazzo e briscola scoperta accanto al tuo posto */}
@@ -848,7 +860,9 @@ export function ScopaTable({
     `${state.captured[t].length} prese${state.scope[t] ? ` · ${state.scope[t]} scop${state.scope[t] === 1 ? 'a' : 'e'}` : ''}${
       state.accusi?.[t] ? ` · accusi ${state.accusi[t]}` : ''
     }${pendingOf(t) ? ` · ${accusaLabel(pendingOf(t))} da convalidare` : ''}`;
-  const tableW = state.table.length > 8 ? 50 : 58;
+  const four = state.numPlayers === 4;
+  // in quattro la tavola sta tra gli avversari di lato: carte un po' più piccole
+  const tableW = four ? (state.table.length > 6 ? 46 : 52) : state.table.length > 8 ? 50 : 58;
   // Presa: la carta giocata si posa accanto a quelle che prende; poco dopo vanno tutte verso chi ha preso.
   // A fine smazzata le carte rimaste vanno a chi ha fatto l'ultima presa. Escono le carte vere, dal loro posto.
   const played = state.hands.reduce((a, h) => a + h.length, 0) + state.stock.length;
@@ -938,66 +952,65 @@ export function ScopaTable({
     <View className="flex-1 items-center">
       {lastCaptureView}
       <Felt>
-        <View className="flex-1 justify-between py-3">
+        <View className="flex-1 justify-between pb-3">
           {state.numPlayers === 2 ? (
             <View className="items-center gap-2">
               <BackFan count={state.hands[1].length} />
               <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} extra={captureInfo(1)} />
             </View>
           ) : (
-            <View className="gap-2">
-              <View className="items-center gap-2">
-                <BackFan count={state.hands[2].length} width={22} />
-                <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
-              </View>
-              <View className="flex-row justify-between px-2">
-                <SeatLabel name={names[3]} cards={state.hands[3].length} active={active(3)} />
-                <SeatLabel name={names[1]} cards={state.hands[1].length} active={active(1)} />
-              </View>
+            <View className="items-center gap-2">
+              <BackFan count={state.hands[2].length} width={24} />
+              <SeatLabel name={names[2]} cards={state.hands[2].length} active={active(2)} />
             </View>
           )}
 
-          <View className="flex-row flex-wrap items-center justify-center gap-2 px-3">
-            {shownTable.length === 0 ? (
-              <AppText className="text-sm font-semibold text-white/70">Tavola vuota</AppText>
-            ) : (
-              shownTable.map((c) => {
-                const card = (
-                  <PlayingCard
-                    card={c}
-                    width={tableW}
-                    highlighted={takenNow(c) || (!!choosing && choosing.options.some((o) => o.includes(c)))}
-                  />
-                );
-                // la carta appena calata vola dal posto di chi l'ha giocata; le carte nuove della
-                // distribuzione arrivano dal mazzo; le altre scorrono quando la tavola cambia
-                return (
-                  <FlyIn
-                    key={c}
-                    from={lm && lm.card === c ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
-                    exitTo={exitFor(c)}
-                    exitDelay={takenNow(c) && c === lm!.card ? 40 : 0}
-                    onLayout={measure(c)}
-                  >
-                    <View style={{ transform: [{ rotate: `${tiltFor(c, 5)}deg` }] }}>{card}</View>
-                  </FlyIn>
-                );
-              })
-            )}
-            {capturing && overPos && (
-              // la carta giocata vola sopra le carte che prende, poi vanno via tutte insieme
-              <FlyIn
-                key={lm!.card}
-                from={seatVector(lm!.player, state.numPlayers)}
-                exitTo={seatVector(lm!.player, state.numPlayers)}
-                exitDelay={40}
-                style={{ position: 'absolute', left: overPos.left, top: overPos.top, zIndex: 10 }}
-              >
-                <View style={{ transform: [{ rotate: `${tiltFor(lm!.card, 5) + 6}deg` }] }}>
-                  <PlayingCard card={lm!.card} width={tableW} highlighted />
-                </View>
-              </FlyIn>
-            )}
+          {/* Scopone: gli avversari di lato, a filo del bordo, con la tavola in mezzo */}
+          <View className="flex-row items-center">
+            {four && <EdgeSeat side="left" name={names[3]} cards={state.hands[3].length} active={active(3)} />}
+            <View className={`flex-1 flex-row flex-wrap items-center justify-center gap-2 ${four ? 'px-1' : 'px-3'}`}>
+              {shownTable.length === 0 ? (
+                <AppText className="text-sm font-semibold text-white/70">Tavola vuota</AppText>
+              ) : (
+                shownTable.map((c) => {
+                  const card = (
+                    <PlayingCard
+                      card={c}
+                      width={tableW}
+                      highlighted={takenNow(c) || (!!choosing && choosing.options.some((o) => o.includes(c)))}
+                    />
+                  );
+                  // la carta appena calata vola dal posto di chi l'ha giocata; le carte nuove della
+                  // distribuzione arrivano dal mazzo; le altre scorrono quando la tavola cambia
+                  return (
+                    <FlyIn
+                      key={c}
+                      from={lm && lm.card === c ? seatVector(lm.player, state.numPlayers) : { x: 0, y: -60 }}
+                      exitTo={exitFor(c)}
+                      exitDelay={takenNow(c) && c === lm!.card ? 40 : 0}
+                      onLayout={measure(c)}
+                    >
+                      <View style={{ transform: [{ rotate: `${tiltFor(c, 5)}deg` }] }}>{card}</View>
+                    </FlyIn>
+                  );
+                })
+              )}
+              {capturing && overPos && (
+                // la carta giocata vola sopra le carte che prende, poi vanno via tutte insieme
+                <FlyIn
+                  key={lm!.card}
+                  from={seatVector(lm!.player, state.numPlayers)}
+                  exitTo={seatVector(lm!.player, state.numPlayers)}
+                  exitDelay={40}
+                  style={{ position: 'absolute', left: overPos.left, top: overPos.top, zIndex: 10 }}
+                >
+                  <View style={{ transform: [{ rotate: `${tiltFor(lm!.card, 5) + 6}deg` }] }}>
+                    <PlayingCard card={lm!.card} width={tableW} highlighted />
+                  </View>
+                </FlyIn>
+              )}
+            </View>
+            {four && <EdgeSeat side="right" name={names[1]} cards={state.hands[1].length} active={active(1)} />}
           </View>
 
           <View className="items-center gap-2">
