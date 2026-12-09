@@ -8,6 +8,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "test": "jest",
+    "test:all": "jest --config jest.all.config.js",
+    "test:changed": "jest --onlyChanged",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "build:edge": "node scripts/build-edge.mjs",

@@ -27,7 +27,7 @@ import {
 import { choosePokerAction } from '../engine/pokerAi';
 import { analyzeMeld, createScala40Game, nextScala40Hand, Scala40State } from '../engine/scala40';
 import { scala40AiDraw, scala40AiPlay } from '../engine/scala40Ai';
-import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, nextScopaHand, ScopaState } from '../engine/scopa';
+import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, ScopaState } from '../engine/scopa';
 import { chooseScopaMove } from '../engine/scopaAi';
 
 describe('scopa accusa', () => {
@@ -105,20 +105,6 @@ describe('scopa accusa', () => {
     expect(v.lastAccusi[1].cards).toEqual([HIDDEN, HIDDEN]);
   });
 
-  it('partite complete', () => {
-    for (const level of AI_LEVELS)
-      for (let seed = 1; seed <= 3; seed++) {
-        let s = createScopaGame('scopa-accusa', seed);
-        const rng = mulberry32(seed);
-        while (s.phase !== 'gameOver') {
-          if (s.phase === 'handOver') {
-            expect(s.captured[0].length + s.captured[1].length).toBe(40);
-            s = nextScopaHand(s);
-          } else s = applyScopaMove(s, s.turn, chooseScopaMove(s, s.turn, level, rng));
-        }
-        expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(21);
-      }
-  });
 });
 
 describe('scala 40', () => {
@@ -233,28 +219,6 @@ describe("texas hold'em", () => {
 });
 
 describe('151', () => {
-  it('partite complete: si arriva a 151 e le accuse valgono 20 o 40', () => {
-    let sawMarriage = false;
-    for (const level of AI_LEVELS)
-      for (let seed = 1; seed <= 4; seed++) {
-        let s: TrickState = createTrickGame('centocinquantuno', seed);
-        expect(s.hands[0]).toHaveLength(5);
-        const rng = mulberry32(seed);
-        let guard = 0;
-        while (s.phase !== 'gameOver' && guard++ < 5000) {
-          if (s.phase === 'handOver') s = nextHand(s);
-          else if (s.phase === 'trickDone') s = resolveTrick(s);
-          else s = playCard(s, s.turn, chooseTrickCard(s, s.turn, level, rng));
-          for (const m of s.lastMarriages ?? []) {
-            sawMarriage = true;
-            expect(m.points).toBe(s.trump && m.suit === s.trump.slice(-1) ? 40 : 20);
-          }
-        }
-        expect(s.phase).toBe('gameOver');
-        expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(151);
-      }
-    expect(sawMarriage).toBe(true);
-  });
 
   it('si può scambiare il 7 di briscola con la briscola scoperta', () => {
     const base = createTrickGame('centocinquantuno', 3);

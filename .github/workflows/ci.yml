@@ -18,7 +18,7 @@ jobs:
       - name: TypeScript
         run: npm run typecheck
       - name: Test (motori dei giochi, regole, viste online)
-        run: npm test -- --ci
+        run: npm run test:all -- --ci
       - name: Edge Function aggiornate
         run: |
           npm run build:edge

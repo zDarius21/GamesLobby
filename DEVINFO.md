@@ -206,9 +206,14 @@ IOS.md                       Come compilare e installare l'app su iPhone
 ## Test
 
 ```bash
-npm test            # motori dei giochi, IA, viste online, Sudoku, giochi del giorno, statistiche
-npm run typecheck   # TypeScript
+npm test              # test veloci (circa 40 s): regole, IA, viste online, Sudoku, giochi del giorno, statistiche
+npm run test:changed  # solo i test toccati dalle modifiche non ancora committate
+npm run test:all      # anche i test lenti (*.slow.test.ts, circa 2-3 minuti): li esegue anche la CI
+npm run typecheck     # TypeScript
 ```
+
+I test lenti sono le partite intere simulate tra computer di Scopa, Briscola, Tresette e 151, in file separati
+(`src/features/cards/__tests__/*.slow.test.ts`) così girano in parallelo; le funzioni comuni sono in `playGames.ts`.
 
 I test giocano partite complete tra computer per ogni gioco e livello, verificano i punteggi (120 a Briscola anche
 in quattro, 11 o 21 a smazzata nel Tresette più gli accusi, conservazione delle fiches nel poker…) e che nessuna
