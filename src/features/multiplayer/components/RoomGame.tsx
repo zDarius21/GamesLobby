@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { playCry } from '@/features/game/jumpscare';
+import * as Haptics from 'expo-haptics';
 import { useBadgeCheck } from '@/features/badges/useBadgeCheck';
 import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import { BoardView } from '@/features/game/components/BoardView';
@@ -64,14 +64,14 @@ export function RoomGame({ state, me, onExit }: { state: RoomState; me: string; 
   const isRace = room.mode === 'race';
   const meOut = !!myPlayer?.out_at;
 
-  // In Gara, quando perdi (vince un altro, finisci le vite o ti arrendi) piange un neonato.
+  // In Gara, quando perdi (vince un altro, finisci le vite o ti arrendi) il telefono vibra.
   // Solo quando succede mentre giochi, non riaprendo una partita già persa.
   const iLost = isRace && (meOut || (finished && room.winner_id !== me));
   const cried = useRef(iLost);
   useEffect(() => {
     if (iLost && !cried.current) {
       cried.current = true;
-      playCry();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     }
   }, [iLost]);
 

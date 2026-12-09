@@ -194,7 +194,6 @@ assets/
   chess/                     Pezzi disegnati (SVG originali e PNG) e texture delle scacchiere
   tables/                    Texture dei tavoli da gioco
   flags/                     197 bandiere
-  sounds/                    Voce di vittoria e pianto del Sudoku
 scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
                              dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
                              confini dettagliati degli stati piccoli (build-small-shapes),

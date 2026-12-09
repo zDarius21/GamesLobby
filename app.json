@@ -2,7 +2,7 @@
   "expo": {
     "name": "GamesLobby",
     "slug": "sudoku-plus",
-    "version": "11.3",
+    "version": "11.4",
     "scheme": "gameslobby",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -29,14 +29,6 @@
       "expo-secure-store",
       "expo-apple-authentication",
       "expo-font",
-      [
-        "expo-audio",
-        {
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
-          "enableBackgroundPlayback": false
-        }
-      ],
       "expo-web-browser",
       [
         "expo-notifications",

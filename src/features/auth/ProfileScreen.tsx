@@ -11,7 +11,6 @@ import { TablePicker } from '@/features/cards/components/TablePicker';
 import { TURN_SECONDS, useTurnTimerPrefs } from '@/features/cards/components/TurnTimer';
 import { useCardPrefs } from '@/features/cards/prefs';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
-import { useJumpscarePrefs } from '@/features/game/jumpscare';
 import { closeInProgress, listInProgress, useInProgressPrefs } from '@/features/inProgress/inProgress';
 import { AutoDownloadRow } from '@/features/updates/AutoDownloadRow';
 import { Avatar } from '@/ui/Avatar';
@@ -171,11 +170,6 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
       )}
 
       <AppText variant="heading" className="mb-3 mt-8">
-        Sudoku
-      </AppText>
-      <JumpscareRow />
-
-      <AppText variant="heading" className="mb-3 mt-8">
         Carte italiane
       </AppText>
       <DeckPicker />
@@ -279,25 +273,6 @@ function KeepGamesRow() {
         </AppText>
       </View>
       <Switch value={keep} onValueChange={toggle} accessibilityLabel="Salva le partite in corso" />
-    </View>
-  );
-}
-
-/** Interruttore dei suoni del Sudoku: voce che esulta quando vinci, neonato che piange quando perdi (Gara online). */
-function JumpscareRow() {
-  const enabled = useJumpscarePrefs((p) => p.enabled);
-  const setEnabled = useJumpscarePrefs((p) => p.setEnabled);
-  return (
-    <View className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 dark:bg-neutral-900">
-      <Ionicons name="volume-high-outline" size={22} color="#f59e0b" />
-      <View className="flex-1">
-        <AppText className="font-semibold">Suoni quando vinci o perdi</AppText>
-        <AppText variant="caption" className="text-sm">
-          «Bravo Luca!» se vinci, un neonato che piange se perdi in Gara. A tutto volume, anche col telefono in
-          silenzioso (iPhone)
-        </AppText>
-      </View>
-      <Switch value={enabled} onValueChange={setEnabled} accessibilityLabel="Suoni quando vinci o perdi a Sudoku" />
     </View>
   );
 }
