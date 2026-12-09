@@ -37,6 +37,7 @@ import { Avatar } from '@/ui/Avatar';
 import { JoinPulse } from '@/ui/JoinPulse';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+import { useInviteCooldown } from '@/features/invites/useInviteCooldown';
 import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { animFactor } from '@/ui/animationSpeed';
 
@@ -110,7 +111,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
   // chi entra: vibrazione e animazione del suo posto
   const arrivals = useNewArrivals(room.players.map((p) => p.user_id), userId);
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
-  const [invited, setInvited] = useState<string[]>([]);
+  const invites = useInviteCooldown();
   const [starting, setStarting] = useState(false);
   const teams = room.seats === 4 && ['scopone', 'tresette', 'briscola', 'burraco'].includes(room.game);
 
@@ -244,12 +245,12 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
                 <Avatar url={f.avatar_url} name={f.username} size={32} online={onlineUsers.has(f.user_id)} />
                 <AppText className="flex-1 font-semibold">@{f.username}</AppText>
                 <Button
-                  title={invited.includes(f.user_id) ? 'Invitato' : 'Invita'}
+                  title={invites.label(f.user_id)}
                   variant="ghost"
-                  disabled={invited.includes(f.user_id)}
+                  disabled={invites.secondsLeft(f.user_id) > 0}
                   onPress={() =>
                     inviteToCardRoom(room.id, f.user_id)
-                      .then(() => setInvited((x) => [...x, f.user_id]))
+                      .then(() => invites.mark(f.user_id))
                       .catch((e) => Alert.alert('Errore', cardErrorMessage(e)))
                   }
                   className="min-h-10 px-3"

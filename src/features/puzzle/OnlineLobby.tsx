@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, Share, Text, View } from 'react-na
 import { listFriendships } from '@/features/multiplayer/api';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
+import { useInviteCooldown } from '@/features/invites/useInviteCooldown';
 import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { useNewArrivals } from '@/features/multiplayer/useNewArrivals';
 import { Avatar } from '@/ui/Avatar';
@@ -28,7 +29,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
   // chi entra: vibrazione e animazione della sua riga
   const arrivals = useNewArrivals(players.map((p) => p.user_id), me);
   const [friends, setFriends] = useState<FriendshipListItem[] | null>(null);
-  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const invites = useInviteCooldown();
   const [starting, setStarting] = useState(false);
   const name = PUZZLE_GAME_NAMES[room.game];
 
@@ -46,7 +47,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
   const invite = async (friendId: string) => {
     try {
       await invitePuzzleFriend(room.id, friendId);
-      setInvited((s) => new Set(s).add(friendId));
+      invites.mark(friendId);
     } catch (e) {
       Alert.alert('Invito non inviato', puzzleErrorMessage(e));
     }
@@ -122,10 +123,10 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
               <View key={f.user_id} className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
                 <Avatar url={f.avatar_url} name={f.username} size={36} online={onlineUsers.has(f.user_id)} />
                 <AppText className="flex-1 font-medium">@{f.username}</AppText>
-                {invited.has(f.user_id) ? (
+                {invites.secondsLeft(f.user_id) > 0 ? (
                   <View className="flex-row items-center gap-1">
                     <Ionicons name="checkmark" size={18} color={colors.muted} />
-                    <AppText variant="caption">Invitato</AppText>
+                    <AppText variant="caption">{invites.label(f.user_id)}</AppText>
                   </View>
                 ) : (
                   <Pressable
@@ -134,7 +135,7 @@ export function PuzzleLobby({ state, me, onLeave }: { state: PuzzleRoomState; me
                     onPress={() => invite(f.user_id)}
                   >
                     <View style={{ minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 16, backgroundColor: colors.accent }}>
-                      <Text style={{ color: '#fff', fontWeight: '700' }}>Invita</Text>
+                      <Text style={{ color: '#fff', fontWeight: '700' }}>{invites.label(f.user_id)}</Text>
                     </View>
                   </Pressable>
                 )}

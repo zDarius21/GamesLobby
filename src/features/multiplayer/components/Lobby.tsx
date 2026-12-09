@@ -4,6 +4,7 @@ import { ActivityIndicator, Alert, Pressable, Share, View } from 'react-native';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
+import { useInviteCooldown } from '@/features/invites/useInviteCooldown';
 import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card } from '@/ui/components';
@@ -21,7 +22,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
   // chi entra: vibrazione e animazione della sua riga
   const arrivals = useNewArrivals(players.map((p) => p.user_id), me);
   const [friends, setFriends] = useState<FriendshipListItem[] | null>(null);
-  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const invites = useInviteCooldown();
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -38,7 +39,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
   const invite = async (friendId: string) => {
     try {
       await inviteToRoom(room.id, friendId);
-      setInvited((s) => new Set(s).add(friendId));
+      invites.mark(friendId);
     } catch (e) {
       Alert.alert('Invito non inviato', mpErrorMessage(e));
     }
@@ -116,10 +117,10 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
               <View key={f.user_id} className="min-h-14 flex-row items-center gap-3 rounded-2xl bg-slate-100 px-3 py-2 dark:bg-neutral-900">
                 <Avatar url={f.avatar_url} name={f.username} size={36} online={onlineUsers.has(f.user_id)} />
                 <AppText className="flex-1 font-medium">@{f.username}</AppText>
-                {invited.has(f.user_id) ? (
+                {invites.secondsLeft(f.user_id) > 0 ? (
                   <View className="flex-row items-center gap-1">
                     <Ionicons name="checkmark" size={18} color={colors.muted} />
-                    <AppText variant="caption">Invitato</AppText>
+                    <AppText variant="caption">{invites.label(f.user_id)}</AppText>
                   </View>
                 ) : (
                   <Pressable
@@ -127,7 +128,7 @@ export function Lobby({ state, me, onLeave }: { state: RoomState; me: string; on
                     onPress={() => invite(f.user_id)}
                     className="min-h-11 justify-center rounded-xl bg-indigo-600 px-4 active:opacity-70 dark:bg-blue-600"
                   >
-                    <AppText className="font-semibold text-white">Invita</AppText>
+                    <AppText className="font-semibold text-white">{invites.label(f.user_id)}</AppText>
                   </Pressable>
                 )}
               </View>

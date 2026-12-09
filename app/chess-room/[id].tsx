@@ -37,6 +37,7 @@ import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
+import { useInviteCooldown } from '@/features/invites/useInviteCooldown';
 import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -93,7 +94,7 @@ export default function ChessRoomScreen() {
 function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId: string; onBack: () => void; onChanged: () => void }) {
   const onlineUsers = useOnlineUsers();
   const [friends, setFriends] = useState<FriendshipListItem[]>([]);
-  const [invited, setInvited] = useState<string[]>([]);
+  const invites = useInviteCooldown();
   const isHost = game.host_id === userId;
 
   useEffect(() => {
@@ -161,12 +162,12 @@ function Lobby({ game, userId, onBack, onChanged }: { game: ChessGameRow; userId
               <Avatar url={f.avatar_url} name={f.username} size={32} online={onlineUsers.has(f.user_id)} />
               <AppText className="flex-1 font-semibold">@{f.username}</AppText>
               <Button
-                title={invited.includes(f.user_id) ? 'Invitato' : 'Invita'}
+                title={invites.label(f.user_id)}
                 variant="ghost"
-                disabled={invited.includes(f.user_id)}
+                disabled={invites.secondsLeft(f.user_id) > 0}
                 onPress={() =>
                   inviteToChessGame(game.id, f.user_id)
-                    .then(() => setInvited((x) => [...x, f.user_id]))
+                    .then(() => invites.mark(f.user_id))
                     .catch((e) => Alert.alert('Errore', chessErrorMessage(e)))
                 }
                 className="min-h-10 px-3"
