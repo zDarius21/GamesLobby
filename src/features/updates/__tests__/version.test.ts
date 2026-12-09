@@ -1,4 +1,4 @@
-import { compareVersions, parseRelease, parseVersion } from '../version';
+import { CHECK_EVERY_MS, compareVersions, needsCheck, parseRelease, parseVersion } from '../version';
 
 describe('parseVersion', () => {
   it('legge tag e versioni', () => {
@@ -45,5 +45,13 @@ describe('parseRelease', () => {
   it('scarta risposte non valide', () => {
     expect(parseRelease({ message: 'API rate limit exceeded' })).toBeNull();
     expect(parseRelease(null)).toBeNull();
+  });
+});
+
+describe('needsCheck', () => {
+  it('richiede la release se non è mai stata controllata o se il controllo è vecchio', () => {
+    expect(needsCheck(null, 1000)).toBe(true);
+    expect(needsCheck(0, CHECK_EVERY_MS - 1)).toBe(false);
+    expect(needsCheck(0, CHECK_EVERY_MS)).toBe(true);
   });
 });

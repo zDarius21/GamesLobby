@@ -1,36 +1,48 @@
 /**
  * Avviso nella lobby quando su GitHub c'è una release più recente della versione installata.
- * Il controllo si fa una volta per avvio dell'app; se l'utente chiude l'avviso, non ricompare
- * finché non esce una release ancora più nuova.
- * Su Android l'APK si scarica dall'app (da solo se c'è il Wi‑Fi) e poi si installa con un tocco.
+ * Il controllo si fa all'avvio e ogni volta che l'app torna in primo piano, al massimo ogni 30 minuti (l'app può
+ * restare aperta in background per giorni); se l'utente chiude l'avviso, non ricompare finché non esce una release
+ * ancora più nuova.
+ * Su Android l'APK si scarica dall'app (da solo in Wi‑Fi, se l'impostazione del profilo lo permette, altrimenti
+ * con il tasto) e poi si installa con un tocco.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { AppText } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 import { autoDownloadIfWifi, canSelfUpdate, clearDownloadedUpdates, useUpdateDownload } from './apkInstaller';
-import { compareVersions, LATEST_RELEASE_API, parseRelease, ReleaseInfo } from './version';
+import { useUpdatePrefs } from './prefs';
+import { compareVersions, LATEST_RELEASE_API, needsCheck, parseRelease, ReleaseInfo } from './version';
 
 const DISMISSED_KEY = 'updates:dismissedTag';
 
 export const currentVersion = (): string | null => Constants.expoConfig?.version ?? null;
 
-// Una sola richiesta per avvio: l'API di GitHub senza login concede 60 richieste l'ora per indirizzo IP.
+// Una richiesta alla volta, e la risposta vale per 30 minuti (vedi CHECK_EVERY_MS).
 let pending: Promise<ReleaseInfo | null> | null = null;
+let checkedAt: number | null = null;
 
 function fetchLatestRelease(): Promise<ReleaseInfo | null> {
-  pending ??= fetch(LATEST_RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } })
+  if (pending && !needsCheck(checkedAt, Date.now())) return pending;
+  checkedAt = Date.now();
+  pending = fetch(LATEST_RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then(parseRelease)
     .catch(() => null)
     .then((r) => {
-      if (!r) pending = null; // senza rete o con errore si riprova al prossimo ritorno in lobby
+      // senza rete o con errore si riprova al prossimo ritorno in primo piano
+      if (!r) checkedAt = null;
       return r;
     });
   return pending;
+}
+
+/** Scarica da solo l'aggiornamento, se l'impostazione del profilo lo permette (e solo in Wi‑Fi). */
+export function maybeAutoDownload(release: ReleaseInfo): void {
+  if (useUpdatePrefs.getState().autoDownload) autoDownloadIfWifi(release);
 }
 
 /** La release più recente se è più nuova di quella installata e l'avviso non è stato chiuso. */
@@ -41,22 +53,28 @@ export function useAvailableUpdate() {
     const installed = currentVersion();
     if (!installed || Platform.OS === 'web') return;
     let alive = true;
-    (async () => {
+    const check = async () => {
       const latest = await fetchLatestRelease();
-      if (!latest) return;
+      if (!latest || !alive) return;
       if (compareVersions(latest.tag, installed) <= 0) {
         // aggiornamento già installato: l'APK scaricato non serve più
         clearDownloadedUpdates();
+        setRelease(null);
         return;
       }
       const dismissed = await AsyncStorage.getItem(DISMISSED_KEY).catch(() => null);
-      if (dismissed && compareVersions(latest.tag, dismissed) <= 0) return;
-      if (!alive) return;
+      if (!alive || (dismissed && compareVersions(latest.tag, dismissed) <= 0)) return;
       setRelease(latest);
-      autoDownloadIfWifi(latest);
-    })();
+      maybeAutoDownload(latest);
+    };
+    check();
+    // l'app può restare aperta in background per giorni: si ricontrolla quando torna in primo piano
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') check();
+    });
     return () => {
       alive = false;
+      sub.remove();
     };
   }, []);
 

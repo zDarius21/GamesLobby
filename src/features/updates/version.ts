@@ -32,6 +32,14 @@ export interface ReleaseInfo {
   notes: string;
 }
 
+/** Ogni quanto si può richiedere l'ultima release (l'API di GitHub senza login concede 60 richieste l'ora per IP). */
+export const CHECK_EVERY_MS = 30 * 60 * 1000;
+
+/** Va richiesta di nuovo l'ultima release? Sì se non c'è una risposta o se è più vecchia di `CHECK_EVERY_MS`. */
+export function needsCheck(lastCheckAt: number | null, now: number): boolean {
+  return lastCheckAt === null || now - lastCheckAt >= CHECK_EVERY_MS;
+}
+
 /** Estrae i campi utili dalla risposta di GitHub (`/releases/latest`). */
 export function parseRelease(json: unknown): ReleaseInfo | null {
   if (!json || typeof json !== 'object') return null;

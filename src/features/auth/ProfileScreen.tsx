@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, Switch, View } from 'react-native';
 import { BADGES } from '@/features/badges/catalog';
 import { myBadges } from '@/features/daily/api';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -13,6 +13,7 @@ import { useCardPrefs } from '@/features/cards/prefs';
 import { ChessStylePicker } from '@/features/chess/components/ChessStylePicker';
 import { useJumpscarePrefs } from '@/features/game/jumpscare';
 import { closeInProgress, listInProgress, useInProgressPrefs } from '@/features/inProgress/inProgress';
+import { AutoDownloadRow } from '@/features/updates/AutoDownloadRow';
 import { Avatar } from '@/ui/Avatar';
 import { AppText, Button, Card, IconButton, IconName, Screen, SegmentedControl } from '@/ui/components';
 import { ThemePreference, useTheme } from '@/ui/theme';
@@ -159,6 +160,15 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
         Partite
       </AppText>
       <KeepGamesRow />
+
+      {Platform.OS === 'android' && (
+        <>
+          <AppText variant="heading" className="mb-3 mt-8">
+            Aggiornamenti
+          </AppText>
+          <AutoDownloadRow />
+        </>
+      )}
 
       <AppText variant="heading" className="mb-3 mt-8">
         Sudoku
