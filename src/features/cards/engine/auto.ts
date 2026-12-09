@@ -46,6 +46,7 @@ import {
   discardCard,
   drawCard,
   layMeld,
+  layMelds,
   nextScala40Hand,
   openWith,
   scala40Outcome,
@@ -91,6 +92,8 @@ export type CardMove =
   | { kind: 'draw'; from: 'stock' | 'discard' }
   | { kind: 'open'; groups: FCard[][] }
   | { kind: 'meld'; cards: FCard[] }
+  /** Scala 40: più combinazioni calate insieme. */
+  | { kind: 'melds'; groups: FCard[][] }
   | { kind: 'attach'; card: FCard; meldId: number }
   /** Burraco: attacca una o più carte a una combinazione della squadra. */
   | { kind: 'attachCards'; cards: FCard[]; meldId: number }
@@ -326,6 +329,8 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
           return openWith(state, seat, m.groups);
         case 'meld':
           return layMeld(state, seat, m.cards);
+        case 'melds':
+          return layMelds(state, seat, m.groups);
         case 'attach':
           return attachCard(state, seat, m.card, m.meldId);
         case 'discard':

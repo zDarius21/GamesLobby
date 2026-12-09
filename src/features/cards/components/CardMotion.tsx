@@ -135,6 +135,7 @@ export function FlyIn({
   delay = 0,
   duration = 300,
   spin = true,
+  fromScale = 0.7,
   exitTo,
   exitDelay = 0,
   collect,
@@ -146,6 +147,8 @@ export function FlyIn({
   delay?: number;
   duration?: number;
   spin?: boolean;
+  /** Grandezza di partenza rispetto a quella finale (es. la carta del mazzo, più piccola o più grande). */
+  fromScale?: number;
   exitTo?: Vec | null;
   exitDelay?: number;
   /** Uscita come presa (vince su `exitTo`). */
@@ -170,7 +173,7 @@ export function FlyIn({
             { translateX: x },
             { translateY: y },
             { rotate: spin ? `${x > 0 ? -35 : x < 0 ? 35 : y > 0 ? 20 : -20}deg` : '0deg' },
-            { scale: 0.7 },
+            { scale: fromScale },
           ],
         },
         animations: {
@@ -192,7 +195,7 @@ export function FlyIn({
         },
       };
     };
-  }, [x, y, delay, duration, spin, f]);
+  }, [x, y, delay, duration, spin, fromScale, f]);
   const exiting = useMemo(
     () =>
       collect ? collectTo(collect.to, collect.offset, collect.index, f) : exitTo ? sweepOut(exitTo, exitDelay, f) : undefined,

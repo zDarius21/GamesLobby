@@ -117,6 +117,44 @@ export function analyzeMeld(cards: FCard[]): MeldInfo | null {
   return null;
 }
 
+/**
+ * Divide le carte selezionate in combinazioni valide (es. due tris insieme), scegliendo la divisione che vale di più.
+ * `null` se non si possono usare tutte le carte.
+ */
+export function splitMelds(cards: FCard[]): MeldInfo[] | null {
+  if (cards.length < 3 || cards.length > 14) return null;
+  let best: MeldInfo[] | null = null;
+  let bestValue = -1;
+  const total = (ms: MeldInfo[]) => ms.reduce((a, m) => a + m.value, 0);
+  const search = (rest: FCard[], acc: MeldInfo[]) => {
+    if (rest.length === 0) {
+      const v = total(acc);
+      if (v > bestValue) {
+        best = acc;
+        bestValue = v;
+      }
+      return;
+    }
+    if (rest.length < 3) return;
+    // la prima carta rimasta sta per forza in una delle combinazioni: si provano tutti i gruppi che la contengono
+    const [first, ...others] = rest;
+    const n = others.length;
+    for (let mask = 1; mask < 1 << n; mask++) {
+      let bits = 0;
+      for (let m = mask; m; m &= m - 1) bits++;
+      if (bits < 2 || bits > 13) continue;
+      const group = [first];
+      const left: FCard[] = [];
+      for (let i = 0; i < n; i++) (mask & (1 << i) ? group : left).push(others[i]);
+      if (left.length > 0 && left.length < 3) continue;
+      const info = analyzeMeld(group);
+      if (info) search(left, [...acc, info]);
+    }
+  };
+  search(cards, []);
+  return best;
+}
+
 // ---------- Creazione ----------
 
 export function createScala40Game(seed: number): Scala40State {
@@ -272,6 +310,25 @@ export function layMeld(s: Scala40State, p: number, cards: FCard[]): Scala40Stat
     hands: s.hands.map((h, i) => (i === p ? removeCards(h, cards) : h)),
     melds: [...s.melds, { id: s.nextMeldId, owner: p, cards: info.cards }],
     nextMeldId: s.nextMeldId + 1,
+    actedThisTurn: true,
+  };
+}
+
+/** Cala più combinazioni insieme (dopo l'apertura). */
+export function layMelds(s: Scala40State, p: number, groups: FCard[][]): Scala40State {
+  check(s.turn === p && s.phase === 'play', 'Non è il momento di calare');
+  check(s.opened[p], 'Prima devi aprire con almeno 40 punti');
+  const all = groups.flat();
+  check(groups.length > 0 && new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), 'Carte non valide');
+  const infos = groups.map(analyzeMeld);
+  check(infos.every(Boolean), 'Una delle combinazioni non è valida');
+  check(s.hands[p].length - all.length >= 1, 'Devi tenere una carta da scartare');
+  let id = s.nextMeldId;
+  return {
+    ...s,
+    hands: s.hands.map((h, i) => (i === p ? removeCards(h, all) : h)),
+    melds: [...s.melds, ...infos.map((m) => ({ id: id++, owner: p, cards: m!.cards }))],
+    nextMeldId: id,
     actedThisTurn: true,
   };
 }

@@ -1,3 +1,4 @@
+import { applyMove } from '../engine/auto';
 import { mulberry32 } from '@/features/game/engine/rng';
 import { HIDDEN, viewFor } from '../engine/views';
 import {
@@ -25,7 +26,15 @@ import {
   smallBlindAt,
 } from '../engine/poker';
 import { choosePokerAction } from '../engine/pokerAi';
-import { analyzeMeld, createScala40Game, nextScala40Hand, Scala40State } from '../engine/scala40';
+import {
+  analyzeMeld,
+  createScala40Game,
+  layMelds,
+  nextScala40Hand,
+  openWith,
+  Scala40State,
+  splitMelds,
+} from '../engine/scala40';
 import { scala40AiDraw, scala40AiPlay } from '../engine/scala40Ai';
 import { applyScopaMove, captureOptions, createScopaGame, findAccusi, isAccuso, ScopaState } from '../engine/scopa';
 import { chooseScopaMove } from '../engine/scopaAi';
@@ -116,6 +125,36 @@ describe('scala 40', () => {
     expect(analyzeMeld(['5S0', '0X0', '7S0'])?.cards).toEqual(['5S0', '0X0', '7S0']);
     expect(analyzeMeld(['5S0', '0X0', '0X1'])).toBeNull();
     expect(analyzeMeld(['13S0', '1S0', '2S0'])).toBeNull();
+  });
+
+  it('divide le carte selezionate in più combinazioni e le apre insieme', () => {
+    // due tris da 21 e 24 punti: nessuno dei due basta da solo, insieme sì
+    const sel = ['7H0', '8C0', '7D0', '8H0', '7C0', '8D0'];
+    const groups = splitMelds(sel)!;
+    expect(groups.map((g) => g.value).sort()).toEqual([21, 24]);
+    expect(splitMelds(['7H0', '7D0', '7C0', '9S0'])).toBeNull();
+    // si sceglie la divisione che vale di più
+    expect(splitMelds(['10H0', '11H0', '12H0', '13H0', '1H0'])!.reduce((a, m) => a + m.value, 0)).toBe(51);
+
+    const base = createScala40Game(1);
+    const s: Scala40State = {
+      ...base,
+      turn: 0,
+      phase: 'play',
+      hands: [[...sel, '2S0', '3D0'], base.hands[1]],
+    };
+    expect(() => openWith(s, 0, [groups[0].cards])).toThrow();
+    const opened = openWith(s, 0, groups.map((g) => g.cards));
+    expect(opened.hands[0]).toEqual(['2S0', '3D0']);
+    expect(opened.melds).toHaveLength(2);
+
+    // dopo l'apertura si possono calare più combinazioni con una mossa sola
+    const later: Scala40State = { ...s, opened: [true, false] };
+    const laid = applyMove(later, 0, { kind: 'melds', groups: groups.map((g) => g.cards) }) as Scala40State;
+    expect(laid.melds).toHaveLength(2);
+    expect(() => layMelds({ ...later, hands: [sel, base.hands[1]] }, 0, groups.map((g) => g.cards))).toThrow(
+      'Devi tenere una carta da scartare',
+    );
   });
 
   it('partite complete tra computer', () => {
