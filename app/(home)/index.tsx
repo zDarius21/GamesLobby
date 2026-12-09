@@ -83,7 +83,7 @@ export default function LobbyScreen() {
       <View className="mt-3">
         <GameTile
           name={COUNTRY_TITLE}
-          tagline="Riconosci lo stato dalla sagoma, con il mappamondo"
+          tagline="Indovina la nazione nascosta con il mappamondo, in 6 tentativi"
           icon="earth"
           color="#0284c7"
           inProgress={countryDaily?.day === todayKey() && countryDaily.status === 'playing' && countryDaily.guesses.length > 0}

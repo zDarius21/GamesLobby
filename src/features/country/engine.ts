@@ -1,15 +1,15 @@
 /**
- * Indovina la nazione: indovina lo stato dalla sua sagoma.
+ * Indovina la nazione: trova lo stato nascosto con il mappamondo.
  *
- * Si vede solo la forma del territorio principale dello stato (ci sono anche i più piccoli: sul globo si trovano
- * con lo zoom). A ogni tentativo lo stato provato si colora sul mappamondo (più è vicino, più il colore è caldo) e
- * si vedono distanza, direzione e vicinanza.
- * Nomi, ricerca e distanze sono quelli di "Indovina la bandiera".
+ * A ogni tentativo lo stato provato si colora sul mappamondo (più è vicino, più il colore è caldo) e si vedono
+ * distanza, direzione, vicinanza e se confina con quello da indovinare. Ci sono anche gli stati più piccoli: sul
+ * globo si trovano con lo zoom. Nomi, ricerca e distanze sono quelli di "Indovina la bandiera".
  */
 import { COUNTRIES } from '@/features/flags/countries';
 import { countryOf, proximity } from '@/features/flags/engine';
 import { mulberry32 } from '@/features/game/engine/rng';
 import { dayNumber, todayKey } from '@/features/puzzle/stats';
+import { BORDER_PAIRS } from './borders';
 import { countryFocus } from './orthographic';
 
 export { todayKey };
@@ -52,6 +52,12 @@ export function mainCenter(code: string): { lat: number; lng: number } {
 /** Raggio (in gradi d'arco) del territorio principale. */
 export function mainRadius(code: string): number {
   return focusOf(code).radius;
+}
+
+const BORDERS = new Set(BORDER_PAIRS);
+/** I due stati hanno un confine di terra in comune? */
+export function bordersWith(a: string, b: string): boolean {
+  return a !== b && BORDERS.has(a < b ? `${a}-${b}` : `${b}-${a}`);
 }
 
 /** Ordine fisso (mescolato una volta) degli stati per le sfide del giorno. */

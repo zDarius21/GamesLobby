@@ -1,5 +1,6 @@
 import { COUNTRIES } from '@/features/flags/countries';
 import {
+  bordersWith,
   CountryGame,
   dailyTarget,
   giveUpCountry,
@@ -14,7 +15,8 @@ import {
   shareText,
   TARGETS,
 } from '../engine';
-import { fineRings, mainRings, silhouettePath } from '../orthographic';
+import { BORDER_PAIRS } from '../borders';
+import { fineRings, mainRings } from '../orthographic';
 
 const game = (target: string): CountryGame => ({ ...newCountryGame('free', 7), target });
 
@@ -41,11 +43,25 @@ describe('stati da indovinare', () => {
     expect(c.lng).toBeCloseTo(12.452, 2);
   });
 
-  it('ognuno ha una sagoma', () => {
-    for (const c of TARGETS) expect(silhouettePath(c, 120, 90)).toMatch(/^M[\d.-]+ [\d.-]+/);
+  it('ognuno ha i suoi confini sul mappamondo', () => {
+    for (const c of TARGETS) expect(fineRings().byCode.get(c)?.length).toBeGreaterThan(0);
   });
 
-  it('la sagoma prende le isole vicine ma non i territori lontani', () => {
+  it('stati confinanti', () => {
+    expect(bordersWith('it', 'fr')).toBe(true);
+    expect(bordersWith('fr', 'it')).toBe(true);
+    expect(bordersWith('it', 'va')).toBe(true);
+    expect(bordersWith('fr', 'br')).toBe(true); // Guyana francese
+    expect(bordersWith('it', 'de')).toBe(false);
+    expect(bordersWith('dk', 'se')).toBe(false); // c'è il mare
+    expect(bordersWith('gb', 'fr')).toBe(false);
+    expect(bordersWith('it', 'it')).toBe(false);
+    expect(BORDER_PAIRS.length).toBeGreaterThan(300);
+    // la Russia ha 14 vicini
+    expect(TARGETS.filter((c) => bordersWith('ru', c))).toHaveLength(14);
+  });
+
+  it('il territorio principale prende le isole vicine ma non i territori lontani', () => {
     const set = fineRings();
     const lngOf = (i: number) => (Math.atan2(set.center[i * 3 + 1], set.center[i * 3]) * 180) / Math.PI;
     const latOf = (i: number) => (Math.asin(set.center[i * 3 + 2]) * 180) / Math.PI;

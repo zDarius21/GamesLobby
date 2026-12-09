@@ -136,7 +136,7 @@ let coarse: RingSet | null = null;
 let fine: RingSet | null = null;
 /** Per il globo intero. */
 export const coarseRings = () => (coarse ??= buildRingSet(WORLD_COARSE));
-/** Per lo zoom e per le sagome. */
+/** Per lo zoom. */
 export const fineRings = () => {
   if (!fine) {
     fine = ringSetFrom(withSmallShapes(rawRings(WORLD_FINE), rawRings(SMALL_SHAPES, SMALL_UNIT)));
@@ -381,7 +381,7 @@ export function graticulePath(v: GlobeView): string {
  * Territorio principale di uno stato: il pezzo più grande (per primo) e quelli che gli stanno vicini, così le
  * isole davanti alla costa ci sono ma l'Alaska o la Guyana francese no. "Vicino" vuol dire a meno di `gap` gradi
  * di mare da un pezzo già preso, a catena (così l'Indonesia resta intera). Le isole minuscole entrano solo se
- * sono a meno di `smallGap` gradi e non allungano la catena (le Ryukyu non trascinano la sagoma del Giappone).
+ * sono a meno di `smallGap` gradi e non allungano la catena (le Ryukyu non spostano il centro del Giappone).
  */
 export function mainRings(set: RingSet, rings: number[], gap = 6, smallGap = 2): number[] {
   const main = rings.reduce((a, b) => (set.radius[b] > set.radius[a] ? b : a));
@@ -422,37 +422,4 @@ export function mainRings(set: RingSet, rings: number[], gap = 6, smallGap = 2):
     rest = rest.filter((i) => !next.includes(i));
   }
   return taken;
-}
-
-/**
- * Sagoma del territorio principale di uno stato (più le isole vicine), vista dall'alto del suo centro e
- * adattata a un riquadro `w`×`h`. Restituisce null se lo stato non ha confini.
- */
-export function silhouettePath(code: string, w: number, h: number, pad = 6): string | null {
-  const set = fineRings();
-  const rings = set.byCode.get(code);
-  if (!rings) return null;
-  const near = mainRings(set, rings);
-  const m = near[0];
-  const [mx, my, mz] = set.center.subarray(m * 3, m * 3 + 3);
-  const view: GlobeView = { lat: Math.asin(mz) / RAD, lng: Math.atan2(my, mx) / RAD, r: 1, cx: 0, cy: 0, w: 1, h: 1 };
-  // ingombro con raggio 1, poi raggio e centro per riempire il riquadro
-  const { sl, cl, sp, cp } = rotation(view);
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const i of near) {
-    for (let k = set.start[i]; k < set.start[i] + set.len[i]; k++) {
-      const X = set.xyz[k * 3], Y = set.xyz[k * 3 + 1], Z = set.xyz[k * 3 + 2];
-      const c = X * cl + Y * sl;
-      if (sp * Z + cp * c <= 0) continue;
-      const x = Y * cl - X * sl;
-      const y = -(cp * Z - sp * c);
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      y0 = Math.min(y0, y);
-      y1 = Math.max(y1, y);
-    }
-  }
-  if (!isFinite(x0)) return null;
-  const r = Math.min((w - 2 * pad) / Math.max(1e-6, x1 - x0), (h - 2 * pad) / Math.max(1e-6, y1 - y0));
-  return ringsPath(set, near, { ...view, r, cx: w / 2 - r * ((x0 + x1) / 2), cy: h / 2 - r * ((y0 + y1) / 2), w, h }, 0.6);
 }

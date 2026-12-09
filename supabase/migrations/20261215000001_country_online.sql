@@ -1,12 +1,12 @@
 -- =========================================================
 -- GamesLobby · Indovina la nazione online
 --
--- Le sfide online dei giochi del giorno accolgono un sesto gioco, "country": riconoscere lo stato dalla sagoma in
--- 6 tentativi. In ogni round tutti hanno lo stesso stato (uno qualunque di public.puzzle_countries, anche i più
+-- Le sfide online dei giochi del giorno accolgono un sesto gioco, "country": trovare lo stato nascosto con il
+-- mappamondo in 6 tentativi. In ogni round tutti hanno lo stesso stato (uno qualunque di public.puzzle_countries, anche i più
 -- piccoli); per ogni tentativo il server dice la vicinanza tra i centri dei due stati, come per le bandiere
 -- (100 = giusto, 0 = dall'altra parte del mondo), e agli altri giocatori mostra solo quella. Punti come per le
 -- bandiere: 6 al primo tentativo, 1 all'ultimo. La soluzione del round in corso arriva all'app (come per la
--- bandiera) perché serve per disegnare la sagoma.
+-- bandiera) perché ci calcola direzione, confini e colori del mappamondo.
 -- Stanze, inviti, notifiche (/country/online), chat e rivincita sono quelli delle altre sfide.
 -- Serve dopo 20261214000001_pixel_online.sql.
 -- =========================================================
@@ -330,8 +330,8 @@ begin
     'server_now', now(),
     'round_limit_ms', private.puzzle_round_ms(r.game),
     'me', jsonb_build_object('guesses', coalesce(b.guesses, '[]'), 'revealed', coalesce(to_jsonb(b.revealed), '[]')),
-    -- soluzione del round in corso: bandiera, sagoma della nazione e angolo servono per il disegno; la parola
-    -- solo a round finito
+    -- soluzione del round in corso: bandiera, nazione e angolo servono all'app (disegno, direzione, confini); la
+    -- parola solo a round finito
     'target', case
       when r.status = 'lobby' or v_cur is null then null
       when r.game in ('flags', 'country', 'angles', 'reflex') then v_cur -> 't'

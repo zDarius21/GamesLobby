@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, TextInput, useWindowDimensions, View } from 'react-native';
-import { EmptyRows, GuessRow, HeatLegend, Silhouette } from '@/features/country/components';
+import { EmptyRows, GuessRow, HeatLegend } from '@/features/country/components';
 import { CountryMode, guessColor, MAX_GUESSES, RIGHT_COLOR, shareText } from '@/features/country/engine';
 import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM as WORLD } from '@/features/country/Globe';
 import { useCountryStore } from '@/features/country/store';
@@ -119,10 +119,6 @@ export default function CountryPlayScreen() {
           </AppText>
         </View>
         {playing ? <IconButton icon="flag-outline" label="Mi arrendo" onPress={confirmGiveUp} className="-mr-3" /> : <View className="w-12" />}
-      </View>
-
-      <View className="mb-3 items-center rounded-3xl bg-slate-100 py-3 dark:bg-neutral-900">
-        <Silhouette code={game.target} width={boxW - 24} height={170} color={playing ? colors.text : RIGHT_COLOR} />
       </View>
 
       {playing ? (

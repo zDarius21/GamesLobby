@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
 import { AngleHint } from '@/features/angles/engine';
-import { GuessRow as CountryGuessRow, EmptyRows as CountryEmptyRows, HeatLegend, Silhouette } from '@/features/country/components';
+import { GuessRow as CountryGuessRow, EmptyRows as CountryEmptyRows, HeatLegend } from '@/features/country/components';
 import { guessColor, RIGHT_COLOR } from '@/features/country/engine';
 import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM } from '@/features/country/Globe';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
@@ -837,7 +837,6 @@ function CountryInput({ exclude, busy, onSubmit, error, setError }: {
 }
 
 export function CountryOnlineGame({ state, me, reload }: { state: PuzzleRoomState; me: string; reload: () => Promise<void> }) {
-  const { colors } = useTheme();
   const { width: screenW } = useWindowDimensions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -893,9 +892,6 @@ export function CountryOnlineGame({ state, me, reload }: { state: PuzzleRoomStat
   return (
     <View className="gap-2">
       <OpponentsBar state={state} me={me} />
-      <View className="items-center rounded-3xl bg-slate-100 py-3 dark:bg-neutral-900">
-        <Silhouette key={round} code={target} width={boxW - 24} height={150} color={playing ? colors.text : RIGHT_COLOR} />
-      </View>
       {playing ? (
         <CountryInput exclude={codes} busy={busy} onSubmit={submit} error={error} setError={setError} />
       ) : done ? (

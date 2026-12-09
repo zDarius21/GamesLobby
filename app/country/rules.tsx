@@ -5,7 +5,7 @@ import { puzzleOnlineRule } from '@/features/puzzle/online';
 const RULES: { title: string; body: string }[] = [
   {
     title: 'Scopo',
-    body: `Riconoscere lo stato dalla sua sagoma, in al massimo ${MAX_GUESSES} tentativi. La sagoma mostra il territorio principale con le isole vicine (per esempio gli Stati Uniti senza Alaska e Hawaii). Ci sono tutti gli stati, anche i più piccoli come il Vaticano o Tuvalu: sul mappamondo si trovano ingrandendo.`,
+    body: `Trovare lo stato nascosto in al massimo ${MAX_GUESSES} tentativi. All'inizio non si sa niente: prova uno stato qualunque e segui gli indizi. Ci sono tutti gli stati, anche i più piccoli come il Vaticano o Tuvalu: sul mappamondo si trovano ingrandendo.`,
   },
   {
     title: 'Il mappamondo',
@@ -13,7 +13,7 @@ const RULES: { title: string; body: string }[] = [
   },
   {
     title: 'Indizi',
-    body: 'Per ogni tentativo vedi la distanza in km tra i centri dei due stati, una freccia che indica la direzione in cui si trova lo stato da indovinare e la vicinanza in percentuale (100% = proprio lì).',
+    body: 'Per ogni tentativo vedi la bandiera dello stato provato, la distanza in km tra i centri dei due stati, una freccia che indica la direzione in cui si trova lo stato da indovinare e la vicinanza in percentuale (100% = proprio lì). Se lo stato provato confina con quello da indovinare (confine di terra, anche attraverso i territori d’oltremare: la Francia confina con il Brasile) c’è scritto «Confina».',
   },
   {
     title: 'Come rispondere',

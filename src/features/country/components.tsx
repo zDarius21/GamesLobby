@@ -1,56 +1,54 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { MiniFlag } from '@/features/flags/components';
 import { bearing, countryOf, distanceKm, proximity } from '@/features/flags/engine';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText } from '@/ui/components';
-import { useTheme } from '@/ui/theme';
-import { guessColor, MAX_GUESSES } from './engine';
-import { silhouettePath } from './orthographic';
-
-/** La sagoma dello stato da indovinare. */
-export function Silhouette({ code, width, height, color }: { code: string; width: number; height: number; color?: string }) {
-  const { colors } = useTheme();
-  const d = useMemo(() => silhouettePath(code, width, height), [code, width, height]);
-  return (
-    <Svg width={width} height={height} accessibilityLabel="Sagoma dello stato da indovinare">
-      {/* il contorno dello stesso colore tiene visibili anche le isole più piccole (Maldive, Tuvalu…) */}
-      {d && <Path d={d} fill={color ?? colors.text} fillRule="evenodd" stroke={color ?? colors.text} strokeWidth={2} strokeLinejoin="round" />}
-    </Svg>
-  );
-}
+import { bordersWith, MAX_GUESSES } from './engine';
 
 /** "1234" → "1.234". */
 const km = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 
-/** Un tentativo: colore sul mappamondo, nome, distanza, direzione e vicinanza. Toccandolo il globo ci gira sopra. */
+/**
+ * Un tentativo: bandiera, nome (con "Confina" se ha un confine in comune con lo stato da indovinare), distanza,
+ * direzione e vicinanza. Toccandolo il globo ci gira sopra.
+ */
 export function GuessRow({ code, target, onPress }: { code: string; target: string; onPress?: () => void }) {
   const f = useAnimFactor();
   const guess = countryOf(code);
   const t = countryOf(target);
   const right = code === target;
-  const color = guessColor(code, target);
+  const near = bordersWith(code, target);
   return (
     <Animated.View entering={FadeIn.duration(250 * f)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          right ? `${guess.name}: giusto` : `${guess.name}: ${km(distanceKm(guess, t))} km, vicinanza ${proximity(guess, t)}%. Mostra sul mappamondo`
+          right
+            ? `${guess.name}: giusto`
+            : `${guess.name}${near ? ', confina' : ''}: ${km(distanceKm(guess, t))} km, vicinanza ${proximity(guess, t)}%. Mostra sul mappamondo`
         }
         onPress={onPress}
         className={`h-12 flex-row items-center gap-2 rounded-2xl px-3 active:opacity-70 ${right ? 'bg-emerald-500' : 'bg-slate-100 dark:bg-neutral-900'}`}
       >
-        <View style={{ width: 18, height: 18, borderRadius: 5, backgroundColor: color, borderWidth: 1, borderColor: 'rgba(0,0,0,0.25)' }} />
+        <MiniFlag code={code} width={36} height={26} />
         {right ? (
           <Text style={{ flex: 1, color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={1}>
             {guess.name}
           </Text>
         ) : (
-          <AppText className="flex-1 font-semibold" numberOfLines={1}>
-            {guess.name}
-          </AppText>
+          <View className="flex-1">
+            <AppText className="font-semibold leading-5" numberOfLines={1}>
+              {guess.name}
+            </AppText>
+            {near && (
+              <View className="flex-row items-center gap-1">
+                <Ionicons name="git-merge-outline" size={12} color="#d97706" />
+                <Text style={{ color: '#d97706', fontSize: 12, fontWeight: '700' }}>Confina</Text>
+              </View>
+            )}
+          </View>
         )}
         {right ? (
           <Ionicons name="checkmark-circle" size={24} color="#fff" />
