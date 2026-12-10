@@ -1,14 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Href, router } from 'expo-router';
-import { ComponentProps } from 'react';
+import { ComponentProps, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isCheckersInProgress, useCheckersStore } from '@/features/checkers/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { isMinesInProgress, useMinesStore } from '@/features/minesweeper/store';
+import { FREECELL_TITLE } from '@/features/solitaire/freecell';
+import { ITALIAN_TITLE } from '@/features/solitaire/italian';
+import { PYRAMID_TITLE } from '@/features/solitaire/pyramid';
+import { isSolitaireInProgress, useFreecellStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { closeInProgress, useInProgressGames } from '@/features/inProgress/inProgress';
 import { useGameStore } from '@/features/game/store/gameStore';
@@ -35,11 +40,176 @@ export default function LobbyScreen() {
   const chessSession = useChessStore((s) => s.session);
   const checkersSession = useCheckersStore((s) => s.session);
   const minesSession = useMinesStore((s) => s.session);
+  const pyramidSession = usePyramidStore((s) => s.session);
+  const freecellSession = useFreecellStore((s) => s.session);
+  const italianSession = useItalianStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
   const countryDaily = useCountryStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
   const angleDaily = useAngleStore((s) => s.games.daily);
   const pixelDaily = usePixelStore((s) => s.games.daily);
+  // gruppi aperti: all'inizio si vedono solo i nomi dei gruppi
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (key: string) => setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
+  const dailyStarted = (g: { day?: string; status: string; guesses: unknown[] } | undefined) =>
+    g?.day === todayKey() && g.status === 'playing' && g.guesses.length > 0;
+  const cardTiles = (deck: 'italiane' | 'francesi'): Tile[] =>
+    CARD_GAME_IDS.filter((id) => CARD_GAMES[id].deck === deck).map((id) => {
+      const g = CARD_GAMES[id];
+      return {
+        key: id,
+        name: g.name,
+        tagline: g.tagline,
+        icon: g.icon,
+        color: g.color,
+        inProgress: isInProgress(cardSessions[id]),
+        href: { pathname: '/cards/[game]', params: { game: id } },
+      };
+    });
+
+  const groups: Group[] = [
+    {
+      key: 'puzzle',
+      title: 'Rompicapo',
+      icon: 'puzzle',
+      color: '#4f46e5',
+      games: [
+        {
+          key: 'sudoku',
+          name: 'Sudoku',
+          tagline: '4 difficoltà, gare e partite in coppia online',
+          icon: 'grid',
+          color: '#4f46e5',
+          inProgress: sudokuSession?.status === 'in_progress',
+          href: '/sudoku',
+        },
+        {
+          key: 'minesweeper',
+          name: 'Campo minato',
+          tagline: 'Scopri le caselle senza far saltare le mine, 3 livelli',
+          icon: 'mine',
+          color: '#b91c1c',
+          inProgress: isMinesInProgress(minesSession),
+          href: '/minesweeper',
+        },
+        {
+          key: 'flags',
+          name: 'Indovina la bandiera',
+          tagline: 'Scopri la bandiera a poco a poco e indovina lo stato',
+          icon: 'flag-variant',
+          color: '#0d9488',
+          inProgress: dailyStarted(flagDaily),
+          href: '/flags',
+        },
+        {
+          key: 'country',
+          name: COUNTRY_TITLE,
+          tagline: 'Indovina la nazione nascosta con il mappamondo, in 6 tentativi',
+          icon: 'earth',
+          color: '#0284c7',
+          inProgress: dailyStarted(countryDaily),
+          href: '/country',
+        },
+        {
+          key: 'words',
+          name: 'Indovina la parola',
+          tagline: '5 lettere e 6 tentativi, con la parola del giorno',
+          icon: 'alphabetical-variant',
+          color: '#16a34a',
+          inProgress: dailyStarted(wordDaily),
+          href: '/words',
+        },
+        {
+          key: 'angles',
+          name: "Indovina l'angolo",
+          tagline: "Quanti gradi? 4 tentativi, con l'angolo del giorno",
+          icon: 'angle-acute',
+          color: '#7c3aed',
+          inProgress: dailyStarted(angleDaily),
+          href: '/angles',
+        },
+        {
+          key: 'pixel',
+          name: PIXEL_TITLE,
+          tagline: 'Indovina la parola dai pixel: ogni tentativo scopre una riga in più',
+          icon: 'checkerboard',
+          color: '#2563eb',
+          inProgress: dailyStarted(pixelDaily),
+          href: '/pixel',
+        },
+      ],
+    },
+    {
+      key: 'speed',
+      title: 'Velocità',
+      icon: 'lightning-bolt',
+      color: '#ea580c',
+      games: [{ key: 'reflex', name: REFLEX_TITLE, tagline: REFLEX_TAGLINE, icon: 'lightning-bolt', color: '#ea580c', inProgress: false, href: '/reflex' }],
+    },
+    {
+      key: 'strategy',
+      title: 'Strategia',
+      icon: 'chess-knight',
+      color: '#57534e',
+      games: [
+        {
+          key: 'chess',
+          name: 'Scacchi',
+          tagline: '3 livelli di computer, online con orologio ed Elo',
+          icon: 'chess-knight',
+          color: '#57534e',
+          inProgress: isChessInProgress(chessSession),
+          href: '/chess',
+        },
+        {
+          key: 'checkers',
+          name: 'Dama',
+          tagline: 'Dama italiana contro il computer, 3 livelli',
+          icon: 'circle-double',
+          color: '#92400e',
+          inProgress: isCheckersInProgress(checkersSession),
+          href: '/checkers',
+        },
+      ],
+    },
+    {
+      key: 'solitaire',
+      title: 'Solitari',
+      icon: 'cards-playing-spade-multiple-outline',
+      color: '#0f766e',
+      games: [
+        {
+          key: 'pyramid',
+          name: PYRAMID_TITLE,
+          tagline: 'Togli le coppie che fanno 13 e svuota la piramide',
+          icon: 'triangle-outline',
+          color: '#b45309',
+          inProgress: isSolitaireInProgress(pyramidSession),
+          href: '/pyramid',
+        },
+        {
+          key: 'freecell',
+          name: FREECELL_TITLE,
+          tagline: 'Tutte le carte scoperte, 4 celle libere: porta i semi alle basi',
+          icon: 'cards-playing-spade-multiple-outline',
+          color: '#0f766e',
+          inProgress: isSolitaireInProgress(freecellSession),
+          href: '/freecell',
+        },
+        {
+          key: 'italian-solitaire',
+          name: ITALIAN_TITLE,
+          tagline: 'Il solitario classico con le 40 carte napoletane o piacentine',
+          icon: 'cards-outline',
+          color: '#9a3412',
+          inProgress: isSolitaireInProgress(italianSession),
+          href: '/italian-solitaire',
+        },
+      ],
+    },
+    { key: 'italiane', title: 'Carte italiane', icon: 'cards', color: '#15803d', games: cardTiles('italiane') },
+    { key: 'francesi', title: 'Carte francesi', icon: 'cards-playing', color: '#be123c', games: cardTiles('francesi') },
+  ];
 
   return (
     <Screen scroll>
@@ -63,128 +233,11 @@ export default function LobbyScreen() {
       <LobbyInvites />
       <InProgressBar />
 
-      <AppText variant="heading" className="mb-3">
-        Rompicapo
-      </AppText>
-      <GameTile
-        name="Sudoku"
-        tagline="4 difficoltà, gare e partite in coppia online"
-        icon="grid"
-        color="#4f46e5"
-        inProgress={sudokuSession?.status === 'in_progress'}
-        href="/sudoku"
-      />
-      <View className="mt-3">
-        <GameTile
-          name="Campo minato"
-          tagline="Scopri le caselle senza far saltare le mine, 3 livelli"
-          icon="mine"
-          color="#b91c1c"
-          inProgress={isMinesInProgress(minesSession)}
-          href="/minesweeper"
-        />
+      <View className="gap-3">
+        {groups.map((g) => (
+          <GameGroup key={g.key} group={g} open={open.includes(g.key)} onToggle={() => toggle(g.key)} />
+        ))}
       </View>
-      <View className="mt-3">
-        <GameTile
-          name="Indovina la bandiera"
-          tagline="Scopri la bandiera a poco a poco e indovina lo stato"
-          icon="flag-variant"
-          color="#0d9488"
-          inProgress={flagDaily?.day === todayKey() && flagDaily.status === 'playing' && flagDaily.guesses.length > 0}
-          href="/flags"
-        />
-      </View>
-      <View className="mt-3">
-        <GameTile
-          name={COUNTRY_TITLE}
-          tagline="Indovina la nazione nascosta con il mappamondo, in 6 tentativi"
-          icon="earth"
-          color="#0284c7"
-          inProgress={countryDaily?.day === todayKey() && countryDaily.status === 'playing' && countryDaily.guesses.length > 0}
-          href="/country"
-        />
-      </View>
-      <View className="mt-3">
-        <GameTile
-          name="Indovina la parola"
-          tagline="5 lettere e 6 tentativi, con la parola del giorno"
-          icon="alphabetical-variant"
-          color="#16a34a"
-          inProgress={wordDaily?.day === todayKey() && wordDaily.status === 'playing' && wordDaily.guesses.length > 0}
-          href="/words"
-        />
-      </View>
-      <View className="mt-3">
-        <GameTile
-          name="Indovina l'angolo"
-          tagline="Quanti gradi? 4 tentativi, con l'angolo del giorno"
-          icon="angle-acute"
-          color="#7c3aed"
-          inProgress={angleDaily?.day === todayKey() && angleDaily.status === 'playing' && angleDaily.guesses.length > 0}
-          href="/angles"
-        />
-      </View>
-      <View className="mt-3">
-        <GameTile
-          name={PIXEL_TITLE}
-          tagline="Indovina la parola dai pixel: ogni tentativo scopre una riga in più"
-          icon="checkerboard"
-          color="#2563eb"
-          inProgress={pixelDaily?.day === todayKey() && pixelDaily.status === 'playing' && pixelDaily.guesses.length > 0}
-          href="/pixel"
-        />
-      </View>
-
-      <AppText variant="heading" className="mb-3 mt-8">
-        Velocità
-      </AppText>
-      <GameTile name={REFLEX_TITLE} tagline={REFLEX_TAGLINE} icon="lightning-bolt" color="#ea580c" inProgress={false} href="/reflex" />
-
-      <AppText variant="heading" className="mb-3 mt-8">
-        Strategia
-      </AppText>
-      <GameTile
-        name="Scacchi"
-        tagline="3 livelli di computer, online con orologio ed Elo"
-        icon="chess-knight"
-        color="#57534e"
-        inProgress={isChessInProgress(chessSession)}
-        href="/chess"
-      />
-      <View className="mt-3">
-        <GameTile
-          name="Dama"
-          tagline="Dama italiana contro il computer, 3 livelli"
-          icon="circle-double"
-          color="#92400e"
-          inProgress={isCheckersInProgress(checkersSession)}
-          href="/checkers"
-        />
-      </View>
-
-      {(['italiane', 'francesi'] as const).map((deck) => (
-        <View key={deck}>
-          <AppText variant="heading" className="mb-3 mt-8">
-            Carte {deck}
-          </AppText>
-          <View className="gap-3">
-            {CARD_GAME_IDS.filter((id) => CARD_GAMES[id].deck === deck).map((id) => {
-              const g = CARD_GAMES[id];
-              return (
-                <GameTile
-                  key={id}
-                  name={g.name}
-                  tagline={g.tagline}
-                  icon={g.icon}
-                  color={g.color}
-                  inProgress={isInProgress(cardSessions[id])}
-                  href={{ pathname: '/cards/[game]', params: { game: id } }}
-                />
-              );
-            })}
-          </View>
-        </View>
-      ))}
     </Screen>
   );
 }
@@ -240,21 +293,55 @@ function InProgressBar() {
   );
 }
 
-function GameTile({
-  name,
-  tagline,
-  icon,
-  color,
-  inProgress,
-  href,
-}: {
-  name: string;
-  tagline: string;
-  icon: McIcon;
-  color: string;
-  inProgress: boolean;
-  href: Href;
-}) {
+type Tile = { key: string; name: string; tagline: string; icon: McIcon; color: string; inProgress: boolean; href: Href };
+type Group = { key: string; title: string; icon: McIcon; color: string; games: Tile[] };
+
+/** Gruppo di giochi: si vede solo il nome, toccandolo si apre (o si chiude) l'elenco dei giochi. */
+function GameGroup({ group, open, onToggle }: { group: Group; open: boolean; onToggle: () => void }) {
+  const { colors } = useTheme();
+  const playing = group.games.filter((g) => g.inProgress).length;
+  const count = group.games.length;
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${group.title}, ${count === 1 ? '1 gioco' : `${count} giochi`}${playing ? ', partite in corso' : ''}`}
+        onPress={onToggle}
+        className="min-h-20 flex-row items-center gap-4 rounded-3xl bg-slate-100 px-4 py-4 active:opacity-70 dark:bg-neutral-900"
+      >
+        <View className="h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: group.color }}>
+          <MaterialCommunityIcons name={group.icon} size={30} color="#fff" />
+        </View>
+        <View className="flex-1 gap-0.5">
+          <View className="flex-row items-center gap-2">
+            <AppText variant="heading">{group.title}</AppText>
+            {playing > 0 && (
+              <View className="rounded-full bg-indigo-600 px-2 py-0.5 dark:bg-sky-500">
+                <AppText className="text-[10px] font-bold uppercase text-white">In corso</AppText>
+              </View>
+            )}
+          </View>
+          <AppText variant="caption" className="text-sm" numberOfLines={open ? undefined : 1}>
+            {count === 1 ? '1 gioco' : `${count} giochi`} · {group.games.map((g) => g.name).join(', ')}
+          </AppText>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={colors.muted} />
+      </Pressable>
+      {open && (
+        <Animated.View entering={FadeIn.duration(180)}>
+          <View className="ml-4 mt-3 gap-3 border-l-2 border-slate-200 pl-3 dark:border-neutral-800">
+            {group.games.map(({ key, ...g }) => (
+              <GameTile key={key} {...g} />
+            ))}
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+function GameTile({ name, tagline, icon, color, inProgress, href }: Omit<Tile, 'key'>) {
   const { colors } = useTheme();
   return (
     <Pressable

@@ -19,6 +19,10 @@ import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { usePixelStore } from '@/features/pixel/store';
+import { FREECELL_TITLE } from '@/features/solitaire/freecell';
+import { ITALIAN_TITLE } from '@/features/solitaire/italian';
+import { PYRAMID_TITLE } from '@/features/solitaire/pyramid';
+import { isSolitaireInProgress, useFreecellStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
 import { useWordStore } from '@/features/words/store';
 
 interface InProgressPrefs {
@@ -63,6 +67,9 @@ export function listInProgress(): InProgressGame[] {
   if (isChessInProgress(useChessStore.getState().session)) out.push({ key: 'chess', name: 'Scacchi' });
   if (isCheckersInProgress(useCheckersStore.getState().session)) out.push({ key: 'checkers', name: 'Dama' });
   if (isMinesInProgress(useMinesStore.getState().session)) out.push({ key: 'minesweeper', name: 'Campo minato' });
+  if (isSolitaireInProgress(usePyramidStore.getState().session)) out.push({ key: 'pyramid', name: PYRAMID_TITLE });
+  if (isSolitaireInProgress(useFreecellStore.getState().session)) out.push({ key: 'freecell', name: FREECELL_TITLE });
+  if (isSolitaireInProgress(useItalianStore.getState().session)) out.push({ key: 'italian-solitaire', name: ITALIAN_TITLE });
   const cards = useCardStore.getState().sessions;
   for (const id of CARD_GAME_IDS) if (isInProgress(cards[id])) out.push({ key: `card-${id}`, name: CARD_GAMES[id].name });
   for (const p of PUZZLES) {
@@ -80,6 +87,9 @@ export function useInProgressGames(): InProgressGame[] {
   useChessStore((s) => s.session);
   useCheckersStore((s) => s.session);
   useMinesStore((s) => s.session);
+  usePyramidStore((s) => s.session);
+  useFreecellStore((s) => s.session);
+  useItalianStore((s) => s.session);
   useCardStore((s) => s.sessions);
   useFlagStore((s) => s.games);
   useCountryStore((s) => s.games);
@@ -102,6 +112,10 @@ export function closeInProgress({ daily }: { daily: boolean }) {
   if (isCheckersInProgress(checkers.session)) checkers.cancel();
   const mines = useMinesStore.getState();
   if (isMinesInProgress(mines.session)) mines.cancel();
+  for (const store of [usePyramidStore, useFreecellStore, useItalianStore] as const) {
+    const st = store.getState();
+    if (isSolitaireInProgress(st.session)) st.cancel();
+  }
   const cards = useCardStore.getState();
   for (const id of CARD_GAME_IDS) if (isInProgress(cards.sessions[id])) cards.cancel(id);
   for (const p of PUZZLES) closePuzzle(p.store, daily);
@@ -146,7 +160,7 @@ const hydrated = (store: Persisted) =>
 /** All'avvio: con la preferenza spenta chiude le partite rimaste aperte (app chiusa durante una partita). */
 export function useCloseLeftoversAtStartup() {
   useEffect(() => {
-    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCheckersStore, useMinesStore, useCardStore, useFlagStore, useCountryStore, useWordStore, useAngleStore, usePixelStore];
+    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCheckersStore, useMinesStore, usePyramidStore, useFreecellStore, useItalianStore, useCardStore, useFlagStore, useCountryStore, useWordStore, useAngleStore, usePixelStore];
     Promise.all(stores.map((s) => hydrated(s as unknown as Persisted)))
       .then(() => {
         if (!useInProgressPrefs.getState().keep) closeInProgress({ daily: false });
