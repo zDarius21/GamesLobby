@@ -8,6 +8,7 @@ import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
 import { isCheckersInProgress, useCheckersStore } from '@/features/checkers/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
+import { isMinesInProgress, useMinesStore } from '@/features/minesweeper/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { closeInProgress, useInProgressGames } from '@/features/inProgress/inProgress';
 import { useGameStore } from '@/features/game/store/gameStore';
@@ -33,6 +34,7 @@ export default function LobbyScreen() {
   const cardSessions = useCardStore((s) => s.sessions);
   const chessSession = useChessStore((s) => s.session);
   const checkersSession = useCheckersStore((s) => s.session);
+  const minesSession = useMinesStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
   const countryDaily = useCountryStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
@@ -72,6 +74,16 @@ export default function LobbyScreen() {
         inProgress={sudokuSession?.status === 'in_progress'}
         href="/sudoku"
       />
+      <View className="mt-3">
+        <GameTile
+          name="Campo minato"
+          tagline="Scopri le caselle senza far saltare le mine, 3 livelli"
+          icon="mine"
+          color="#b91c1c"
+          inProgress={isMinesInProgress(minesSession)}
+          href="/minesweeper"
+        />
+      </View>
       <View className="mt-3">
         <GameTile
           name="Indovina la bandiera"

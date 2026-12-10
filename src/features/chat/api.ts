@@ -19,9 +19,6 @@ export interface ChatMessage {
 
 export const CHAT_MAX_LENGTH = 300;
 
-/** Frasi pronte, per scrivere al volo durante la partita. */
-export const QUICK_MESSAGES = ['Ciao! 👋', 'Bella! 👏', 'Dai! 💪', 'Ops 😅', 'Che fortuna! 🍀', 'Rivincita? 🔁', 'GG 🤝'];
-
 const ERRORS: Record<string, string> = {
   chat_too_fast: 'Stai scrivendo troppo in fretta, aspetta un attimo',
   message_too_long: `Massimo ${CHAT_MAX_LENGTH} caratteri`,

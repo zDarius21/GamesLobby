@@ -153,6 +153,8 @@ app/                         Schermate (Expo Router)
   chess-play.tsx             Scacchiera contro il computer
   checkers/                  Menu della dama (Gioca · Statistiche · Regole)
   checkers-play.tsx          Damiera contro il computer
+  minesweeper/               Menu del campo minato (Gioca · Statistiche · Regole)
+  minesweeper-play.tsx       Partita a campo minato
   flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
   words/ · words-play.tsx    Indovina la parola: menu (Gioca · Online · Statistiche · Regole) e partita
   angles/ · angles-play.tsx  Indovina l'angolo: menu (Gioca · Online · Statistiche · Regole) e partita
@@ -170,6 +172,7 @@ src/features/
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   checkers/                  Dama italiana: regole (engine/rules), computer (engine/ai), damiera, store locale
+  minesweeper/               Campo minato: regole (engine), campo e temi, store locale con tempi migliori
   flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store,
                              cartina finale (LocationMap; forme in worldShapes e riquadri in countryBoxes, generati)
   words/                     Indovina la parola: parole (words, generato), regole (engine), griglia e tastiera, store
@@ -196,13 +199,15 @@ assets/
   cards/                     Mazzi Napoletane e Piacentine
   chess/                     Pezzi disegnati (SVG originali e PNG) e texture delle scacchiere
   checkers/                  Pedine della dama (6 stili, disegnate da scripts/build-checkers-pieces.js)
+  minesweeper/               Caselle del campo minato (3 temi, disegnate da scripts/build-minesweeper-tiles.js)
   tables/                    Texture dei tavoli da gioco
   flags/                     197 bandiere
 scripts/                     Build Android su Windows, impacchettamento delle Edge Function (build-edge), dati
                              dell'online dei giochi del giorno (build-puzzle-data), cartina (build-world-map),
                              confini dettagliati degli stati piccoli (build-small-shapes),
                              texture di scacchiere e tavoli (build-textures), pezzi degli scacchi
-                             (build-chess-pieces), pedine della dama (build-checkers-pieces), download
+                             (build-chess-pieces), pedine della dama (build-checkers-pieces), caselle
+                             del campo minato (build-minesweeper-tiles), download
                              Piacentine, icone e banca dei Sudoku
 IOS.md                       Come compilare e installare l'app su iPhone
 ```
@@ -240,6 +245,8 @@ Gli scacchi sono verificati con i conteggi *perft* di riferimento (posizione ini
 tra livelli del computer, compreso il finale donna contro re portato al matto.
 La **dama** ha test sulle regole della dama italiana (presa obbligatoria e sue precedenze, la pedina che non mangia
 la dama, promozione che chiude la presa, ripetizione) e una partita intera del computer contro sé stesso.
+Il **campo minato** ha test sul primo tocco sempre sicuro, sui numeri, su vittoria e sconfitta, sulle bandierine e
+sull'apertura rapida (anche con una bandierina sbagliata).
 Per i **giochi del giorno** ci sono test sui dati (197 stati con immagine e coordinate, nomi che non si confondono,
 parole di 5 lettere), sui colori delle lettere con le doppie, su distanza e direzione tra stati, su quanto si scopre
 della bandiera a ogni errore, sugli indizi dell'angolo, sui pixel di Pixel Lettere (con l'alfabeto confrontato con quello

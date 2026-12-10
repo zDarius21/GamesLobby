@@ -56,6 +56,7 @@ function RootNavigator() {
         <Stack.Screen name="cards/[game]" />
         <Stack.Screen name="chess" />
         <Stack.Screen name="checkers" />
+        <Stack.Screen name="minesweeper" />
         <Stack.Screen name="flags" />
         <Stack.Screen name="flags-play" />
         <Stack.Screen name="country" />
@@ -71,6 +72,7 @@ function RootNavigator() {
         <Stack.Screen name="puzzle-room/[id]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chess-play" options={{ gestureEnabled: false }} />
         <Stack.Screen name="checkers-play" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="minesweeper-play" options={{ gestureEnabled: false }} />
         <Stack.Screen name="chess-room/[id]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="play/[game]" options={{ gestureEnabled: false }} />
         <Stack.Screen name="card-room/[id]" options={{ gestureEnabled: false }} />

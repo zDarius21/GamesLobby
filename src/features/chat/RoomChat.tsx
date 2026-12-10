@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, ScrollViewInstance, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
-import { CHAT_MAX_LENGTH, ChatKind, chatErrorMessage, QUICK_MESSAGES, useRoomChat } from './api';
+import { CHAT_MAX_LENGTH, ChatKind, chatErrorMessage, useRoomChat } from './api';
+import { sortQuickMessages, useQuickMessageStats } from './quickMessages';
 
 const time = (iso: string) => {
   const d = new Date(iso);
@@ -24,6 +25,10 @@ export function RoomChat({ kind, roomId, userId, tone = 'screen' }: { kind: Chat
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
+  const recordSent = useQuickMessageStats((s) => s.recordSent);
+  // i più mandati per primi; l'ordine si calcola all'apertura e resta fermo finché la chat è aperta
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const quick = useMemo(() => sortQuickMessages(useQuickMessageStats.getState().counts), [open]);
 
   // i messaggi già presenti quando si entra non contano come nuovi
   const [lastRead, setLastRead] = useState<number | null>(null);
@@ -43,6 +48,7 @@ export function RoomChat({ kind, roomId, userId, tone = 'screen' }: { kind: Chat
     setSendError(null);
     try {
       await send(b);
+      recordSent(b);
       setText('');
     } catch (e) {
       setSendError(chatErrorMessage(e));
@@ -163,7 +169,7 @@ export function RoomChat({ kind, roomId, userId, tone = 'screen' }: { kind: Chat
             </ScrollView>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
-              {QUICK_MESSAGES.map((q) => (
+              {quick.map((q) => (
                 <Pressable key={q} accessibilityRole="button" accessibilityLabel={`Invia: ${q}`} onPress={() => submit(q)} disabled={sending}>
                   {({ pressed }) => (
                     <View style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: otherBubble, opacity: pressed ? 0.6 : 1 }}>
