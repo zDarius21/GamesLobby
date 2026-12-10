@@ -224,7 +224,16 @@ function Online({ game }: { game: CardGameId }) {
             <SegmentedControl
               options={options.map((n) => ({
                 value: String(n),
-                label: game === 'blackjack' ? `${n} posti` : n === 2 ? 'In 2' : game === 'tresette-perdere' ? 'In 4' : 'In 4 a coppie',
+                label:
+                  game === 'blackjack'
+                    ? `${n} posti`
+                    : n === 2
+                      ? 'In 2'
+                      : n === 3
+                        ? 'In 3'
+                        : game === 'tresette-perdere' || game === 'arcobaleno'
+                          ? 'In 4'
+                          : 'In 4 a coppie',
               }))}
               value={String(seats)}
               onChange={(v) => setSeats(Number(v))}

@@ -55,7 +55,8 @@ const EXTRA: Record<string, string> = {
   invalid_seat: 'Posto non valido',
   invalid_seats: "Numero di giocatori non valido per questo gioco (hai eseguito l'ultima migrazione del database?)",
   // il server non conosce ancora il gioco (manca la migrazione)
-  card_rooms_game_check: "Per giocare online a Burraco serve l'ultima migrazione del database (20261213000001_burraco_online.sql)",
+  card_rooms_game_check:
+    "Per giocare online a questo gioco serve l'ultima migrazione del database (20261213000001_burraco_online.sql per il Burraco, 20261217000001_arcobaleno_online.sql per l'Arcobaleno)",
   invalid_goal: "Lunghezza della partita non valida per questo gioco (hai eseguito l'ultima migrazione del database?)",
   invalid_options: 'Impostazioni della partita non valide',
   p_options: "Per scegliere i bui del poker serve l'ultima migrazione del database (20261211000001_poker_options.sql)",

@@ -3,6 +3,7 @@
  * il posto 0 (come contro il computer) e le carte che non deve vedere sono nascoste ("??").
  */
 import type { CardState } from './auto';
+import type { ArcobalenoState } from './arcobaleno';
 import type { BurracoState } from './burraco';
 import type { PokerState } from './poker';
 import type { Scala40State } from './scala40';
@@ -146,6 +147,27 @@ export function viewFor(state: CardState, seat: number): CardState {
           closing: rotTeams(h.closing),
           points: rotTeams(h.points),
         },
+        seed: 0,
+      };
+    }
+    case 'arcobaleno': {
+      const s: ArcobalenoState = state;
+      const e = s.lastEvent;
+      const h = s.lastHand;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        // la carta appena pescata la conosce solo chi l'ha pescata
+        drawn: s.drawn && s.turn === seat ? s.drawn : s.drawn && HIDDEN,
+        called: rotPlayers(s.called),
+        exposed: s.exposed === null ? null : P(s.exposed),
+        lastPlayer: P(s.lastPlayer),
+        lastEvent: e && { ...e, player: P(e.player), target: e.target === undefined ? undefined : P(e.target) },
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        scores: rotPlayers(s.scores),
+        lastHand: h && { winner: P(h.winner), left: rotPlayers(h.left), points: rotPlayers(h.points) },
         seed: 0,
       };
     }

@@ -3,6 +3,16 @@
  * sia dal server (partite online). Nessuna dipendenza da React Native.
  */
 import type { Rng } from '@/features/game/engine/rng';
+import {
+  ARCO_GOALS,
+  ArcoAction,
+  arcobalenoAct,
+  arcobalenoOutcome,
+  ArcobalenoState,
+  createArcobalenoGame,
+  nextArcobalenoHand,
+} from './arcobaleno';
+import { chooseArcoAction } from './arcobalenoAi';
 import { BjAction, blackjackAct, blackjackOutcome, BjOptions, BlackjackState, createBlackjackGame, dealerStep } from './blackjack';
 import {
   BJ_TABLE_GOALS,
@@ -77,7 +87,15 @@ import {
 } from './trick';
 import { chooseTrickCard } from './trickAi';
 
-export type CardState = TrickState | ScopaState | Scala40State | BurracoState | PokerState | BlackjackState | BlackjackTableState;
+export type CardState =
+  | TrickState
+  | ScopaState
+  | Scala40State
+  | BurracoState
+  | ArcobalenoState
+  | PokerState
+  | BlackjackState
+  | BlackjackTableState;
 export type Outcome = 'won' | 'lost' | 'draw';
 
 /** Mossa di un giocatore, indipendente dal posto a tavola. */
@@ -100,7 +118,9 @@ export type CardMove =
   | { kind: 'discard'; card: FCard }
   | { kind: 'undoDraw' }
   | { kind: 'poker'; action: PokerAction }
-  | { kind: 'blackjack'; action: BjAction };
+  | { kind: 'blackjack'; action: BjAction }
+  /** Arcobaleno: gioca, pesca, passa, «Ultima!», segnala chi non l'ha detto. */
+  | { kind: 'arco'; action: ArcoAction };
 
 /** Numero di giocatori predefinito per gioco. */
 export const PLAYERS: Record<CardGameId, number> = {
@@ -113,6 +133,7 @@ export const PLAYERS: Record<CardGameId, number> = {
   'tresette-perdere': 4,
   scala40: 2,
   burraco: 2,
+  arcobaleno: 4,
   texas: 4,
   blackjack: 1,
 };
@@ -141,6 +162,8 @@ export function playerOptions(game: CardGameId): number[] {
       return trickPlayerOptions(game);
     case 'burraco':
       return [2, 4];
+    case 'arcobaleno':
+      return [4, 3, 2];
     default:
       return [PLAYERS[game]];
   }
@@ -155,6 +178,8 @@ export function goalOptions(game: CardGameId): { value: number; label: string }[
       return trickGoalOptions(game);
     case 'burraco':
       return BURRACO_GOALS.map((g) => ({ value: g, label: `A ${g}` }));
+    case 'arcobaleno':
+      return ARCO_GOALS.map((g) => ({ value: g, label: `A ${g}` }));
     case 'texas':
       // nel poker si sceglie con quante fiches parte ciascuno
       return POKER_START_OPTIONS.map((v) => ({ value: v, label: fmtPokerChips(v) }));
@@ -172,7 +197,7 @@ export function defaultGoal(options: { value: number }[], game: CardGameId): num
 /** Lunghezza scelta per una partita (da mostrare), o null. */
 export function goalLabel(state: CardState): string | null {
   if (state.kind === 'poker') return `${fmtPokerChips(state.startChips ?? START_CHIPS)} fiches a testa`;
-  if (state.kind === 'burraco') return `a ${state.target}`;
+  if (state.kind === 'burraco' || state.kind === 'arcobaleno') return `a ${state.target}`;
   if (state.kind !== 'trick') return null;
   if (state.game === 'briscola') return isBriscolaMatch(state) ? `${state.matchWins} su ${state.matchWins! * 2 - 1}` : null;
   return null;
@@ -214,6 +239,8 @@ export function createCardState(
       return createScala40Game(seed);
     case 'burraco':
       return createBurracoGame(seed, players, goal);
+    case 'arcobaleno':
+      return createArcobalenoGame(seed, players, goal);
     case 'texas':
       return createPokerGame(seed, goal, poker);
     default:
@@ -231,6 +258,8 @@ export function outcomeFor(state: CardState): Outcome {
       return scala40Outcome(state);
     case 'burraco':
       return burracoOutcome(state);
+    case 'arcobaleno':
+      return arcobalenoOutcome(state);
     case 'poker':
       return pokerOutcome(state);
     case 'blackjack':
@@ -250,6 +279,8 @@ export function currentActor(state: CardState): number {
     case 'scala40':
     case 'burraco':
       return state.phase === 'draw' || state.phase === 'play' ? state.turn : -1;
+    case 'arcobaleno':
+      return state.phase === 'playing' ? state.turn : -1;
     case 'poker':
       return state.phase === 'betting' ? state.turn : -1;
     case 'blackjack':
@@ -296,6 +327,8 @@ export function autoStep(state: CardState, level: AiLevel, rng: Rng): CardState 
       return state.phase === 'draw'
         ? burracoAiDraw(state, state.turn, level)
         : burracoAiPlay(state, state.turn, level, rng);
+    case 'arcobaleno':
+      return arcobalenoAct(state, state.turn, chooseArcoAction(state, state.turn, level, rng));
     case 'poker':
       try {
         return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
@@ -353,6 +386,9 @@ export function applyMove(state: CardState, seat: number, m: CardMove): CardStat
           return burracoDiscard(state, seat, m.card);
       }
       break;
+    case 'arcobaleno':
+      if (m.kind !== 'arco') break;
+      return arcobalenoAct(state, seat, m.action);
     case 'poker':
       if (m.kind !== 'poker') break;
       return pokerAct(state, seat, m.action);
@@ -376,6 +412,8 @@ export function nextHandOf(state: CardState): CardState {
       return nextScala40Hand(state);
     case 'burraco':
       return nextBurracoHand(state);
+    case 'arcobaleno':
+      return nextArcobalenoHand(state);
     case 'poker':
       return nextPokerHand(state);
     case 'blackjack':

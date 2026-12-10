@@ -30,6 +30,7 @@ Gioca contro il computer, da solo o online con gli amici.
   - [I giochi](#i-giochi)
   - [Cosa c'è dentro](#cosa-cè-dentro)
   - [Compilare l'app da zero](#compilare-lapp-da-zero)
+  - [Provare l'app sull'emulatore (Samsung Galaxy)](#provare-lapp-sullemulatore-samsung-galaxy)
   - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
@@ -52,6 +53,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | 🃟 **Burraco** | 2 mazzi francesi + jolly | 2 · 4 a coppie | 11 carte, pinelle e jolly come matte, si pesca dal tallone o si raccoglie tutto il pozzo; pozzetto, burraco pulito (200) e sporco (100), chiusura (100) solo con un burraco; si gioca a 1005, 1505 o 2005 |
+| 🌈 **Arcobaleno** | mazzo proprio da 108 carte a 4 colori | 2 · 3 · 4 | abbina colore o valore, Salta, Inverti, +2, Jolly cambia colore e Jolly +4; tasto «Ultima!» da toccare quando resti con una carta, altrimenti gli altri ti beccano e peschi 2 carte; chi chiude prende i punti delle carte degli altri, a 150, 300 o 500 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |
 | 🔺 **Solitario a piramide** | francesi | 1 | togli le coppie che fanno 13 (il Re da solo) usando le carte libere e la cima degli scarti; Classica (mazzo girato 3 volte) o Rilassata; annulla mossa, ricomincia la stessa smazzata, tempi e mosse migliori |
 | 🎴 **Solitario italiano** | italiane | 1 | il solitario classico con 40 carte: 7 colonne, basi per seme dall'Asso al Re, si scende cambiando seme, in una colonna vuota solo il Re; Facile (qualsiasi seme), Classico o Difficile (3 carte alla volta); etichetta con valore e seme sulle carte, annulla mossa e statistiche |
@@ -106,8 +108,72 @@ Per creare l'APK fa tutto lo script `scripts\build-android.ps1`, che crea `Games
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1
 ```
 
+È **un solo APK per tutto**: lo stesso file si installa sui telefoni e sull'emulatore del PC (vedi sotto). Da solo
+funziona come l'app normale; se trova Metro acceso (`npx expo start`), prende da lì il codice e si aggiorna a caldo.
+
 Altre opzioni (installazione via USB, build da zero, scelta di Java) in [DEVINFO.md](DEVINFO.md#compilare-lapk).
 Per iPhone vedi [IOS.md](IOS.md).
+
+## Provare l'app sull'emulatore (Samsung Galaxy)
+
+Per provare l'app sul PC, senza telefono, c'è un emulatore Android già configurato con le misure di un
+**Samsung Galaxy**. Basta un **doppio clic su `emulatore\avvia-emulatore.bat`**, oppure da PowerShell nella cartella
+del progetto:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File emulatore\avvia-emulatore.ps1
+```
+
+Prima volta: servono i passaggi di [Compilare l'app da zero](#compilare-lapp-da-zero) (`npm install` e
+`npm run fetch:piacentine`) e Java (vedi sopra). Lo script fa tutto da solo:
+
+1. usa l'Android SDK di Android Studio se c'è; altrimenti, dopo averti chiesto conferma, scarica quello che manca
+   (strumenti, emulatore e un'immagine di Android, circa 2 GB, solo la prima volta);
+2. crea il telefono virtuale **GamesLobby-Samsung** con schermo e densità di un Galaxy e lo accende;
+3. **solo la prima volta**, mentre il telefono si accende, compila `GamesLobby.apk` (lo stesso dei telefoni) con
+   `scripts\build-android.ps1` e lo installa. Ci vuole un po', ma poi non serve più. Se `GamesLobby.apk` c'è già lo
+   usa così com'è: puoi anche installarlo trascinandolo sulla finestra dell'emulatore;
+4. apre **Metro** (`npx expo start`) in un'altra finestra, dalla cartella del progetto: è lui che manda all'app il
+   codice aggiornato. Lasciala aperta mentre lavori;
+5. apre l'app direttamente sul menu di **Arcobaleno**.
+
+### Ricaricamento a caldo
+
+Con Metro acceso, **ogni volta che salvi un file del progetto l'app nell'emulatore si aggiorna da sola** (Fast
+Refresh), di solito in un secondo e senza perdere la partita in corso: non serve ricompilare né reinstallare niente.
+
+- Nella finestra di Metro: `r` ricarica tutta l'app, `j` apre gli strumenti di debug.
+- Nell'emulatore: `Ctrl+M` apre il menu di sviluppo.
+- Il giorno dopo basta rilanciare lo script: riaccende emulatore e Metro e non ricompila niente.
+- L'APK va ricompilato solo se cambia la **parte nativa**: pacchetti (`package.json`, `package-lock.json`),
+  `app.json`, `app.config.js`, `plugins\`, `google-services.json` o le icone. Lo script se ne accorge e lo ricompila da
+  solo; per forzarlo c'è `-Ricompila`.
+
+Chiusa la finestra dello script l'emulatore resta acceso. L'emulatore è una **finestra normale di Windows**: si
+sposta dalla barra del titolo, si riduce a icona e si spegne con la **X** in alto a destra (in un paio di secondi).
+
+**Fluidità**: lo script dà al telefono virtuale metà dei processori del PC (fino a 6) e la scheda video dedicata
+(sui portatili con due schede imposta "prestazioni elevate" nelle impostazioni grafiche di Windows), e gira a 60
+fotogrammi al secondo. Rallenta molto mentre si compila l'APK, che occupa tutti i processori; con Metro l'app è un
+po' meno fluida che sul telefono (il codice di sviluppo è più pesante): per giudicare la fluidità vera usa
+`-SenzaMetro`.
+
+| Opzione | Cosa fa |
+| --- | --- |
+| `-Telefono S25` | Galaxy da imitare: `S25` (predefinito, 6,2"), `A56` (6,7"), `S25Ultra` (6,9" QHD+), `ZFlip` (6,7" aperto) |
+| `-Gioco briscola` | gioco di carte da aprire all'avvio (l'id del gioco); `-Gioco lobby` apre la lobby |
+| `-Ricompila` | ricompila `GamesLobby.apk` anche se la parte nativa non è cambiata (aggiorna anche il codice dentro l'APK) |
+| `-SenzaMetro` | chiude Metro, se è acceso: l'app usa il codice dentro l'APK, come sul telefono (quello dell'ultima compilazione), senza aggiornarsi a caldo |
+| `-Apk file.apk` | installa un altro APK (deve contenere il codice per x86_64) |
+| `-Azzera` | riparte da un telefono pulito (cancella app e dati) |
+| `-Verifica` | mostra cosa c'è e cosa manca (e se l'APK va ricompilato), senza scaricare né avviare niente |
+| `-Elimina` | toglie il telefono virtuale (l'Android SDK resta) |
+
+Esempio: `emulatore\avvia-emulatore.bat -Telefono A56 -Gioco scopa`.
+
+L'emulatore usa Android di Google, non l'interfaccia One UI di Samsung: dimensioni, proporzioni e densità dello
+schermo sono quelle del Galaxy scelto, quindi l'impaginazione dei giochi è quella che si vede sul telefono vero.
+Serve la virtualizzazione attiva (Intel VT-x o AMD-V): se manca, lo script spiega come attivarla.
 
 ## Crediti e licenze
 

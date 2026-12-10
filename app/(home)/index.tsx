@@ -53,7 +53,7 @@ export default function LobbyScreen() {
   const toggle = (key: string) => setOpen((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
   const dailyStarted = (g: { day?: string; status: string; guesses: unknown[] } | undefined) =>
     g?.day === todayKey() && g.status === 'playing' && g.guesses.length > 0;
-  const cardTiles = (deck: 'italiane' | 'francesi'): Tile[] =>
+  const cardTiles = (deck: 'italiane' | 'francesi' | 'colori'): Tile[] =>
     CARD_GAME_IDS.filter((id) => CARD_GAMES[id].deck === deck).map((id) => {
       const g = CARD_GAMES[id];
       return {
@@ -209,6 +209,7 @@ export default function LobbyScreen() {
     },
     { key: 'italiane', title: 'Carte italiane', icon: 'cards', color: '#15803d', games: cardTiles('italiane') },
     { key: 'francesi', title: 'Carte francesi', icon: 'cards-playing', color: '#be123c', games: cardTiles('francesi') },
+    { key: 'colori', title: 'Altri giochi di carte', icon: 'palette', color: '#7c3aed', games: cardTiles('colori') },
   ];
 
   return (

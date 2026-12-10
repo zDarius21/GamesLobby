@@ -8,6 +8,7 @@ import type { CardGameId } from '../engine/deck';
 import { PokerState } from '../engine/poker';
 import { Scala40State } from '../engine/scala40';
 import { BurracoState } from '../engine/burraco';
+import { ArcobalenoState } from '../engine/arcobaleno';
 import { FrenchCard } from './FrenchCard';
 import { ScopaState } from '../engine/scopa';
 import { formatThirds, TrickState } from '../engine/trick';
@@ -176,6 +177,30 @@ function BurracoBreakdown({ s, names: seat }: { s: BurracoState; names?: string[
   );
 }
 
+function ArcobalenoBreakdown({ s, names: seat }: { s: ArcobalenoState; names?: string[] }) {
+  const h = s.lastHand!;
+  const names = seat ?? seatNames('arcobaleno', s.numPlayers);
+  const short = (n: string) => (n.length > 6 ? n.slice(0, 5) + '.' : n);
+  return (
+    <View className="gap-3">
+      <AppText className="text-center font-semibold">
+        {h.winner === 0 ? 'Hai finito le carte per primo!' : `${names[h.winner]} ha finito le carte`}
+      </AppText>
+      <ScoreTable
+        heads={names.map(short)}
+        rows={[
+          { label: 'Carte rimaste', values: h.left.map((v, p) => (p === h.winner ? '–' : String(v))) },
+          { label: 'Punti smazzata', values: h.points.map((v) => (v ? `+${v}` : '–')), bold: true },
+          { label: `Totale (a ${s.target})`, values: s.scores.map(String), bold: true },
+        ]}
+      />
+      <AppText variant="caption" className="text-center">
+        Numeri: il loro valore · Salta, Inverti, +2: 20 · Jolly: 50
+      </AppText>
+    </View>
+  );
+}
+
 function PokerBreakdown({ s, names: seat }: { s: PokerState; names?: string[] }) {
   const h = s.lastHand!;
   const names = seat ?? seatNames('texas');
@@ -225,6 +250,8 @@ function Breakdown({ state, names }: { state: CardState; names?: string[] }) {
       return <Scala40Breakdown s={state} names={names} />;
     case 'burraco':
       return <BurracoBreakdown s={state} names={names} />;
+    case 'arcobaleno':
+      return <ArcobalenoBreakdown s={state} names={names} />;
     case 'poker':
       return <PokerBreakdown s={state} names={names} />;
     case 'blackjack':

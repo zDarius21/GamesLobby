@@ -13,8 +13,8 @@ export interface CardGameInfo {
   /** Giochi che si possono fare con un numero diverso di giocatori: descrizione per ciascuno. */
   playersBy?: Record<number, string>;
   icon: McIcon;
-  /** Mazzo usato (per raggruppare i giochi nella lobby). */
-  deck: 'italiane' | 'francesi';
+  /** Mazzo usato (per raggruppare i giochi nella lobby): `colori` per i giochi con un mazzo proprio. */
+  deck: 'italiane' | 'francesi' | 'colori';
   /** Colore del riquadro nella lobby. */
   color: string;
   levels: Record<AiLevel, string>;
@@ -348,6 +348,47 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
     ],
   },
+  arcobaleno: {
+    id: 'arcobaleno',
+    name: 'Arcobaleno',
+    tagline: 'Abbina colori e numeri, liberati di tutte le carte e grida «Ultima!»',
+    players: 'Tu contro tre avversari',
+    playersBy: { 4: 'Tu contro tre avversari', 3: 'Tu contro due avversari', 2: 'Tu contro il computer' },
+    icon: 'palette',
+    deck: 'colori',
+    color: '#7c3aed',
+    levels: {
+      easy: 'Gioca a caso e spesso si dimentica di dire «Ultima!»',
+      medium: 'Tiene i jolly per quando servono',
+      hard: 'Ti attacca quando stai per chiudere e non perdona una dimenticanza',
+    },
+    rules: [
+      {
+        title: 'Scopo',
+        body: "Restare senza carte per primo. Si gioca in 2, 3 o 4, ognuno per sé. Chi chiude la smazzata prende i punti delle carte rimaste in mano agli altri; vince la partita chi arriva per primo a 500, 300 o 150 punti, a scelta prima di iniziare.",
+      },
+      {
+        title: 'Il mazzo',
+        body: '108 carte in quattro colori (rosso, giallo, verde e blu): per ogni colore uno 0, due carte dall\'1 al 9 e due di ogni carta azione (Salta, Inverti, +2). In più 4 Jolly e 4 Jolly +4, senza colore. Si ricevono 7 carte; la prima carta scoperta è sempre un numero.',
+      },
+      {
+        title: 'Il turno',
+        body: "Si gioca una carta dello stesso colore o dello stesso numero (o simbolo) di quella in cima agli scarti, oppure un Jolly. Se non si può o non si vuole giocare si pesca una carta: se si può giocare la si tira subito, altrimenti si passa. Si gira nel verso indicato al centro del tavolo.",
+      },
+      {
+        title: 'Carte azione',
+        body: "Salta: il giocatore successivo perde il turno. Inverti: cambia il verso del giro (in due fa saltare il turno all'altro). +2: il successivo pesca 2 carte e salta il turno. Jolly: chi lo gioca sceglie il colore. Jolly +4: sceglie il colore e il successivo pesca 4 carte e salta il turno; si può giocare solo se non si hanno carte del colore richiesto.",
+      },
+      {
+        title: 'Ultima!',
+        body: "Quando stai per restare con una sola carta tocca «Ultima!» prima di giocare la penultima (o subito dopo, se te ne sei dimenticato). Se non lo dici, finché il giocatore successivo non ha mosso gli altri possono toccare «Beccato!» e tu peschi 2 carte. Anche il computer a volte se ne dimentica: tienilo d'occhio!",
+      },
+      {
+        title: 'Punti',
+        body: "Chi chiude prende la somma delle carte rimaste agli altri: i numeri valgono il loro valore, Salta, Inverti e +2 valgono 20, i Jolly 50. Se l'ultima carta è un +2 o un +4 il giocatore successivo pesca comunque, e quelle carte contano.",
+      },
+    ],
+  },
   texas: {
     id: 'texas',
     name: "Texas Hold'em",
@@ -446,13 +487,14 @@ export function isCardGameId(v: unknown): v is CardGameId {
 
 /** Giocatori predefiniti per gioco (alcuni giochi si possono fare anche in 2 o in 4). */
 function defaultPlayers(id: CardGameId): number {
-  return ['scopone', 'tresette', 'tresette-perdere', 'texas'].includes(id) ? 4 : 2;
+  return ['scopone', 'tresette', 'tresette-perdere', 'texas', 'arcobaleno'].includes(id) ? 4 : 2;
 }
 
 /** Nomi dei posti a tavola (0 = tu). */
 export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[] {
   if (id === 'blackjack') return ['Tu', 'Banco'];
   if (players === 2) return ['Tu', 'Computer'];
+  if (id === 'arcobaleno') return players === 3 ? ['Tu', 'Destra', 'Sinistra'] : ['Tu', 'Destra', 'Fronte', 'Sinistra'];
   if (id === 'texas') return ['Tu', 'Anna', 'Bruno', 'Carla'];
   if (id === 'tresette-perdere') return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
   return ['Tu', 'Avv. dx', 'Compagno', 'Avv. sx'];
@@ -462,7 +504,7 @@ export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[
 export function teamNames(id: CardGameId, players = defaultPlayers(id)): string[] {
   if (id === 'blackjack') return ['Fiches'];
   if (players === 2) return ['Tu', 'Computer'];
-  if (id === 'tresette-perdere' || id === 'texas') return seatNames(id, players);
+  if (id === 'tresette-perdere' || id === 'texas' || id === 'arcobaleno') return seatNames(id, players);
   return ['Noi', 'Loro'];
 }
 
@@ -473,6 +515,7 @@ export function goalCaption(game: CardGameId, goal?: number): string {
   if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
   if (game === 'texas') return `${fmtPokerChips(goal ?? START_CHIPS)} fiches a testa`;
   if (game === 'burraco') return `vince chi arriva prima a ${goal ?? 2005}`;
+  if (game === 'arcobaleno') return `vince chi arriva prima a ${goal ?? 500} punti`;
   if (game === 'blackjack') return `si parte da 1000 fiches: vince chi arriva a ${goal ?? 2500} (o chi ne ha di più dopo 30 mani)`;
   return '';
 }

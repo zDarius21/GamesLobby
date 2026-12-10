@@ -6,6 +6,7 @@ import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
+import { LogBox } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { InvitePopup } from '@/features/invites/InvitePopup';
@@ -15,6 +16,9 @@ import { usePushNotifications } from '@/features/notifications/push';
 import { PresenceProvider } from '@/features/presence/PresenceProvider';
 import { startAutoSync } from '@/features/sync/syncQueue';
 import { ThemeProvider, useTheme } from '@/ui/theme';
+
+// Avviso di una libreria (non del nostro codice), solo nelle build di sviluppo: la sua barra copriva le carte in mano.
+LogBox.ignoreLogs(['ImageBackground is deprecated']);
 
 function RootNavigator() {
   const { colors, isDark } = useTheme();

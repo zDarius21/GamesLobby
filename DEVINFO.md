@@ -97,7 +97,7 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    private e di gruppo cifrate end-to-end (serve l'app 10.4); `20261213000001_burraco_online.sql` le stanze di
    Burraco (con la nuova `card-game`); `20261214000001_pixel_online.sql` l'online di Pixel Lettere (va eseguita dopo
    quella delle chat); `20261215000001_country_online.sql` l'online di Indovina la nazione (dopo quella di Pixel
-   Lettere).
+   Lettere); `20261217000001_arcobaleno_online.sql` le stanze dell'Arcobaleno (con la nuova `card-game`).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -168,9 +168,11 @@ app/                         Schermate (Expo Router)
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
 src/features/
-  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, burraco, poker, blackjack,
-                             IA (trickAi, scopaAi, scala40Ai, burracoAi, pokerAi), viste online (views), funzioni comuni (auto)
-  cards/components/          Tavoli (Table, Scala40Table, BurracoTable, PokerTable, BlackjackTable), carte, animazioni, riepiloghi
+  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, burraco, arcobaleno, poker,
+                             blackjack, IA (trickAi, scopaAi, scala40Ai, burracoAi, arcobalenoAi, pokerAi), viste online
+                             (views), funzioni comuni (auto)
+  cards/components/          Tavoli (Table, Scala40Table, BurracoTable, ArcobalenoTable, PokerTable, BlackjackTable),
+                             carte (anche quelle disegnate dell'Arcobaleno, ArcoCardView), animazioni, riepiloghi
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
@@ -215,6 +217,8 @@ scripts/                     Build Android su Windows, impacchettamento delle Ed
                              (build-chess-pieces), pedine della dama (build-checkers-pieces), caselle
                              del campo minato (build-minesweeper-tiles), download
                              Piacentine, icone e banca dei Sudoku
+emulatore/                   Emulatore Android con le misure di un Samsung Galaxy: lo stesso GamesLobby.apk dei telefoni,
+                             Metro col ricaricamento a caldo (avvia-emulatore.bat, istruzioni nel README)
 IOS.md                       Come compilare e installare l'app su iPhone
 ```
 
@@ -243,6 +247,10 @@ distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
 Il **Burraco** ha test sulle combinazioni (scale e combinazioni, matte, pulito e sporco), su pozzetto e chiusura e
 sui punti di fine smazzata, più partite intere tra computer in 2 e in 4 a ogni livello che controllano che le 108
 carte restino sempre tutte in gioco.
+L'**Arcobaleno** ha test sulle regole (colore o valore, +4 solo senza il colore richiesto, Salta, Inverti e +2 in due e
+in quattro, carta pescata, rimescolo degli scarti), su «Ultima!» e «Beccato!», sui punti di fine smazzata e sulla
+carta pescata nascosta agli altri online, più partite intere tra computer in 2, 3 e 4 a ogni livello che controllano
+che le 108 carte restino sempre tutte in gioco.
 Il **Blackjack** è verificato mano per mano con sabot preparati apposta (pagamenti 3 a 2, sbirciata del banco,
 assicurazione, divisioni e assi divisi, raddoppio, resa, banco sul 17 soft) e con una simulazione di decine di
 migliaia di mani giocate con la strategia di base, il cui vantaggio del banco deve restare intorno ai valori teorici
@@ -270,6 +278,13 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -NoCcache # s
 powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:\percorso\jdk"  # Java a scelta
 ```
 
+- **Un solo APK** per telefoni ed emulatore: `GamesLobby.apk` contiene il codice per `arm64-v8a` (telefoni) e
+  `x86_64` (emulatore del PC; per compilarne uno solo: `-Architectures arm64-v8a`). È compilato come
+  `debugOptimized` (`plugins/withApkUnico.js`): codice nativo ottimizzato e JavaScript di produzione dentro l'APK,
+  quindi sul telefono funziona da solo come una release; se però trova Metro su `localhost:8081` (emulatore, o
+  telefono via USB con `adb reverse tcp:8081 tcp:8081`) prende il JavaScript da lì, con il ricaricamento a caldo.
+  Per tenerlo piccolo usa R8 come la release e comprime le librerie native. Essendo un APK "di debug", scuotendo il
+  telefono si apre il menu di sviluppo.
 - **Java** viene cercato da solo: prima quello di Android Studio (`jbr`), poi `JAVA_HOME`, poi i JDK in
   `C:\Program Files\Java`. All'inizio lo script stampa quale usa.
 - La build avviene in una copia in `C:\sp` perché la compilazione nativa supera il limite di 260 caratteri dei

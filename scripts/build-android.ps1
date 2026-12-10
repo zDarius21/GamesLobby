@@ -1,6 +1,12 @@
 ﻿<#
   Build Android locale su Windows → GamesLobby.apk nella cartella del progetto.
 
+  Un solo APK per i telefoni e per l'emulatore del PC (emulatore\avvia-emulatore.ps1), con il codice per
+  entrambi i processori (arm64-v8a e x86_64). È compilato come "debugOptimized" (vedi plugins\withApkUnico.js):
+  codice nativo ottimizzato e JavaScript di produzione dentro l'APK, quindi da solo funziona come l'app normale;
+  se però trova Metro (npx expo start) su localhost:8081 prende il JavaScript da lì, con il ricaricamento a caldo.
+  Sul telefono Metro non c'è e l'app usa il suo; sull'emulatore lo collega lo script dell'emulatore.
+
   Perché una copia in C:\sp? La compilazione nativa crea percorsi molto lunghi e Windows
   ha un limite di 260 caratteri: da un percorso corto la build funziona.
 
@@ -18,6 +24,7 @@
     -Install    installa l'APK sul telefono collegato via USB (debug USB attivo)
     -Clean      rigenera tutto da zero (se una build dà errori strani)
     -NoCcache   non usa la cache del compilatore (se sospetti che dia problemi; meglio insieme a -Clean)
+    -Architectures  processori per cui compilare (predefinito arm64-v8a,x86_64: telefoni ed emulatore del PC)
 #>
 param(
   [switch]$Install,
@@ -26,7 +33,8 @@ param(
   [string]$BuildDir = "C:\sp",
   # Vuoto = lo cerca da solo (Java di Android Studio, poi JAVA_HOME, poi C:\Program Files\Java)
   [string]$JavaHome = "",
-  [string]$NdkVersion = "27.0.12077973"
+  [string]$NdkVersion = "27.0.12077973",
+  [string]$Architectures = "arm64-v8a,x86_64"
 )
 $ErrorActionPreference = "Stop"
 $src = Split-Path -Parent $PSScriptRoot
@@ -123,7 +131,7 @@ try {
     $ok = $false
     foreach ($i in 1..3) {
       # niente --no-daemon: Gradle resta acceso e la build successiva parte subito
-      .\gradlew.bat assembleRelease "-PreactNativeArchitectures=arm64-v8a" --build-cache --parallel `
+      .\gradlew.bat assembleDebugOptimized "-PreactNativeArchitectures=$Architectures" --build-cache --parallel `
         "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" `
         "-Dorg.gradle.internal.http.connectionTimeout=120000" "-Dorg.gradle.internal.http.socketTimeout=120000"
       if ($LASTEXITCODE -eq 0) { $ok = $true; break }
@@ -134,7 +142,7 @@ try {
 } finally { Pop-Location }
 
 $apk = Join-Path $src "GamesLobby.apk"
-Copy-Item "$BuildDir\android\app\build\outputs\apk\release\app-release.apk" $apk -Force
+Copy-Item "$BuildDir\android\app\build\outputs\apk\debugOptimized\app-debugOptimized.apk" $apk -Force
 $minutes = [math]::Round(((Get-Date) - $started).TotalMinutes, 1)
 Write-Host "4/4 APK pronto in $minutes minuti: $apk" -ForegroundColor Green
 if ($ccache) {

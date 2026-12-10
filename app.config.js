@@ -1,4 +1,5 @@
-// Estende app.json: aggiunge il plugin con le correzioni per la build Android su Windows.
+// Estende app.json: aggiunge i plugin con le correzioni per la build Android su Windows e quello dell'APK unico
+// (telefono ed emulatore, vedi plugins/withApkUnico.js).
 //
 // IOS_FREE_SIGNING=1 (build locale con Xcode e Apple ID gratuito, vedi IOS.md):
 // - toglie l'accesso con Apple e le notifiche push, che gli account gratuiti non possono firmare;
@@ -53,6 +54,7 @@ module.exports = ({ config }) => ({
   plugins: [
     ...(config.plugins ?? []),
     './plugins/withWindowsBuildFixes',
+    './plugins/withApkUnico',
     ...(freeSigning ? [withoutAppleSignIn] : []),
   ],
 });

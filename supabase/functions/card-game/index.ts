@@ -25,6 +25,308 @@ function shuffle(arr, rng) {
   return a;
 }
 
+// src/features/cards/engine/arcobaleno.ts
+var ARCO_COLORS = ["R", "G", "V", "B"];
+var ARCO_COLOR_NAMES = { R: "Rosso", G: "Giallo", V: "Verde", B: "Blu" };
+var ARCO_HAND = 7;
+var ARCO_GOALS = [500, 300, 150];
+var CAUGHT_PENALTY = 2;
+var arcoColorOf = (c) => c.charAt(0);
+var arcoValueOf = (c) => c.charAt(1);
+var isArcoWild = (c) => arcoColorOf(c) === "N";
+var isArcoNumber = (c) => /\d/.test(arcoValueOf(c));
+var isArcoAction = (c) => !isArcoWild(c) && !isArcoNumber(c);
+function arcoPoints(c) {
+  if (isArcoWild(c)) return 50;
+  if (isArcoAction(c)) return 20;
+  return Number(arcoValueOf(c));
+}
+function newArcoDeck() {
+  const deck = [];
+  for (const col of ARCO_COLORS) {
+    deck.push(`${col}00`);
+    for (const v of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "S", "I", "P"]) deck.push(`${col}${v}0`, `${col}${v}1`);
+  }
+  for (let k = 0; k < 4; k++) deck.push(`NJ${k}`, `NQ${k}`);
+  return deck;
+}
+function createArcobalenoGame(seed, players = 4, target = ARCO_GOALS[0]) {
+  const n = players >= 2 && players <= 4 ? players : 4;
+  return deal({
+    kind: "arcobaleno",
+    game: "arcobaleno",
+    numPlayers: n,
+    hands: [],
+    stock: [],
+    discard: [],
+    color: "R",
+    direction: 1,
+    turn: 0,
+    phase: "playing",
+    drawn: null,
+    called: Array(n).fill(false),
+    exposed: null,
+    lastPlayer: -1,
+    lastEvent: null,
+    eventNo: 0,
+    dealer: Math.floor(mulberry32(seed)() * n),
+    handNo: 0,
+    scores: Array(n).fill(0),
+    target: ARCO_GOALS.includes(target) ? target : ARCO_GOALS[0],
+    lastHand: null,
+    seed
+  });
+}
+function deal(s) {
+  const handNo = s.handNo + 1;
+  const n = s.numPlayers;
+  const deck = shuffle(newArcoDeck(), mulberry32(s.seed + handNo * 7919 >>> 0));
+  const hands = Array.from({ length: n }, (_, p) => deck.slice(p * ARCO_HAND, (p + 1) * ARCO_HAND));
+  const stock = deck.slice(n * ARCO_HAND);
+  let first = stock.pop();
+  while (!isArcoNumber(first)) {
+    stock.unshift(first);
+    first = stock.pop();
+  }
+  return {
+    ...s,
+    hands,
+    stock,
+    discard: [first],
+    color: arcoColorOf(first),
+    direction: 1,
+    turn: (s.dealer + 1) % n,
+    phase: "playing",
+    drawn: null,
+    called: Array(n).fill(false),
+    exposed: null,
+    lastPlayer: -1,
+    lastEvent: null,
+    handNo
+  };
+}
+function check(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+var arcoTop = (s) => s.discard[s.discard.length - 1];
+function arcoNext(s, p, steps = 1) {
+  const n = s.numPlayers;
+  return ((p + s.direction * steps) % n + n) % n;
+}
+function matches(s, c) {
+  if (isArcoWild(c)) return true;
+  if (arcoColorOf(c) === s.color) return true;
+  const top = arcoTop(s);
+  return !isArcoWild(top) && arcoValueOf(top) === arcoValueOf(c);
+}
+var hasColor = (s, p) => s.hands[p].some((c) => !isArcoWild(c) && arcoColorOf(c) === s.color);
+function arcoPlayError(s, p, c) {
+  if (s.phase !== "playing" || s.turn !== p) return "Non \xE8 il tuo turno";
+  if (!s.hands[p].includes(c)) return "Non hai questa carta";
+  if (s.drawn && c !== s.drawn) return "Puoi giocare solo la carta che hai pescato, oppure passare";
+  if (!matches(s, c)) return `Serve una carta ${ARCO_COLOR_NAMES[s.color].toLowerCase()} o dello stesso valore`;
+  if (arcoValueOf(c) === "Q" && hasColor(s, p)) {
+    return `Il +4 si gioca solo se non hai carte ${ARCO_COLOR_NAMES[s.color].toLowerCase()}`;
+  }
+  return null;
+}
+function arcoLegalPlays(s, p) {
+  if (s.phase !== "playing" || s.turn !== p) return [];
+  return s.hands[p].filter((c) => arcoPlayError(s, p, c) === null);
+}
+function canCallLast(s, p) {
+  if (s.phase !== "playing" || s.called[p]) return false;
+  const left = s.hands[p].length;
+  if (left === 1) return s.exposed === p;
+  return left === 2 && s.turn === p && arcoLegalPlays(s, p).length > 0;
+}
+var canCatch = (s, p) => s.phase === "playing" && s.exposed !== null && s.exposed !== p;
+function clone(s) {
+  return {
+    ...s,
+    hands: s.hands.map((h) => h.slice()),
+    stock: s.stock.slice(),
+    discard: s.discard.slice(),
+    called: s.called.slice()
+  };
+}
+function event(t, e) {
+  t.eventNo += 1;
+  t.lastEvent = { ...e, no: t.eventNo };
+}
+function drawInto(t, p, k) {
+  const got = [];
+  for (let i = 0; i < k; i++) {
+    if (t.stock.length === 0) {
+      if (t.discard.length <= 1) break;
+      const top = t.discard.pop();
+      t.stock = shuffle(t.discard, mulberry32(t.seed + t.handNo * 131 + t.eventNo * 977 + i >>> 0));
+      t.discard = [top];
+    }
+    const c = t.stock.pop();
+    t.hands[p].push(c);
+    got.push(c);
+  }
+  if (got.length) t.called[p] = false;
+  return got;
+}
+function endHand(t, winner) {
+  const left = t.hands.map((h) => h.reduce((a, c) => a + arcoPoints(c), 0));
+  const total = left.reduce((a, b) => a + b, 0);
+  const points = t.hands.map((_, p) => p === winner ? total : 0);
+  const scores = t.scores.map((v, p) => v + points[p]);
+  return {
+    ...t,
+    scores,
+    turn: -1,
+    drawn: null,
+    exposed: null,
+    lastHand: { winner, left, points },
+    phase: scores[winner] >= t.target ? "gameOver" : "handOver"
+  };
+}
+function play(s, p, card, chosen) {
+  const err = arcoPlayError(s, p, card);
+  check(!err, err);
+  const wild = isArcoWild(card);
+  check(!wild || chosen && ARCO_COLORS.includes(chosen), "Scegli un colore");
+  const t = clone(s);
+  t.hands[p] = t.hands[p].filter((c) => c !== card);
+  t.discard.push(card);
+  t.color = wild ? chosen : arcoColorOf(card);
+  t.drawn = null;
+  t.exposed = null;
+  t.lastPlayer = p;
+  t.lastEvent = null;
+  t.eventNo += 1;
+  const left = t.hands[p].length;
+  if (left === 1 && !t.called[p]) t.exposed = p;
+  if (left !== 1) t.called[p] = false;
+  const v = arcoValueOf(card);
+  if (wild) event(t, { type: "color", player: p, color: t.color });
+  let next = arcoNext(t, p);
+  if (v === "S") {
+    event(t, { type: "skip", player: p, target: next });
+    next = arcoNext(t, p, 2);
+  } else if (v === "I") {
+    t.direction = t.direction === 1 ? -1 : 1;
+    event(t, { type: "reverse", player: p });
+    next = t.numPlayers === 2 ? p : arcoNext(t, p);
+  } else if (v === "P" || v === "Q") {
+    const victim = next;
+    const count = v === "P" ? 2 : 4;
+    drawInto(t, victim, count);
+    event(t, { type: "drawPenalty", player: p, target: victim, count, color: wild ? t.color : void 0 });
+    next = arcoNext(t, victim);
+  }
+  if (left === 0) return endHand(t, p);
+  t.turn = next;
+  return t;
+}
+function draw(s, p) {
+  check(s.phase === "playing" && s.turn === p, "Non \xE8 il tuo turno");
+  check(!s.drawn, "Hai gi\xE0 pescato: gioca la carta pescata oppure passa");
+  const t = clone(s);
+  t.exposed = null;
+  const [c] = drawInto(t, p, 1);
+  if (c && arcoPlayError(t, p, c) === null) {
+    t.drawn = c;
+    event(t, { type: "draw", player: p, count: 1 });
+    return t;
+  }
+  event(t, { type: "draw", player: p, count: c ? 1 : 0 });
+  t.turn = arcoNext(t, p);
+  return t;
+}
+function pass(s, p) {
+  check(s.phase === "playing" && s.turn === p, "Non \xE8 il tuo turno");
+  check(!!s.drawn, "Prima devi pescare una carta");
+  const t = clone(s);
+  t.drawn = null;
+  t.exposed = null;
+  event(t, { type: "pass", player: p });
+  t.turn = arcoNext(t, p);
+  return t;
+}
+function callLast(s, p) {
+  check(canCallLast(s, p), s.called[p] ? "Hai gi\xE0 detto \xABUltima!\xBB" : "Puoi dire \xABUltima!\xBB solo quando stai per restare con una carta");
+  const t = clone(s);
+  t.called[p] = true;
+  if (t.exposed === p) t.exposed = null;
+  event(t, { type: "call", player: p });
+  return t;
+}
+function catchLast(s, p) {
+  check(canCatch(s, p), "Non c'\xE8 nessuno da segnalare");
+  const t = clone(s);
+  const target = t.exposed;
+  t.exposed = null;
+  const got = drawInto(t, target, CAUGHT_PENALTY);
+  event(t, { type: "caught", player: p, target, count: got.length });
+  return t;
+}
+function arcobalenoAct(s, p, a) {
+  switch (a.type) {
+    case "play":
+      return play(s, p, a.card, a.color);
+    case "draw":
+      return draw(s, p);
+    case "pass":
+      return pass(s, p);
+    case "call":
+      return callLast(s, p);
+    case "catch":
+      return catchLast(s, p);
+  }
+}
+function nextArcobalenoHand(s) {
+  if (s.phase !== "handOver") return s;
+  return deal({ ...s, dealer: (s.dealer + 1) % s.numPlayers, scores: s.scores.slice() });
+}
+
+// src/features/cards/engine/arcobalenoAi.ts
+var CALL_CHANCE = { easy: 0.6, medium: 0.9, hard: 1 };
+var CATCH_CHANCE = { easy: 0.35, medium: 0.7, hard: 1 };
+function bestArcoColor(hand, rng, without2) {
+  const count = (col) => hand.filter((c) => c !== without2 && arcoColorOf(c) === col).length;
+  const max = Math.max(...ARCO_COLORS.map(count));
+  const best = ARCO_COLORS.filter((col) => count(col) === max);
+  return best[Math.floor(rng() * best.length)];
+}
+function chooseArcoAction(s, p, level, rng) {
+  if (canCatch(s, p) && rng() < CATCH_CHANCE[level]) return { type: "catch" };
+  if (canCallLast(s, p) && s.hands[p].length === 2 && rng() < CALL_CHANCE[level]) return { type: "call" };
+  const legal = arcoLegalPlays(s, p);
+  if (s.drawn) {
+    if (!legal.includes(s.drawn) || level === "easy" && rng() < 0.2) return { type: "pass" };
+    return playAction(s, p, s.drawn, level, rng);
+  }
+  if (legal.length === 0) return { type: "draw" };
+  if (level === "easy") return playAction(s, p, legal[Math.floor(rng() * legal.length)], level, rng);
+  const next = arcoNext(s, p);
+  const threat = s.hands[next].length <= (level === "hard" ? 2 : 1);
+  const hand = s.hands[p];
+  const colorCount = (col) => hand.filter((c) => arcoColorOf(c) === col).length;
+  const score = (c) => {
+    const v = arcoValueOf(c);
+    let sc = 0;
+    if (v === "Q") sc = threat ? 60 : -40;
+    else if (v === "J") sc = threat ? 0 : -30;
+    else if (v === "P") sc = threat ? 45 : 12;
+    else if (v === "S" || v === "I") sc = threat ? 35 : 10;
+    else sc = arcoPoints(c);
+    if (level === "hard" && !isArcoWild(c)) sc += colorCount(arcoColorOf(c)) * 3;
+    return sc + rng() * 0.5;
+  };
+  const best = legal.slice().sort((a, b) => score(b) - score(a))[0];
+  return playAction(s, p, best, level, rng);
+}
+function playAction(s, p, card, level, rng) {
+  if (!isArcoWild(card)) return { type: "play", card };
+  const color = level === "easy" ? ARCO_COLORS[Math.floor(rng() * 4)] : bestArcoColor(s.hands[p], rng, card);
+  return { type: "play", card, color };
+}
+
 // src/features/cards/engine/french.ts
 var FRENCH_SUITS = ["H", "D", "C", "S"];
 var FSUIT_NAMES = { H: "cuori", D: "quadri", C: "fiori", S: "picche", X: "jolly" };
@@ -135,12 +437,12 @@ function newShoe(s) {
   return { ...s, shoe, shoeSize: shoe.length, shoeNo };
 }
 var needsReshuffle = (s) => s.shoe.length < s.shoeSize * 0.25;
-function check(cond, msg) {
+function check2(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 function drawFrom(shoe) {
   const c = shoe.shift();
-  check(c, "Il sabot \xE8 finito");
+  check2(c, "Il sabot \xE8 finito");
   return c;
 }
 function canDouble(s) {
@@ -161,28 +463,28 @@ function canInsure(s) {
 function blackjackAct(s, action) {
   switch (action.type) {
     case "deal":
-      return deal(s, action.bet);
+      return deal2(s, action.bet);
     case "insurance": {
-      check(s.phase === "insurance", "Non \xE8 il momento dell'assicurazione");
+      check2(s.phase === "insurance", "Non \xE8 il momento dell'assicurazione");
       if (!action.take) return afterInsurance(s);
-      check(canInsure(s), "Non hai abbastanza fiches per l'assicurazione");
+      check2(canInsure(s), "Non hai abbastanza fiches per l'assicurazione");
       const amount = s.hands[0].bet / 2;
       return afterInsurance({ ...s, chips: s.chips - amount, insurance: amount });
     }
     case "cashOut":
-      check(s.phase === "betting", "Finisci prima la mano in corso");
+      check2(s.phase === "betting", "Finisci prima la mano in corso");
       return { ...s, phase: "gameOver", cashedOut: true, scores: [s.chips] };
     default:
-      return play(s, action.type);
+      return play2(s, action.type);
   }
 }
-function deal(s, bet) {
-  check(s.phase === "betting", "La mano \xE8 gi\xE0 in corso");
-  check(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
+function deal2(s, bet) {
+  check2(s.phase === "betting", "La mano \xE8 gi\xE0 in corso");
+  check2(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
   const { min, max } = bjLimits(s);
-  check(bet >= min, `Puntata minima ${min}`);
-  check(bet <= max, `Puntata massima ${max}`);
-  check(bet <= s.chips, "Non hai abbastanza fiches");
+  check2(bet >= min, `Puntata minima ${min}`);
+  check2(bet <= max, `Puntata massima ${max}`);
+  check2(bet <= s.chips, "Non hai abbastanza fiches");
   let st = s;
   const reshuffled = needsReshuffle(st);
   if (reshuffled) st = newShoe(st);
@@ -226,15 +528,15 @@ function afterInsurance(s) {
   if (handIsBlackjack(s.hands[0])) return settle({ ...s, holeHidden: false });
   return { ...s, phase: "playing", active: 0 };
 }
-function play(s, type) {
-  check(s.phase === "playing", "Non \xE8 il momento di giocare");
+function play2(s, type) {
+  check2(s.phase === "playing", "Non \xE8 il momento di giocare");
   const shoe = s.shoe.slice();
   const hands = s.hands.map((h2) => ({ ...h2, cards: h2.cards.slice() }));
   const h = hands[s.active];
   let chips = s.chips;
   switch (type) {
     case "hit": {
-      check(!h.splitAces, "Con gli assi divisi si riceve una carta sola");
+      check2(!h.splitAces, "Con gli assi divisi si riceve una carta sola");
       h.cards.push(drawFrom(shoe));
       if (handTotal(h.cards).total >= 21) h.done = true;
       break;
@@ -243,7 +545,7 @@ function play(s, type) {
       h.done = true;
       break;
     case "double": {
-      check(canDouble(s), "Puoi raddoppiare solo sulle prime due carte, con fiches sufficienti");
+      check2(canDouble(s), "Puoi raddoppiare solo sulle prime due carte, con fiches sufficienti");
       chips -= h.bet;
       h.bet *= 2;
       h.doubled = true;
@@ -252,7 +554,7 @@ function play(s, type) {
       break;
     }
     case "split": {
-      check(canSplit(s), "Puoi dividere solo due carte dello stesso valore (fino a 4 mani)");
+      check2(canSplit(s), "Puoi dividere solo due carte dello stesso valore (fino a 4 mani)");
       chips -= h.bet;
       const aces = fRank(h.cards[0]) === 1;
       const make = (c) => ({
@@ -272,7 +574,7 @@ function play(s, type) {
       break;
     }
     case "surrender":
-      check(canSurrender(s), "La resa \xE8 possibile solo sulle prime due carte, prima di qualsiasi altra mossa");
+      check2(canSurrender(s), "La resa \xE8 possibile solo sulle prime due carte, prima di qualsiasi altra mossa");
       h.surrendered = true;
       h.done = true;
       break;
@@ -407,7 +709,7 @@ function basicStrategy(s) {
 // src/features/cards/engine/blackjackTable.ts
 var BJ_TABLE_GOALS = [2500, 5e3, 1e4];
 var BJ_TABLE_MAX_ROUNDS = 30;
-function check2(cond, msg) {
+function check3(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 var newHand = (cards, bet) => ({
@@ -459,32 +761,32 @@ function newShoe2(s) {
   return { ...s, shoe, shoeSize: shoe.length, shoeNo };
 }
 var cloneSeats = (seats) => seats.map((x) => ({ ...x, hands: x.hands.map((h) => ({ ...h, cards: h.cards.slice() })) }));
-function draw(shoe) {
+function draw2(shoe) {
   const c = shoe.shift();
-  check2(c, "Il sabot \xE8 finito");
+  check3(c, "Il sabot \xE8 finito");
   return c;
 }
 var seatMaxBet = (s, seat) => Math.min(s.betMax, Math.floor(s.seats[seat].chips / BJ_BET_STEP) * BJ_BET_STEP);
 var waitingBets = (s) => s.phase === "betting" ? s.seats.map((x, i) => !x.out && !x.betPlaced ? i : -1).filter((i) => i >= 0) : [];
 function blackjackTableAct(s, seat, a) {
   if (a.type === "deal") return placeBet(s, seat, a.bet);
-  return play2(s, seat, a.type);
+  return play3(s, seat, a.type);
 }
 function placeBet(s, seat, bet) {
-  check2(s.phase === "betting", "Il giro \xE8 gi\xE0 iniziato");
+  check3(s.phase === "betting", "Il giro \xE8 gi\xE0 iniziato");
   const me = s.seats[seat];
-  check2(me && !me.out, "Sei senza fiches");
-  check2(!me.betPlaced, "Hai gi\xE0 puntato");
-  check2(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
-  check2(bet >= s.betMin, `Puntata minima ${s.betMin}`);
-  check2(bet <= s.betMax, `Puntata massima ${s.betMax}`);
-  check2(bet <= me.chips, "Non hai abbastanza fiches");
+  check3(me && !me.out, "Sei senza fiches");
+  check3(!me.betPlaced, "Hai gi\xE0 puntato");
+  check3(Number.isInteger(bet) && bet % BJ_BET_STEP === 0, `La puntata va a multipli di ${BJ_BET_STEP}`);
+  check3(bet >= s.betMin, `Puntata minima ${s.betMin}`);
+  check3(bet <= s.betMax, `Puntata massima ${s.betMax}`);
+  check3(bet <= me.chips, "Non hai abbastanza fiches");
   const seats = cloneSeats(s.seats);
   seats[seat] = { ...seats[seat], chips: me.chips - bet, bet, betPlaced: true };
   const next = { ...s, seats };
-  return waitingBets(next).length ? next : deal2(next);
+  return waitingBets(next).length ? next : deal3(next);
 }
-function deal2(s0) {
+function deal3(s0) {
   let s = s0;
   const reshuffled = s.shoe.length < s.shoeSize * 0.25;
   if (reshuffled) s = newShoe2(s);
@@ -492,10 +794,10 @@ function deal2(s0) {
   const seats = cloneSeats(s.seats);
   const playing = seats.map((x, i) => x.betPlaced ? i : -1).filter((i) => i >= 0);
   const first = {};
-  for (const i of playing) first[i] = draw(shoe);
-  const d1 = draw(shoe);
-  for (const i of playing) seats[i] = { ...seats[i], hands: [newHand([first[i], draw(shoe)], seats[i].bet)], active: 0, lastNet: null };
-  const d2 = draw(shoe);
+  for (const i of playing) first[i] = draw2(shoe);
+  const d1 = draw2(shoe);
+  for (const i of playing) seats[i] = { ...seats[i], hands: [newHand([first[i], draw2(shoe)], seats[i].bet)], active: 0, lastNet: null };
+  const d2 = draw2(shoe);
   for (const x of seats) if (!x.betPlaced) x.hands = [];
   let st = {
     ...s,
@@ -525,7 +827,7 @@ function nextTurn(s, from) {
     if (idx < 0) continue;
     const h = x.hands[idx];
     if (h.cards.length === 1) {
-      h.cards.push(draw(shoe));
+      h.cards.push(draw2(shoe));
       if (h.splitAces || handTotal(h.cards).total === 21) {
         h.done = true;
         return nextTurn({ ...s, shoe, seats }, i - 1);
@@ -553,43 +855,43 @@ function canSeatSurrender(s, seat) {
   const h = x?.hands[x.active];
   return s.phase === "playing" && s.turn === seat && x.hands.length === 1 && !!h && h.cards.length === 2 && !h.fromSplit;
 }
-function play2(s, seat, type) {
-  check2(s.phase === "playing" && s.turn === seat, "Non \xE8 il tuo turno");
+function play3(s, seat, type) {
+  check3(s.phase === "playing" && s.turn === seat, "Non \xE8 il tuo turno");
   const shoe = s.shoe.slice();
   const seats = cloneSeats(s.seats);
   const x = seats[seat];
   const h = x.hands[x.active];
   switch (type) {
     case "hit":
-      check2(!h.splitAces, "Con gli assi divisi si riceve una carta sola");
-      h.cards.push(draw(shoe));
+      check3(!h.splitAces, "Con gli assi divisi si riceve una carta sola");
+      h.cards.push(draw2(shoe));
       if (handTotal(h.cards).total >= 21) h.done = true;
       break;
     case "stand":
       h.done = true;
       break;
     case "double":
-      check2(canSeatDouble(s, seat), "Puoi raddoppiare solo sulle prime due carte, con fiches sufficienti");
+      check3(canSeatDouble(s, seat), "Puoi raddoppiare solo sulle prime due carte, con fiches sufficienti");
       x.chips -= h.bet;
       h.bet *= 2;
       h.doubled = true;
-      h.cards.push(draw(shoe));
+      h.cards.push(draw2(shoe));
       h.done = true;
       break;
     case "split": {
-      check2(canSeatSplit(s, seat), "Puoi dividere solo due carte dello stesso valore (fino a 4 mani)");
+      check3(canSeatSplit(s, seat), "Puoi dividere solo due carte dello stesso valore (fino a 4 mani)");
       x.chips -= h.bet;
       const aces = fRank(h.cards[0]) === 1;
       const make = (c) => ({ ...h, cards: [c], doubled: false, fromSplit: true, splitAces: aces, surrendered: false, done: false });
       const a = make(h.cards[0]);
       const b = make(h.cards[1]);
-      a.cards.push(draw(shoe));
+      a.cards.push(draw2(shoe));
       if (aces || handTotal(a.cards).total === 21) a.done = true;
       x.hands.splice(x.active, 1, a, b);
       break;
     }
     case "surrender":
-      check2(canSeatSurrender(s, seat), "La resa \xE8 possibile solo sulle prime due carte, prima di qualsiasi altra mossa");
+      check3(canSeatSurrender(s, seat), "La resa \xE8 possibile solo sulle prime due carte, prima di qualsiasi altra mossa");
       h.surrendered = true;
       h.done = true;
       break;
@@ -600,7 +902,7 @@ function tableDealerStep(s) {
   if (s.phase !== "dealer") return s;
   if (!dealerShouldHit(s.dealer, s.rules)) return settle2(s);
   const shoe = s.shoe.slice();
-  return { ...s, shoe, dealer: [...s.dealer, draw(shoe)] };
+  return { ...s, shoe, dealer: [...s.dealer, draw2(shoe)] };
 }
 function settle2(s) {
   const dealerTotal = handTotal(s.dealer).total;
@@ -665,7 +967,7 @@ function blackjackTableAuto(s) {
     const x = s.seats[s.turn];
     const view = { phase: "playing", hands: x.hands, active: x.active, dealer: s.dealer, rules: s.rules, chips: x.chips };
     const advice = basicStrategy(view) ?? "stand";
-    return play2(s, s.turn, advice);
+    return play3(s, s.turn, advice);
   }
   return s;
 }
@@ -762,7 +1064,7 @@ function isCleanMeld(m) {
 var teamHasBurraco = (s, team) => s.melds.some((m) => m.team === team && isBurraco(m));
 function createBurracoGame(seed, players = 2, target = BURRACO_GOALS[0]) {
   const n = players === 4 ? 4 : 2;
-  return deal3({
+  return deal4({
     kind: "burraco",
     game: "burraco",
     numPlayers: n,
@@ -785,7 +1087,7 @@ function createBurracoGame(seed, players = 2, target = BURRACO_GOALS[0]) {
     seed
   });
 }
-function deal3(s) {
+function deal4(s) {
   const handNo = s.handNo + 1;
   const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0), 2, 4);
   const n = s.numPlayers;
@@ -808,7 +1110,7 @@ function deal3(s) {
     handNo
   };
 }
-function check3(cond, msg) {
+function check4(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 var without = (hand, cards) => hand.filter((c) => !cards.includes(c));
@@ -832,19 +1134,19 @@ function settle3(s, p) {
   const t = burracoTeam(p);
   const left = s.hands[p].length;
   if (left === 0) {
-    check3(s.pozzettoBy[t] < 0, "Devi tenere una carta: si chiude scartando l'ultima");
+    check4(s.pozzettoBy[t] < 0, "Devi tenere una carta: si chiude scartando l'ultima");
     const next = takePozzetto(s, p);
     return { ...next, lastAction: { player: p, text: "prende il pozzetto al volo" } };
   }
   if (left === 1 && s.pozzettoBy[t] >= 0) {
-    check3(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco: tieni almeno due carte");
+    check4(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco: tieni almeno due carte");
   }
   return s;
 }
 function burracoDraw(s, p, from) {
-  check3(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
+  check4(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
   if (from === "discard") {
-    check3(s.discard.length > 0, "Non ci sono scarti");
+    check4(s.discard.length > 0, "Non ci sono scarti");
     const n = s.discard.length;
     return {
       ...s,
@@ -855,7 +1157,7 @@ function burracoDraw(s, p, from) {
       lastAction: { player: p, text: n === 1 ? "prende lo scarto" : `prende gli scarti (${n} carte)` }
     };
   }
-  check3(s.stock.length > 0, "Il mazzo \xE8 finito");
+  check4(s.stock.length > 0, "Il mazzo \xE8 finito");
   return {
     ...s,
     hands: setHand(s, p, [...s.hands[p], s.stock[0]]),
@@ -866,10 +1168,10 @@ function burracoDraw(s, p, from) {
   };
 }
 function burracoMeld(s, p, cards) {
-  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check3(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check4(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check4(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const info = analyzeBurracoMeld(cards);
-  check3(info, "Le carte non formano una combinazione valida (scala dello stesso seme o carte dello stesso valore, una sola matta)");
+  check4(info, "Le carte non formano una combinazione valida (scala dello stesso seme o carte dello stesso valore, una sola matta)");
   const next = {
     ...s,
     hands: setHand(s, p, without(s.hands[p], cards)),
@@ -880,13 +1182,13 @@ function burracoMeld(s, p, cards) {
   return settle3(next, p);
 }
 function burracoAttach(s, p, cards, meldId) {
-  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check3(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check4(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check4(cards.length > 0 && cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const meld = s.melds.find((m) => m.id === meldId);
-  check3(meld, "Combinazione inesistente");
-  check3(meld.team === burracoTeam(p), "Puoi attaccare solo alle combinazioni della tua squadra");
+  check4(meld, "Combinazione inesistente");
+  check4(meld.team === burracoTeam(p), "Puoi attaccare solo alle combinazioni della tua squadra");
   const info = analyzeBurracoMeld([...meld.cards, ...cards], meld.kind);
-  check3(info, cards.length === 1 ? "Questa carta non si attacca qui" : "Queste carte non si attaccano qui");
+  check4(info, cards.length === 1 ? "Questa carta non si attacca qui" : "Queste carte non si attaccano qui");
   const before = isBurraco(meld);
   const next = {
     ...s,
@@ -900,8 +1202,8 @@ function burracoAttach(s, p, cards, meldId) {
   return settle3(next, p);
 }
 function burracoDiscard(s, p, card) {
-  check3(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check3(s.hands[p].includes(card), "Carta non valida");
+  check4(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check4(s.hands[p].includes(card), "Carta non valida");
   const t = burracoTeam(p);
   const hand = s.hands[p].filter((c) => c !== card);
   let next = {
@@ -915,14 +1217,14 @@ function burracoDiscard(s, p, card) {
   };
   if (hand.length === 0) {
     if (s.pozzettoBy[t] >= 0) {
-      check3(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco");
-      return endHand({ ...next, lastAction: { player: p, text: "chiude!" } }, t);
+      check4(teamHasBurraco(s, t), "Per chiudere serve almeno un burraco");
+      return endHand2({ ...next, lastAction: { player: p, text: "chiude!" } }, t);
     }
     next = { ...takePozzetto(next, p), lastAction: { player: p, text: `scarta ${articled(card)} e prende il pozzetto` } };
   }
-  return next.stock.length <= STOCK_END ? endHand(next, -1) : next;
+  return next.stock.length <= STOCK_END ? endHand2(next, -1) : next;
 }
-function endHand(s, closer) {
+function endHand2(s, closer) {
   const teams = [0, 1];
   const melds = (t) => s.melds.filter((m) => m.team === t);
   const melded = teams.map((t) => melds(t).reduce((a, m) => a + cardsValue(m.cards), 0));
@@ -947,7 +1249,7 @@ function endHand(s, closer) {
 }
 function nextBurracoHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal3({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/burracoAi.ts
@@ -1564,7 +1866,7 @@ function rangeEquity(s, p, iterations, rng) {
   for (let it = 0; it < iterations; it++) {
     const deck = pool.slice();
     let n = deck.length;
-    const draw2 = () => {
+    const draw3 = () => {
       const j = Math.floor(rng() * n);
       const c = deck[j];
       deck[j] = deck[--n];
@@ -1574,8 +1876,8 @@ function rangeEquity(s, p, iterations, rng) {
     for (let k = 0; k < opps.length; k++) {
       let h = [];
       for (let tries = 0; tries < 12; tries++) {
-        const a = draw2();
-        const b = draw2();
+        const a = draw3();
+        const b = draw3();
         h = [a, b];
         if (tries === 11 || rng() < rangeWeight(preflopScore(a, b), invested[k])) break;
         deck[n++] = a;
@@ -1584,7 +1886,7 @@ function rangeEquity(s, p, iterations, rng) {
       holes.push(h);
     }
     const board = s.board.slice();
-    while (board.length < 5) board.push(draw2());
+    while (board.length < 5) board.push(draw3());
     const mine = evaluate([...me.hole, ...board]).score;
     let best = 0;
     for (const h of holes) best = Math.max(best, evaluate([...h, ...board]).score);
@@ -1646,7 +1948,7 @@ function analyzeMeld(cards) {
   return null;
 }
 function createScala40Game(seed) {
-  return deal4({
+  return deal5({
     kind: "scala40",
     game: "scala40",
     numPlayers: 2,
@@ -1669,7 +1971,7 @@ function createScala40Game(seed) {
     seed
   });
 }
-function deal4(s) {
+function deal5(s) {
   const handNo = s.handNo + 1;
   const deck = newFrenchDeck(mulberry32(s.seed + handNo * 7919 >>> 0), 2, 4);
   const n = s.numPlayers;
@@ -1692,16 +1994,16 @@ function deal4(s) {
     handNo
   };
 }
-function check4(cond, msg) {
+function check5(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 var removeCards = (hand, cards) => hand.filter((c) => !cards.includes(c));
 function drawCard(s, p, from) {
-  check4(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
+  check5(s.turn === p && s.phase === "draw", "Non puoi pescare adesso");
   let stock = s.stock;
   let discard = s.discard;
   if (from === "discard") {
-    check4(discard.length > 0, "Non ci sono scarti");
+    check5(discard.length > 0, "Non ci sono scarti");
     const card = discard[discard.length - 1];
     return {
       ...s,
@@ -1714,12 +2016,12 @@ function drawCard(s, p, from) {
   }
   let reshuffles = s.reshuffles ?? 0;
   if (stock.length === 0) {
-    if (reshuffles >= 2) return endHand2(s, -1);
+    if (reshuffles >= 2) return endHand3(s, -1);
     reshuffles++;
     stock = shuffleWith(discard.slice(0, -1), s.seed + discard.length);
     discard = discard.slice(-1);
   }
-  check4(stock.length > 0, "Il mazzo \xE8 finito");
+  check5(stock.length > 0, "Il mazzo \xE8 finito");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? [...h, stock[0]] : h),
@@ -1741,7 +2043,7 @@ function shuffleWith(cards, seed) {
   return a;
 }
 function undoDiscardDraw(s, p) {
-  check4(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
+  check5(s.turn === p && s.phase === "play" && s.mustUse && !s.actedThisTurn, "Non puoi annullare");
   const card = s.mustUse;
   return {
     ...s,
@@ -1752,15 +2054,15 @@ function undoDiscardDraw(s, p) {
   };
 }
 function openWith(s, p, groups) {
-  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check4(!s.opened[p], "Hai gi\xE0 aperto");
+  check5(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check5(!s.opened[p], "Hai gi\xE0 aperto");
   const all = groups.flat();
-  check4(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check5(new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const infos = groups.map(analyzeMeld);
-  check4(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
+  check5(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
   const total = infos.reduce((a, m) => a + m.value, 0);
-  check4(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
-  check4(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
+  check5(total >= OPEN_POINTS, `Per aprire servono ${OPEN_POINTS} punti (ne hai ${total})`);
+  check5(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
   let id = s.nextMeldId;
   const melds = [...s.melds, ...infos.map((m) => ({ id: id++, owner: p, cards: m.cards }))];
   return {
@@ -1773,12 +2075,12 @@ function openWith(s, p, groups) {
   };
 }
 function layMeld(s, p, cards) {
-  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check4(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check5(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check5(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check5(cards.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const info = analyzeMeld(cards);
-  check4(info, "Combinazione non valida");
-  check4(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
+  check5(info, "Combinazione non valida");
+  check5(s.hands[p].length - cards.length >= 1, "Devi tenere una carta da scartare");
   return {
     ...s,
     hands: s.hands.map((h, i) => i === p ? removeCards(h, cards) : h),
@@ -1788,13 +2090,13 @@ function layMeld(s, p, cards) {
   };
 }
 function layMelds(s, p, groups) {
-  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
-  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check5(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check5(s.opened[p], "Prima devi aprire con almeno 40 punti");
   const all = groups.flat();
-  check4(groups.length > 0 && new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  check5(groups.length > 0 && new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
   const infos = groups.map(analyzeMeld);
-  check4(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
-  check4(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
+  check5(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
+  check5(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
   let id = s.nextMeldId;
   return {
     ...s,
@@ -1805,15 +2107,15 @@ function layMelds(s, p, groups) {
   };
 }
 function attachCard(s, p, card, meldId) {
-  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
-  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
-  check4(s.hands[p].includes(card), "Carta non valida");
+  check5(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
+  check5(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  check5(s.hands[p].includes(card), "Carta non valida");
   const meld = s.melds.find((m) => m.id === meldId);
-  check4(meld, "Combinazione inesistente");
+  check5(meld, "Combinazione inesistente");
   const before = analyzeMeld(meld.cards);
   const attached = analyzeMeld([...meld.cards, card]);
   if (attached && attached.kind === before.kind) {
-    check4(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
+    check5(s.hands[p].length >= 2, "Devi tenere una carta da scartare");
     return replaceMeld(s, p, meld.id, attached.cards, [card], []);
   }
   const joker = meld.cards.find(isJoker);
@@ -1834,9 +2136,9 @@ function replaceMeld(s, p, id, cards, out, back) {
   };
 }
 function discardCard(s, p, card) {
-  check4(s.turn === p && s.phase === "play", "Prima devi pescare");
-  check4(s.hands[p].includes(card), "Carta non valida");
-  check4(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
+  check5(s.turn === p && s.phase === "play", "Prima devi pescare");
+  check5(s.hands[p].includes(card), "Carta non valida");
+  check5(!s.mustUse || !s.hands[p].includes(s.mustUse), "Devi usare la carta presa dagli scarti");
   const hands = s.hands.map((h, i) => i === p ? h.filter((c) => c !== card) : h);
   const next = {
     ...s,
@@ -1847,9 +2149,9 @@ function discardCard(s, p, card) {
     mustUse: null,
     actedThisTurn: false
   };
-  return hands[p].length === 0 ? endHand2(next, p) : next;
+  return hands[p].length === 0 ? endHand3(next, p) : next;
 }
-function endHand2(s, closer) {
+function endHand3(s, closer) {
   const penalties = s.hands.map(
     (h, p) => p === closer ? 0 : s.opened[p] ? h.reduce((a, c) => a + penaltyValue(c), 0) : 100
   );
@@ -1859,7 +2161,7 @@ function endHand2(s, closer) {
 }
 function nextScala40Hand(s) {
   if (s.phase !== "handOver") return s;
-  return deal4({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal5({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scala40Ai.ts
@@ -2103,7 +2405,7 @@ var ACCUSO_POINTS = 3;
 var scopaTeam = (player) => player % 2;
 function createScopaGame(game, seed) {
   const numPlayers = game === "scopone" ? 4 : 2;
-  return deal5({
+  return deal6({
     kind: "scopa",
     game,
     numPlayers,
@@ -2126,7 +2428,7 @@ function createScopaGame(game, seed) {
     seed
   });
 }
-function deal5(s) {
+function deal6(s) {
   const handNo = s.handNo + 1;
   const n = s.numPlayers;
   let deck;
@@ -2260,7 +2562,7 @@ function applyScopaMove(s, player, move) {
       const lastAccusi = s.game === "scopa-accusa" ? findAccusi(nh) : [];
       next = { ...next, hands: nh, stock, turn: first, lastAccusi };
     } else {
-      next = endHand3(next);
+      next = endHand4(next);
     }
   }
   return next;
@@ -2294,7 +2596,7 @@ function scoreHand(captured, scope, accusi = [0, 0]) {
   );
   return { cards, denari, settebello, primiera, scope, accusi, points, winners };
 }
-function endHand3(s) {
+function endHand4(s) {
   let captured = s.captured;
   if (s.table.length && s.lastTaker !== null) {
     const t = scopaTeam(s.lastTaker);
@@ -2307,7 +2609,7 @@ function endHand3(s) {
 }
 function nextScopaHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal5({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal6({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/scopaAi.ts
@@ -2506,9 +2808,9 @@ function createTrickGame(game, seed, players, goal) {
     seed,
     ...game === "briscola" && chosen > 1 ? { matchWins: chosen, handWins: new Array(teams).fill(0) } : {}
   };
-  return deal6(base);
+  return deal7(base);
 }
-function deal6(s) {
+function deal7(s) {
   const handNo = s.handNo + 1;
   const deck = newDeck(mulberry32(s.seed + handNo * 7919 + (s.redeals ?? 0) * 104729 >>> 0));
   const n = s.numPlayers;
@@ -2550,7 +2852,7 @@ function canAmmontare(s, player) {
 function ammontare(s, player) {
   if (!canAmmontare(s, player)) throw new Error("Puoi ammontare solo con al massimo 1 punto e \u2153, prima di giocare");
   const thirds = handThirds(s.hands[player]);
-  const redealt = deal6({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
+  const redealt = deal7({ ...s, handNo: s.handNo - 1, redeals: (s.redeals ?? 0) + 1 });
   return { ...redealt, lastAmmonto: { player, thirds } };
 }
 function findTresetteAccusi(hand, player) {
@@ -2692,9 +2994,9 @@ function resolveTrick(s) {
     lastDraws: showDraws ? draws : null,
     shown
   });
-  return hands.every((h) => h.length === 0) ? endHand4(next) : next;
+  return hands.every((h) => h.length === 0) ? endHand5(next) : next;
 }
-function endHand4(s) {
+function endHand5(s) {
   const teams = numTeams(s);
   const raw = new Array(teams).fill(0);
   s.captured.forEach((cards, p) => {
@@ -2754,7 +3056,7 @@ function isGameOver(s) {
 }
 function nextHand(s) {
   if (s.phase !== "handOver") return s;
-  return deal6({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
+  return deal7({ ...s, dealer: (s.dealer + 1) % s.numPlayers });
 }
 
 // src/features/cards/engine/trickAi.ts
@@ -3042,6 +3344,8 @@ function createCardState(game, seed, players, level, goal, blackjack, poker) {
       return createScala40Game(seed);
     case "burraco":
       return createBurracoGame(seed, players, goal);
+    case "arcobaleno":
+      return createArcobalenoGame(seed, players, goal);
     case "texas":
       return createPokerGame(seed, goal, poker);
     default:
@@ -3057,6 +3361,8 @@ function currentActor(state) {
     case "scala40":
     case "burraco":
       return state.phase === "draw" || state.phase === "play" ? state.turn : -1;
+    case "arcobaleno":
+      return state.phase === "playing" ? state.turn : -1;
     case "poker":
       return state.phase === "betting" ? state.turn : -1;
     case "blackjack":
@@ -3092,6 +3398,8 @@ function autoStep(state, level, rng) {
       return state.phase === "draw" ? scala40AiDraw(state, state.turn, level) : scala40AiPlay(state, state.turn, level, rng);
     case "burraco":
       return state.phase === "draw" ? burracoAiDraw(state, state.turn, level) : burracoAiPlay(state, state.turn, level, rng);
+    case "arcobaleno":
+      return arcobalenoAct(state, state.turn, chooseArcoAction(state, state.turn, level, rng));
     case "poker":
       try {
         return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
@@ -3146,6 +3454,9 @@ function applyMove(state, seat, m) {
           return burracoDiscard(state, seat, m.card);
       }
       break;
+    case "arcobaleno":
+      if (m.kind !== "arco") break;
+      return arcobalenoAct(state, seat, m.action);
     case "poker":
       if (m.kind !== "poker") break;
       return pokerAct(state, seat, m.action);
@@ -3168,6 +3479,8 @@ function nextHandOf(state) {
       return nextScala40Hand(state);
     case "burraco":
       return nextBurracoHand(state);
+    case "arcobaleno":
+      return nextArcobalenoHand(state);
     case "poker":
       return nextPokerHand(state);
     case "blackjack":
@@ -3310,6 +3623,27 @@ function viewFor(state, seat) {
           closing: rotTeams(h.closing),
           points: rotTeams(h.points)
         },
+        seed: 0
+      };
+    }
+    case "arcobaleno": {
+      const s = state;
+      const e = s.lastEvent;
+      const h = s.lastHand;
+      return {
+        ...s,
+        hands: hands(s.hands),
+        stock: hide(s.stock),
+        // la carta appena pescata la conosce solo chi l'ha pescata
+        drawn: s.drawn && s.turn === seat ? s.drawn : s.drawn && HIDDEN,
+        called: rotPlayers(s.called),
+        exposed: s.exposed === null ? null : P(s.exposed),
+        lastPlayer: P(s.lastPlayer),
+        lastEvent: e && { ...e, player: P(e.player), target: e.target === void 0 ? void 0 : P(e.target) },
+        turn: P(s.turn),
+        dealer: P(s.dealer),
+        scores: rotPlayers(s.scores),
+        lastHand: h && { winner: P(h.winner), left: rotPlayers(h.left), points: rotPlayers(h.points) },
         seed: 0
       };
     }
