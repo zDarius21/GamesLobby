@@ -1787,6 +1787,23 @@ function layMeld(s, p, cards) {
     actedThisTurn: true
   };
 }
+function layMelds(s, p, groups) {
+  check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di calare");
+  check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
+  const all = groups.flat();
+  check4(groups.length > 0 && new Set(all).size === all.length && all.every((c) => s.hands[p].includes(c)), "Carte non valide");
+  const infos = groups.map(analyzeMeld);
+  check4(infos.every(Boolean), "Una delle combinazioni non \xE8 valida");
+  check4(s.hands[p].length - all.length >= 1, "Devi tenere una carta da scartare");
+  let id = s.nextMeldId;
+  return {
+    ...s,
+    hands: s.hands.map((h, i) => i === p ? removeCards(h, all) : h),
+    melds: [...s.melds, ...infos.map((m) => ({ id: id++, owner: p, cards: m.cards }))],
+    nextMeldId: id,
+    actedThisTurn: true
+  };
+}
 function attachCard(s, p, card, meldId) {
   check4(s.turn === p && s.phase === "play", "Non \xE8 il momento di attaccare");
   check4(s.opened[p], "Prima devi aprire con almeno 40 punti");
@@ -3104,6 +3121,8 @@ function applyMove(state, seat, m) {
           return openWith(state, seat, m.groups);
         case "meld":
           return layMeld(state, seat, m.cards);
+        case "melds":
+          return layMelds(state, seat, m.groups);
         case "attach":
           return attachCard(state, seat, m.card, m.meldId);
         case "discard":
