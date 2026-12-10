@@ -218,7 +218,7 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
       {
         title: 'Busso, striscio e volo (in quattro)',
-        body: "Chi apre la presa può dare un segnale al compagno, una volta, scegliendolo prima di giocare la carta: busso se ha ancora il Tre o il Due di quel seme (prendi e torna a quel seme), striscio se ne ha ancora almeno altre due, volo se era l'ultima carta di quel seme. I tasti si accendono solo se le carte in mano lo permettono e il segnale compare a tutti. Non si può alla prima mano della smazzata, quella degli accusi. Anche il computer segnala quando apre.",
+        body: "Chi apre la presa può dare un segnale al compagno, una volta, scegliendolo prima di giocare la carta: busso se ha ancora il Tre o il Due di quel seme (prendi e torna a quel seme), striscio se ne ha ancora ma solo dal Re in giù (niente Asso, Due o Tre di quel seme, neanche la carta giocata), volo se era l'ultima carta di quel seme. I tasti si accendono solo se le carte in mano lo permettono e il segnale compare a tutti. Non si può alla prima mano della smazzata, quella degli accusi. Anche il computer segnala quando apre.",
       },
       {
         title: 'Ammonto (in due)',

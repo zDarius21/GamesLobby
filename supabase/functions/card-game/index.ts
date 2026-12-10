@@ -2628,7 +2628,8 @@ function signalsFor(s, player, card) {
   const rest = s.hands[player].filter((c) => c !== card && suitOf(c) === suitOf(card));
   const out = [];
   if (rest.some((c) => rankOf(c) === 3 || rankOf(c) === 2)) out.push("busso");
-  if (rest.length >= 2) out.push("striscio");
+  const plain = (c) => rankOf(c) >= 4;
+  if (rest.length >= 1 && plain(card) && rest.every(plain)) out.push("striscio");
   if (rest.length === 0) out.push("volo");
   return out;
 }

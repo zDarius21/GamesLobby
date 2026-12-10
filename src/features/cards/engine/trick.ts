@@ -28,7 +28,8 @@ export interface TresetteAccuso {
 
 /**
  * Tresette a coppie: segnale al compagno di chi apre la presa.
- * busso = ho ancora il Tre o il Due di questo seme, prendi e torna; striscio = ne ho ancora (almeno altre due);
+ * busso = ho ancora il Tre o il Due di questo seme, prendi e torna; striscio = ne ho ancora, ma solo carte dal Re
+ * in giù (niente Asso, Due o Tre: si "striscia" una carta liscia);
  * volo = era l'ultima di questo seme.
  */
 export type TresetteSignal = 'busso' | 'striscio' | 'volo';
@@ -384,7 +385,9 @@ export function signalsFor(s: TrickState, player: number, card: Card): TresetteS
   const rest = s.hands[player].filter((c) => c !== card && suitOf(c) === suitOf(card));
   const out: TresetteSignal[] = [];
   if (rest.some((c) => rankOf(c) === 3 || rankOf(c) === 2)) out.push('busso');
-  if (rest.length >= 2) out.push('striscio');
+  // striscio: tutte le carte del seme (quella giocata e le altre) vanno dal Re in giù, e ne resta almeno un'altra
+  const plain = (c: Card) => rankOf(c) >= 4;
+  if (rest.length >= 1 && plain(card) && rest.every(plain)) out.push('striscio');
   if (rest.length === 0) out.push('volo');
   return out;
 }

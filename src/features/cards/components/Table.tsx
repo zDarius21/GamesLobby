@@ -503,8 +503,8 @@ const SIGNAL_TEXT: Record<
     label: 'Striscio',
     you: 'Strisci',
     verb: 'striscia',
-    meaning: 'ha ancora altre carte di questo seme',
-    mine: 'hai ancora altre carte di questo seme',
+    meaning: 'ha ancora carte di questo seme, solo dal Re in giù',
+    mine: 'hai ancora carte di questo seme, solo dal Re in giù',
     icon: 'reorder-three-outline',
   },
   volo: {

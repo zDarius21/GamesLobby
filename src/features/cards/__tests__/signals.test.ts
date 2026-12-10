@@ -31,11 +31,23 @@ describe('Tresette: busso, striscio e volo', () => {
 
   it('i segnali possibili dipendono dalle carte del seme rimaste in mano', () => {
     const s = secondTrick(['4C', '3C', '2C', '5C', '1S', '7D']);
-    expect(signalsFor(s, 0, '4C')).toEqual(['busso', 'striscio']);
+    expect(signalsFor(s, 0, '4C')).toEqual(['busso']);
     expect(signalsFor(s, 0, '1S')).toEqual(['volo']);
     const t = secondTrick(['4C', '5C', '6C', '1S']);
     expect(signalsFor(t, 0, '4C')).toEqual(['striscio']);
     expect(signalsFor(secondTrick(['4C', '3C']), 0, '4C')).toEqual(['busso']);
+  });
+
+  it('lo striscio vale solo con carte dal Re in giù', () => {
+    // basta un'altra carta liscia
+    expect(signalsFor(secondTrick(['10C', '8C']), 0, '10C')).toEqual(['striscio']);
+    // con l'Asso in mano (o giocandolo) niente striscio
+    expect(signalsFor(secondTrick(['4C', '1C', '5C']), 0, '4C')).toEqual([]);
+    expect(signalsFor(secondTrick(['1C', '5C', '6C']), 0, '1C')).toEqual([]);
+    // con il Tre o il Due è busso, non striscio
+    expect(signalsFor(secondTrick(['4C', '2C', '6C']), 0, '4C')).toEqual(['busso']);
+    // l'ultima carta del seme è volo, non striscio
+    expect(signalsFor(secondTrick(['9C', '1S']), 0, '9C')).toEqual(['volo']);
   });
 
   it('il segnale resta sulla carta giocata e si vede nelle viste di tutti', () => {
@@ -46,6 +58,7 @@ describe('Tresette: busso, striscio e volo', () => {
       expect(v.trick[0].signal).toBe('busso');
     }
     expect(() => playCard(secondTrick(['4C', '5C']), 0, '4C', 'volo')).toThrow();
+    expect(() => playCard(secondTrick(['4C', '1C', '5C']), 0, '4C', 'striscio')).toThrow();
     expect(() => applyMove(secondTrick(['4C', '5C', '6C']), 0, { kind: 'card', card: '4C', signal: 'striscio' })).not.toThrow();
   });
 
