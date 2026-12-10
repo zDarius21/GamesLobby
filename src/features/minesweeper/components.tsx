@@ -12,9 +12,11 @@ import { TILE_IMAGES } from './tileImages';
 const NUMBER_COLORS: Record<MinesTheme, string[]> = {
   classico: ['#0000f5', '#007b00', '#f00000', '#00007b', '#7b0000', '#007b7b', '#000000', '#7b7b7b'],
   prato: ['#1976d2', '#388e3c', '#d32f2f', '#7b1fa2', '#ff8f00', '#0097a7', '#424242', '#9e9e9e'],
-  neve: ['#1d4ed8', '#047857', '#dc2626', '#6d28d9', '#c2410c', '#0e7490', '#1f2937', '#64748b'],
+  notte: ['#60a5fa', '#4ade80', '#f87171', '#c084fc', '#fbbf24', '#22d3ee', '#e5e7eb', '#94a3b8'],
 };
-const FLAG_COLOR: Record<MinesTheme, string> = { classico: '#e00000', prato: '#f4511e', neve: '#dc2626' };
+const FLAG_COLOR: Record<MinesTheme, string> = { classico: '#e00000', prato: '#f4511e', notte: '#f87171' };
+/** Colore della mina scoperta. */
+const MINE_COLOR: Record<MinesTheme, string> = { classico: '#111827', prato: '#111827', notte: '#f1f5f9' };
 
 interface CellProps {
   index: number;
@@ -45,7 +47,7 @@ const Cell = memo(function Cell({ index, tone, state, mine, adj, lost, exploded,
         <MaterialCommunityIcons name="flag-variant" size={icon} color={FLAG_COLOR[theme]} />
       );
   } else if (open && mine) {
-    content = <MaterialCommunityIcons name="mine" size={icon} color="#111827" />;
+    content = <MaterialCommunityIcons name="mine" size={icon} color={MINE_COLOR[theme]} />;
   } else if (open && adj > 0) {
     content = (
       <Text style={{ fontSize: size * 0.62, lineHeight: size * 0.8, fontWeight: '800', color: NUMBER_COLORS[theme][adj - 1] }}>{adj}</Text>

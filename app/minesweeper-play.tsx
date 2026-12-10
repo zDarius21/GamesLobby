@@ -3,12 +3,14 @@ import * as Haptics from 'expo-haptics';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton, ChessShell } from '@/features/chess/components/ChessParts';
 import { useCloseOnLeave } from '@/features/inProgress/inProgress';
 import { MinesBoard, MinesResultModal } from '@/features/minesweeper/components';
 import { DIFFICULTY_LABELS, formatTime, isOver, minesLeft } from '@/features/minesweeper/engine';
 import { elapsedOf, useMinesStore } from '@/features/minesweeper/store';
+import { ZoomView } from '@/features/minesweeper/ZoomView';
 import { useTheme } from '@/ui/theme';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -24,6 +26,8 @@ export default function MinesweeperPlayScreen() {
   const insets = useSafeAreaInsets();
   const [flagMode, setFlagMode] = useState(false);
   const [hiddenResult, setHiddenResult] = useState<number | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [zoomReset, setZoomReset] = useState(0);
   const [, tick] = useState(0);
 
   // il tempo scorre solo con la partita sullo schermo e l'app in primo piano
@@ -113,64 +117,85 @@ export default function MinesweeperPlayScreen() {
   const restart = () => newGame(session.difficulty);
 
   return (
-    <ChessShell
-      title="Campo minato"
-      subtitle={DIFFICULTY_LABELS[session.difficulty]}
-      onBack={goBack}
-      onMenu={menu}
-      menuDisabled={over}
-    >
-      <View className="flex-1 items-center justify-center gap-3">
-        <View style={{ width: cell * state.cols }} className="flex-row items-center justify-between">
-          <View className="flex-row items-center gap-1.5 rounded-xl bg-black/5 px-3 py-1.5 dark:bg-white/10">
-            <MaterialCommunityIcons name="mine" size={20} color={colors.text} />
-            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{minesLeft(state)}</Text>
+    // serve ai gesti dello zoom (pizzico e trascinamento)
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ChessShell
+        title="Campo minato"
+        subtitle={DIFFICULTY_LABELS[session.difficulty]}
+        onBack={goBack}
+        onMenu={menu}
+        menuDisabled={over}
+      >
+        <View className="flex-1 items-center justify-center gap-3">
+          <View style={{ width: cell * state.cols }} className="flex-row items-center justify-between">
+            <View className="flex-row items-center gap-1.5 rounded-xl bg-black/5 px-3 py-1.5 dark:bg-white/10">
+              <MaterialCommunityIcons name="mine" size={20} color={colors.text} />
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{minesLeft(state)}</Text>
+            </View>
+            {zoomed && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Torna allo zoom normale"
+                onPress={() => setZoomReset((n) => n + 1)}
+                className="flex-row items-center gap-1 rounded-xl bg-black/5 px-3 py-1.5 active:opacity-60 dark:bg-white/10"
+              >
+                <MaterialCommunityIcons name="magnify-minus-outline" size={20} color={colors.text} />
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>100%</Text>
+              </Pressable>
+            )}
+            <View className="flex-row items-center gap-1.5 rounded-xl bg-black/5 px-3 py-1.5 dark:bg-white/10">
+              <MaterialCommunityIcons name="timer-outline" size={20} color={colors.text} />
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatTime(ms)}</Text>
+            </View>
           </View>
-          <View className="flex-row items-center gap-1.5 rounded-xl bg-black/5 px-3 py-1.5 dark:bg-white/10">
-            <MaterialCommunityIcons name="timer-outline" size={20} color={colors.text} />
-            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatTime(ms)}</Text>
+  
+          <ZoomView
+            width={cell * state.cols}
+            height={cell * state.rows}
+            resetKey={`${session.startedAt}:${zoomReset}`}
+            onZoomChange={setZoomed}
+          >
+            <MinesBoard state={state} size={cell} theme={theme} onPress={onPress} onLongPress={onLongPress} />
+          </ZoomView>
+  
+          <View style={{ width: Math.max(cell * state.cols, 280) }} className="flex-row gap-2">
+            {over ? (
+              <ActionButton icon="refresh" label="Nuova partita" highlight onPress={restart} />
+            ) : (
+              <Pressable
+                accessibilityRole="switch"
+                accessibilityState={{ checked: flagMode }}
+                accessibilityLabel="Modalità bandierina"
+                onPress={() => setFlagMode((v) => !v)}
+                className={`min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-60 ${
+                  flagMode ? 'bg-red-600' : 'bg-black/5 dark:bg-white/10'
+                }`}
+              >
+                <MaterialCommunityIcons name={flagMode ? 'flag-variant' : 'shovel'} size={22} color={flagMode ? '#fff' : colors.text} />
+                <Text style={{ color: flagMode ? '#fff' : colors.text, fontSize: 14, fontWeight: '700' }}>
+                  {flagMode ? 'Metti bandierine' : 'Scopri caselle'}
+                </Text>
+              </Pressable>
+            )}
           </View>
-        </View>
-
-        <MinesBoard state={state} size={cell} theme={theme} onPress={onPress} onLongPress={onLongPress} />
-
-        <View style={{ width: Math.max(cell * state.cols, 280) }} className="flex-row gap-2">
-          {over ? (
-            <ActionButton icon="refresh" label="Nuova partita" highlight onPress={restart} />
-          ) : (
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: flagMode }}
-              accessibilityLabel="Modalità bandierina"
-              onPress={() => setFlagMode((v) => !v)}
-              className={`min-h-14 flex-1 flex-row items-center justify-center gap-2 rounded-2xl active:opacity-60 ${
-                flagMode ? 'bg-red-600' : 'bg-black/5 dark:bg-white/10'
-              }`}
-            >
-              <MaterialCommunityIcons name={flagMode ? 'flag-variant' : 'shovel'} size={22} color={flagMode ? '#fff' : colors.text} />
-              <Text style={{ color: flagMode ? '#fff' : colors.text, fontSize: 14, fontWeight: '700' }}>
-                {flagMode ? 'Metti bandierine' : 'Scopri caselle'}
-              </Text>
-            </Pressable>
+          {!over && (
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
+              {flagMode ? 'Tocca per mettere o togliere una bandierina' : 'Tieni premuto per mettere una bandierina'}
+            </Text>
           )}
         </View>
-        {!over && (
-          <Text style={{ color: colors.muted, fontSize: 12 }}>
-            {flagMode ? 'Tocca per mettere o togliere una bandierina' : 'Tieni premuto per mettere una bandierina'}
-          </Text>
+  
+        {over && hiddenResult !== session.startedAt && (
+          <MinesResultModal
+            won={state.status === 'won'}
+            ms={ms}
+            record={record}
+            onNew={restart}
+            onMenu={goBack}
+            onClose={() => setHiddenResult(session.startedAt)}
+          />
         )}
-      </View>
-
-      {over && hiddenResult !== session.startedAt && (
-        <MinesResultModal
-          won={state.status === 'won'}
-          ms={ms}
-          record={record}
-          onNew={restart}
-          onMenu={goBack}
-          onClose={() => setHiddenResult(session.startedAt)}
-        />
-      )}
-    </ChessShell>
+      </ChessShell>
+    </GestureHandlerRootView>
   );
 }

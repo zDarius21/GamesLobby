@@ -7,9 +7,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { chord, createMinesState, Difficulty, isOver, MinesState, reveal, toggleFlag } from './engine';
 
-export type MinesTheme = 'classico' | 'prato' | 'neve';
-export const MINES_THEMES: MinesTheme[] = ['classico', 'prato', 'neve'];
-export const MINES_THEME_LABELS: Record<MinesTheme, string> = { classico: 'Classico', prato: 'Prato', neve: 'Neve' };
+export type MinesTheme = 'classico' | 'prato' | 'notte';
+export const MINES_THEMES: MinesTheme[] = ['classico', 'prato', 'notte'];
+export const MINES_THEME_LABELS: Record<MinesTheme, string> = { classico: 'Classico', prato: 'Prato', notte: 'Notte' };
 
 export interface MinesSession {
   difficulty: Difficulty;
@@ -148,7 +148,9 @@ export const useMinesStore = create<MinesStore>()(
       merge: (persisted, current) => {
         const p = persisted as Partial<MinesStore> | undefined;
         const session = p?.session ? { ...p.session, runningSince: null } : null;
-        return { ...current, ...p, session };
+        // un tema che non c'è più (es. Neve) torna a Classico
+        const theme = p?.theme && MINES_THEMES.includes(p.theme) ? p.theme : current.theme;
+        return { ...current, ...p, session, theme };
       },
     },
   ),

@@ -8,8 +8,8 @@ export const TILE_IMAGES: Record<string, { hidden: [number, number]; open: [numb
     hidden: [require('../../../assets/minesweeper/prato/hidden-a.png'), require('../../../assets/minesweeper/prato/hidden-b.png')],
     open: [require('../../../assets/minesweeper/prato/open-a.png'), require('../../../assets/minesweeper/prato/open-b.png')],
   },
-  neve: {
-    hidden: [require('../../../assets/minesweeper/neve/hidden-a.png'), require('../../../assets/minesweeper/neve/hidden-b.png')],
-    open: [require('../../../assets/minesweeper/neve/open-a.png'), require('../../../assets/minesweeper/neve/open-b.png')],
+  notte: {
+    hidden: [require('../../../assets/minesweeper/notte/hidden-a.png'), require('../../../assets/minesweeper/notte/hidden-b.png')],
+    open: [require('../../../assets/minesweeper/notte/open-a.png'), require('../../../assets/minesweeper/notte/open-b.png')],
   },
 };

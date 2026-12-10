@@ -24,6 +24,10 @@ const RULES: { title: string; body: string }[] = [
     body: "Tocca un numero che ha intorno tante bandierine quante sono le sue mine: si scoprono tutte le altre caselle intorno. Attenzione: se una bandierina è sbagliata, salti in aria.",
   },
   {
+    title: 'Zoom',
+    body: 'Sul campo grande puoi avvicinarti pizzicando con due dita; quando sei ingrandito trascini con un dito per spostarti. Il tasto 100% in alto torna alla vista normale.',
+  },
+  {
     title: 'Il tempo',
     body: 'Il tempo parte dal primo tocco e si ferma quando esci dalla partita o metti l’app in background: la puoi riprendere dopo senza perdere secondi.',
   },
