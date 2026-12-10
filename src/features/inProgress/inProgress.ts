@@ -11,6 +11,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useAngleStore } from '@/features/angles/store';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
+import { isCheckersInProgress, useCheckersStore } from '@/features/checkers/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { useCountryStore } from '@/features/country/store';
 import { todayKey } from '@/features/flags/engine';
@@ -59,6 +60,7 @@ export function listInProgress(): InProgressGame[] {
   const out: InProgressGame[] = [];
   if (useGameStore.getState().session?.status === 'in_progress') out.push({ key: 'sudoku', name: 'Sudoku' });
   if (isChessInProgress(useChessStore.getState().session)) out.push({ key: 'chess', name: 'Scacchi' });
+  if (isCheckersInProgress(useCheckersStore.getState().session)) out.push({ key: 'checkers', name: 'Dama' });
   const cards = useCardStore.getState().sessions;
   for (const id of CARD_GAME_IDS) if (isInProgress(cards[id])) out.push({ key: `card-${id}`, name: CARD_GAMES[id].name });
   for (const p of PUZZLES) {
@@ -74,6 +76,7 @@ export function useInProgressGames(): InProgressGame[] {
   // ci si abbona ai pezzi di stato che contano, poi si ricalcola
   useGameStore((s) => s.session?.status);
   useChessStore((s) => s.session);
+  useCheckersStore((s) => s.session);
   useCardStore((s) => s.sessions);
   useFlagStore((s) => s.games);
   useCountryStore((s) => s.games);
@@ -92,6 +95,8 @@ export function closeInProgress({ daily }: { daily: boolean }) {
   if (sudoku.session?.status === 'in_progress') sudoku.cancelGame();
   const chess = useChessStore.getState();
   if (isChessInProgress(chess.session)) chess.cancel();
+  const checkers = useCheckersStore.getState();
+  if (isCheckersInProgress(checkers.session)) checkers.cancel();
   const cards = useCardStore.getState();
   for (const id of CARD_GAME_IDS) if (isInProgress(cards.sessions[id])) cards.cancel(id);
   for (const p of PUZZLES) closePuzzle(p.store, daily);
@@ -136,7 +141,7 @@ const hydrated = (store: Persisted) =>
 /** All'avvio: con la preferenza spenta chiude le partite rimaste aperte (app chiusa durante una partita). */
 export function useCloseLeftoversAtStartup() {
   useEffect(() => {
-    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCardStore, useFlagStore, useCountryStore, useWordStore, useAngleStore, usePixelStore];
+    const stores = [useInProgressPrefs, useGameStore, useChessStore, useCheckersStore, useCardStore, useFlagStore, useCountryStore, useWordStore, useAngleStore, usePixelStore];
     Promise.all(stores.map((s) => hydrated(s as unknown as Persisted)))
       .then(() => {
         if (!useInProgressPrefs.getState().keep) closeInProgress({ daily: false });

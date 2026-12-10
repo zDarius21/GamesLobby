@@ -6,6 +6,7 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { CARD_GAME_IDS, CARD_GAMES } from '@/features/cards/catalog';
 import { isInProgress, useCardStore } from '@/features/cards/store';
+import { isCheckersInProgress, useCheckersStore } from '@/features/checkers/store';
 import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { closeInProgress, useInProgressGames } from '@/features/inProgress/inProgress';
@@ -31,6 +32,7 @@ export default function LobbyScreen() {
   const sudokuSession = useGameStore((s) => s.session);
   const cardSessions = useCardStore((s) => s.sessions);
   const chessSession = useChessStore((s) => s.session);
+  const checkersSession = useCheckersStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
   const countryDaily = useCountryStore((s) => s.games.daily);
   const wordDaily = useWordStore((s) => s.games.daily);
@@ -137,6 +139,16 @@ export default function LobbyScreen() {
         inProgress={isChessInProgress(chessSession)}
         href="/chess"
       />
+      <View className="mt-3">
+        <GameTile
+          name="Dama"
+          tagline="Dama italiana contro il computer, 3 livelli"
+          icon="circle-double"
+          color="#92400e"
+          inProgress={isCheckersInProgress(checkersSession)}
+          href="/checkers"
+        />
+      </View>
 
       {(['italiane', 'francesi'] as const).map((deck) => (
         <View key={deck}>
