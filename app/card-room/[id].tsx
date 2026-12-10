@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, AppState, Pressable, Share, Text, View } from
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
+import { EmojiButton, SeatEmojiLayer, useRoomEmojis } from '@/features/chat/RoomEmojis';
 import { CARD_GAMES } from '@/features/cards/catalog';
 import { GameOverModal, HandOverModal } from '@/features/cards/components/ResultModals';
 import { PokerTable, usePokerRevealDone } from '@/features/cards/components/PokerTable';
@@ -284,6 +285,9 @@ function RoomGame({
   const rel = (s: number) => (s - seat + n) % n;
   const names = rotateForSeat(row.meta.names, seat).map((x, i) => (i === 0 ? 'Tu' : x));
   const bots = row.meta.bots.map(rel);
+  // emoji rapide: chi siede a ogni posto, a partire dal mio (0 = io)
+  const emojis = useRoomEmojis('card', room.id, userId);
+  const seatUsers = Array.from({ length: n }, (_, r) => room.players.find((p) => p.seat === (seat + r) % n && !p.left)?.user_id ?? null);
   const ready = row.meta.ready.includes(seat);
   const recordOnline = useCardStore((s) => s.recordOnline);
   const [busy, setBusy] = useState(false);
@@ -457,7 +461,12 @@ function RoomGame({
       onBack={exit}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
-      extra={<RoomChat kind="card" roomId={room.id} userId={userId} tone="table" />}
+      extra={
+        <>
+          <EmojiButton onSend={emojis.send} cooling={emojis.cooling} tone="table" />
+          <RoomChat kind="card" roomId={room.id} userId={userId} tone="table" />
+        </>
+      }
       theme={state.kind === 'poker' ? 'casino' : 'felt'}
       scores={matchScores(state).map((v, i) => ({ label: scoreNames[i], value: v }))}
     >
@@ -481,6 +490,7 @@ function RoomGame({
       ) : state.kind === 'bjtable' ? (
         <BlackjackOnlineTable state={state} names={names} onAct={(a) => move({ kind: 'blackjack', action: a })} />
       ) : null}
+      <SeatEmojiLayer bursts={emojis.bursts} seatUsers={seatUsers} />
 
       {state.phase === 'handOver' && revealDone && (
         <HandOverModal

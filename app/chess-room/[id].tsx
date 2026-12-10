@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Share, View } from 'react-native';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
+import { EmojiBubble, EmojiButton, useRoomEmojis } from '@/features/chat/RoomEmojis';
 import { ChessBoard } from '@/features/chess/components/ChessBoard';
 import { ActionButton, ChessResultModal, ChessShell, MoveList, PlayerBar, useBoardSize } from '@/features/chess/components/ChessParts';
 import {
@@ -215,6 +216,7 @@ function OnlineGame({
   const ply = state.moves.length;
 
   const idOf = (c: Color) => (c === 'w' ? game.white_id : game.black_id);
+  const emojis = useRoomEmojis('chess', game.id, userId);
   const nameOf = (c: Color) => {
     const p = players[idOf(c) ?? ''];
     return c === me ? 'Tu' : p?.username ? `@${p.username}` : 'Avversario';
@@ -305,16 +307,22 @@ function OnlineGame({
   const topColor: Color = flipped ? 'w' : 'b';
   const bottomColor = other(topColor);
   const bar = (c: Color) => (
-    <PlayerBar
-      name={nameOf(c)}
-      avatarUrl={players[idOf(c) ?? '']?.avatar_url ?? null}
-      color={c}
-      captured={material.capturedBy[c]}
-      advantage={Math.max(0, c === 'w' ? material.diff : -material.diff)}
-      active={playing && turnOf(state) === c}
-      clockMs={game.base_ms ? (c === 'w' ? clocks.w : clocks.b) : undefined}
-      width={size}
-    />
+    // l'emoji di chi l'ha mandata compare sopra la sua riga, a destra
+    <View style={{ width: size }}>
+      <PlayerBar
+        name={nameOf(c)}
+        avatarUrl={players[idOf(c) ?? '']?.avatar_url ?? null}
+        color={c}
+        captured={material.capturedBy[c]}
+        advantage={Math.max(0, c === 'w' ? material.diff : -material.diff)}
+        active={playing && turnOf(state) === c}
+        clockMs={game.base_ms ? (c === 'w' ? clocks.w : clocks.b) : undefined}
+        width={size}
+      />
+      <View pointerEvents="none" style={{ position: 'absolute', right: game.base_ms ? 92 : 4, top: -6, zIndex: 20 }}>
+        <EmojiBubble burst={emojis.bursts[idOf(c) ?? '']} size={50} />
+      </View>
+    </View>
   );
 
   const result = game.status === 'finished' ? game.state.result : null;
@@ -329,7 +337,12 @@ function OnlineGame({
       onBack={onBack}
       onMenu={menu}
       menuDisabled={!playing}
-      extra={<RoomChat kind="chess" roomId={game.id} userId={userId} />}
+      extra={
+        <>
+          <EmojiButton onSend={emojis.send} cooling={emojis.cooling} />
+          <RoomChat kind="chess" roomId={game.id} userId={userId} />
+        </>
+      }
     >
       <View className="flex-1 items-center justify-center gap-1.5">
         {bar(topColor)}
