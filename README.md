@@ -133,6 +133,12 @@ Per iPhone vedi [IOS.md](IOS.md).
 2. Modifica e salva un file del progetto: l'app nell'emulatore si aggiorna da sola.
 3. Per ricaricare tutta l'app, premi `r` in quel terminale.
 
+### Se il PC si blocca
+
+Se il PC si blocca con l'emulatore acceso, lancia `powershell -ExecutionPolicy Bypass -File emulatore\ripara-blocchi.ps1`
+e riavvia il PC: l'emulatore passa da AEHD a WHPX (la Piattaforma hypervisor di Windows). Lo script dell'emulatore
+lo propone da solo quando serve.
+
 ## Crediti e licenze
 
 - **Codice**: licenza [MIT](LICENSE).
