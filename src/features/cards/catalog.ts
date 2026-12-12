@@ -494,7 +494,12 @@ function defaultPlayers(id: CardGameId): number {
 export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[] {
   if (id === 'blackjack') return ['Tu', 'Banco'];
   if (players === 2) return ['Tu', 'Computer'];
-  if (id === 'arcobaleno') return players === 3 ? ['Tu', 'Destra', 'Sinistra'] : ['Tu', 'Destra', 'Fronte', 'Sinistra'];
+  if (id === 'arcobaleno') {
+    if (players === 3) return ['Tu', 'Destra', 'Sinistra'];
+    if (players === 4) return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
+    // online si arriva a 8: lì i nomi veri arrivano dal server
+    return ['Tu', 'Anna', 'Bruno', 'Carla', 'Dario', 'Elena', 'Franco', 'Giulia'].slice(0, players);
+  }
   if (id === 'texas') return ['Tu', 'Anna', 'Bruno', 'Carla'];
   if (id === 'tresette-perdere') return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
   return ['Tu', 'Avv. dx', 'Compagno', 'Avv. sx'];

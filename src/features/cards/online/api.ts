@@ -21,6 +21,8 @@ export interface CardRoom {
   host_id: string;
   bot_level: AiLevel;
   seats: number;
+  /** Quante persone possono sedersi (chi ha creato la stanza compreso); null = tutti i posti. */
+  humans?: number | null;
   status: 'lobby' | 'playing' | 'finished';
   players: CardRoomPlayer[];
 }
@@ -51,6 +53,10 @@ export interface CardViewRow {
 }
 
 const EXTRA: Record<string, string> = {
+  // prima di p_goal e p_options: il messaggio del server elenca tutti i parametri
+  p_humans: "Per scegliere quanti amici aspettare serve l'ultima migrazione del database (20261218000001_card_humans.sql)",
+  invalid_humans: 'Numero di amici non valido',
+  room_full: 'La stanza è al completo: non aspetta altri giocatori',
   seat_taken: 'Posto già occupato',
   invalid_seat: 'Posto non valido',
   invalid_seats: "Numero di giocatori non valido per questo gioco (hai eseguito l'ultima migrazione del database?)",
@@ -80,14 +86,23 @@ export function cardErrorMessage(e: unknown): string {
  * `goal`: lunghezza della partita per Briscola, Tresette, Burraco e Blackjack, fiches iniziali per il Poker
  * (serve la migrazione 20261203000001; per il Poker la 20261211000001, per il Burraco la 20261213000001).
  * `poker`: bui iniziali, aumento e ogni quante mani salgono (migrazione 20261211000001).
+ * `humans`: quante persone aspettare, chi crea compreso (migrazione 20261218000001); senza, tutti i posti.
  */
-export const createCardRoom = (game: CardGameId, level: AiLevel, seats?: number, goal?: number, poker?: PokerOptions) =>
+export const createCardRoom = (
+  game: CardGameId,
+  level: AiLevel,
+  seats?: number,
+  goal?: number,
+  poker?: PokerOptions,
+  humans?: number,
+) =>
   rpc<string>('create_card_room', {
     p_game: game,
     p_level: level,
     ...(seats ? { p_seats: seats } : {}),
     ...(goal !== undefined ? { p_goal: goal } : {}),
     ...(poker ? { p_options: poker } : {}),
+    ...(humans ? { p_humans: humans } : {}),
   });
 export const joinCardRoom = (code: string) => rpc<string>('join_card_room', { p_code: code });
 export const leaveCardRoom = (room: string) => rpc<void>('leave_card_room', { p_room: room });

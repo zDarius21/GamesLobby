@@ -192,7 +192,8 @@ describe('arcobaleno: fine smazzata e punti', () => {
 });
 
 describe('arcobaleno: partite intere tra computer', () => {
-  for (const n of [2, 3, 4]) {
+  // fino a 4 sul telefono, online fino a 8
+  for (const n of [2, 3, 4, 5, 8]) {
     it.each(AI_LEVELS)(`in ${n}, livello %s: le 108 carte restano tutte in gioco fino alla fine`, (level) => {
       for (let seed = 1; seed <= 3; seed++) {
         let s = createCardState('arcobaleno', seed * 101 + n, n, level, 150);
@@ -222,6 +223,27 @@ describe('arcobaleno: partite intere tra computer', () => {
       s = applyMove(s, s.turn, { kind: 'arco', action: a });
     }
     expect(s.kind).toBe('arcobaleno');
+  });
+});
+
+describe('arcobaleno: in otto (online)', () => {
+  it('8 giocatori da 7 carte, gli altri numeri di giocatori non validi tornano a 4', () => {
+    const s = createCardState('arcobaleno', 5, 8);
+    if (s.kind !== 'arcobaleno') throw new Error('stato sbagliato');
+    expect(s.numPlayers).toBe(8);
+    expect(s.hands.every((h) => h.length === 7)).toBe(true);
+    expect(s.stock.length).toBe(108 - 56 - 1);
+    const nine = createCardState('arcobaleno', 5, 9);
+    expect(nine.kind === 'arcobaleno' && nine.numPlayers).toBe(4);
+  });
+
+  it('ognuno dei 7 avversari vede solo le sue carte', () => {
+    const s = createCardState('arcobaleno', 6, 8) as ArcobalenoState;
+    for (let seat = 0; seat < 8; seat++) {
+      const v = viewFor(s, seat) as ArcobalenoState;
+      expect(v.hands[0]).toEqual(s.hands[seat]);
+      for (let o = 1; o < 8; o++) expect(v.hands[o].every((c) => c === HIDDEN)).toBe(true);
+    }
   });
 });
 

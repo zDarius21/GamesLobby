@@ -1,18 +1,24 @@
 ﻿<#
 .SYNOPSIS
 Avvia un emulatore Android con le misure di un telefono Samsung Galaxy e ci installa GamesLobby.
+Leggero e veloce: Android puro (senza app di Google), sul telefono solo GamesLobby e le Impostazioni,
+e l'avvio rapido (riparte da dove l'avevi chiuso in pochi secondi).
 
 .DESCRIPTION
 Se sul PC c'è già l'Android SDK (per esempio con Android Studio) lo usa; altrimenti al primo
 avvio scarica quello che manca: platform-tools, l'emulatore e un'immagine di Android 15.
 Poi crea il telefono virtuale "GamesLobby-Samsung" con schermo e densità di un Galaxy (a scelta) e lo avvia
-in una finestra normale di Windows (barra del titolo, riduci a icona e X per spegnerlo), con metà dei
-processori del PC (fino a 6) e la scheda video dedicata.
+in una finestra normale di Windows (barra del titolo, riduci a icona e X per spegnerlo; si ridimensiona
+trascinandone i bordi), alto quanto lo schermo sul bordo sinistro con VS Code a destra, la barra laterale
+con i tasti del telefono a scomparsa (la mostra il pulsante "Tasti", che compare portando il mouse nella barra
+del titolo accanto a quello per ridurre a icona), con metà dei processori del PC (fino a 6) e la scheda
+video dedicata.
 
 Usa lo stesso APK dei telefoni, GamesLobby.apk (scripts\build-android.ps1): la prima volta, mentre il
 telefono si accende, lo compila e lo installa. L'APK contiene il JavaScript, ma se trova Metro
-(npx expo start) prende quello di Metro: lo script lo apre in un'altra finestra dalla cartella del progetto
-e ogni volta che salvi un file l'app si aggiorna da sola (Fast Refresh), senza ricompilare. L'APK si
+(npx expo start) prende quello di Metro: lo script lo avvia nel suo stesso terminale (lancialo dal terminale
+di VS Code), dalla cartella del progetto, e alla fine il terminale resta a Metro; ogni volta che salvi un
+file l'app si aggiorna da sola (hot reload), senza ricompilare. L'APK si
 ricompila da solo solo quando cambia la parte nativa (package.json, package-lock.json, app.json,
 app.config.js, plugins\, google-services.json, icone), oppure con -Ricompila.
 
@@ -36,7 +42,11 @@ Ricompila GamesLobby.apk anche se la parte nativa non è cambiata (aggiorna anch
 
 .PARAMETER SenzaMetro
 Non usa Metro (lo chiude, se è acceso): l'app gira con il JavaScript dentro l'APK, come sul telefono
-(niente ricaricamento a caldo).
+(niente hot reload).
+
+.PARAMETER LasciaFinestre
+Non sposta le finestre: di solito l'emulatore va sul bordo sinistro dello schermo, alto quanto lo schermo,
+e VS Code (se è aperto) nel resto a destra.
 
 .PARAMETER Apk
 APK da installare al posto di GamesLobby.apk (deve contenere il codice per x86_64).
@@ -69,6 +79,7 @@ param(
     [string]$Gioco = 'arcobaleno',
     [switch]$Ricompila,
     [switch]$SenzaMetro,
+    [switch]$LasciaFinestre,
     [string]$Apk,
     [switch]$Azzera,
     [switch]$Elimina,
@@ -91,13 +102,16 @@ $Radice = Split-Path -Parent $PSScriptRoot
 $ApkCompilato = Join-Path $Radice 'GamesLobby.apk'
 # Processori del telefono virtuale: metà di quelli del PC, da 2 a 6
 $CoreEmulatore = [Math]::Max(2, [Math]::Min(6, [int]([Environment]::ProcessorCount / 2)))
-# Metro (il server del JavaScript, per il ricaricamento a caldo)
+# Metro (il server del JavaScript, per l'hot reload)
 $PortaMetro = 8081
+# Metro avviato da questo script, in questo terminale
+$script:ProcessoMetro = $null
 # File che finiscono nella parte nativa dell'app: se uno cambia, l'APK va ricompilato
 $FileNativi = @('package.json', 'package-lock.json', 'app.json', 'app.config.js', 'google-services.json',
     'assets\icon.png', 'assets\adaptive-icon.png', 'assets\splash-icon.png', 'assets\notification-icon.png')
 $RepositoryAndroid = 'https://dl.google.com/android/repository'
-$ImmagineDaScaricare = 'system-images;android-35;google_apis;x86_64'
+# Android "puro", senza app né servizi di Google: più leggero e più veloce ad accendersi
+$ImmagineDaScaricare = 'system-images;android-36;default;x86_64'
 # I Galaxy di oggi hanno Android 14 o successivo
 $ApiMinima = 34
 
@@ -221,7 +235,8 @@ function Find-Immagini([string]$SdkDir) {
             if (-not [double]::TryParse(($p['AndroidVersion.ApiLevel'] -replace '[^0-9.]', ''),
                     [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$api)) { continue }
             if ($api -lt $ApiMinima) { continue }
-            if ($tag.Name -notin @('google_apis', 'google_apis_playstore', 'default')) { continue }
+            # solo Android puro: le immagini con le app di Google sono più pesanti e lente ad accendersi
+            if ($tag.Name -ne 'default') { continue }
             $nomeTag = $p['SystemImage.TagDisplay']
             if (-not $nomeTag) { $nomeTag = $tag.Name }
             $trovate += [pscustomobject]@{
@@ -255,7 +270,10 @@ function Get-Indice([string]$Url) {
 function Find-Pacchetto([string]$Percorso) {
     if ($Percorso -like 'system-images;*') {
         $tag = $Percorso.Split(';')[2]
-        $base = "$RepositoryAndroid/sys-img/$tag"
+        # le immagini "default" (Android puro) stanno nell'elenco "android"
+        $cartella = $tag
+        if ($tag -eq 'default') { $cartella = 'android' }
+        $base = "$RepositoryAndroid/sys-img/$cartella"
         $indice = Get-Indice "$base/sys-img2-3.xml"
     } else {
         $base = $RepositoryAndroid
@@ -327,7 +345,7 @@ function New-Avd($Immagine, [string]$CartellaAvd) {
         "hw.lcd.width=$($Profilo.Larghezza)",
         "hw.lcd.height=$($Profilo.Altezza)",
         "hw.lcd.density=$($Profilo.Densita)",
-        'hw.ramSize=4096',
+        'hw.ramSize=3072',
         'vm.heapSize=512M',
         'hw.keyboard=yes',
         'hw.gpu.enabled=yes',
@@ -375,46 +393,217 @@ function Set-FinestraEmulatore([string]$SdkDir) {
     return $cambiato
 }
 
-# La cornice dell'emulatore ha la barra del titolo ma non i pulsanti: aggiunge quelli di Windows
-# (riduci a icona e X, che spegne l'emulatore come la X della sua barra laterale). Va rifatto a ogni avvio.
-function Add-PulsantiFinestra {
-    if (-not ('FinestraEmulatore' -as [type])) {
+# --- Finestra dell'emulatore ---------------------------------------------------------------------------
+# Funzioni di Windows per spostare le finestre. Lo script lavora in pixel veri ("DPI aware"): così le misure
+# sono quelle dello schermo anche con il ridimensionamento di Windows (125%, 150%...).
+function Initialize-Finestre {
+    if (-not ('Finestre' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
-public static class FinestraEmulatore {
+public static class Finestre {
+    [StructLayout(LayoutKind.Sequential)] public struct Rett { public int Sinistra, Alto, Destra, Basso; }
+    public delegate bool Visita(IntPtr finestra, IntPtr dato);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool EnumWindows(Visita visita, IntPtr dato);
+    [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr finestra, out int processo);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr finestra);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr finestra);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr finestra);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr finestra, int comando);
+    [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr finestra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr finestra, System.Text.StringBuilder testo, int massimo);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr finestra, out Rett r);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr finestra, int indice);
     [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr finestra, int indice, int valore);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr finestra, IntPtr dopo, int x, int y, int l, int a, uint opzioni);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr finestra, int attributo, out Rett r, int dimensione);
+    public static List<IntPtr> DelProcesso(int processo) {
+        var elenco = new List<IntPtr>();
+        EnumWindows((f, d) => { int p; GetWindowThreadProcessId(f, out p); if (p == processo && IsWindowVisible(f)) elenco.Add(f); return true; }, IntPtr.Zero);
+        return elenco;
+    }
+    public static string Titolo(IntPtr finestra) {
+        var testo = new System.Text.StringBuilder(GetWindowTextLength(finestra) + 1);
+        GetWindowText(finestra, testo, testo.Capacity);
+        return testo.ToString();
+    }
+    // Bordi visibili: Windows 10 e 11 aggiungono intorno alle finestre qualche pixel di bordo invisibile
+    public static Rett Visibile(IntPtr finestra) {
+        Rett r;
+        if (DwmGetWindowAttribute(finestra, 9, out r, Marshal.SizeOf(typeof(Rett))) != 0) GetWindowRect(finestra, out r);
+        return r;
+    }
+    public static Rett Esterno(IntPtr finestra) { Rett r; GetWindowRect(finestra, out r); return r; }
 }
 '@
     }
-    $GWL_STYLE = -16
-    $WS_SYSMENU = 0x00080000
-    $WS_MINIMIZEBOX = 0x00020000
-    # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED: ridisegna solo la cornice
-    $SWP_CORNICE = 0x0027
-    for ($i = 0; $i -lt 20; $i++) {
+    [void][Finestre]::SetProcessDPIAware()
+    Add-Type -AssemblyName System.Windows.Forms
+}
+
+# Area dello schermo principale senza la barra delle applicazioni, in pixel veri
+function Get-AreaSchermo {
+    Initialize-Finestre
+    return [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+}
+
+# Ridimensionamento di Windows (1 = 100%, 1,25 = 125%...)
+function Get-FattoreSchermo {
+    $dpi = (Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name AppliedDPI -ErrorAction SilentlyContinue).AppliedDPI
+    if (-not $dpi) { $dpi = 96 }
+    return $dpi / 96
+}
+
+# Zoom e posizione all'avvio (emulator-user.ini, che l'emulatore legge quando parte): il telefono alto quanto
+# lo schermo (senza la barra delle applicazioni), attaccato al bordo sinistro. Lo zoom automatico dell'emulatore
+# non conta la barra del titolo né il ridimensionamento di Windows, e il fondo del telefono finiva sotto la
+# barra delle applicazioni. Qui zoom e posizione sono in punti (pixel diviso il ridimensionamento di Windows),
+# come li vuole l'emulatore; a emulatore acceso Set-FinestraEmulatoreDisposta sistema gli ultimi pixel.
+function Set-PosizioneFinestra([int]$LarghezzaTelefono, [int]$AltezzaTelefono) {
+    $area = Get-AreaSchermo
+    $fattore = Get-FattoreSchermo
+    $barraTitolo = 30
+    $scala = ($area.Height / $fattore - $barraTitolo) / $AltezzaTelefono
+    $x = [int]($area.X / $fattore)
+    $y = [int]($area.Y / $fattore)
+    $valori = [ordered]@{
+        'window.x'     = "$x"
+        'window.y'     = "$y"
+        'window.scale' = $scala.ToString('0.000000', [Globalization.CultureInfo]::InvariantCulture)
+    }
+    $file = Join-Path $DirAvd 'emulator-user.ini'
+    $righe = @()
+    if (Test-Path $file) { $righe = @(Get-Content -LiteralPath $file | Where-Object { ($_ -split '=')[0].Trim() -notin $valori.Keys }) }
+    $righe = @($valori.Keys | ForEach-Object { "$_ = $($valori[$_])" }) + $righe
+    [IO.File]::WriteAllText($file, (($righe -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
+}
+
+# Finestra principale dell'emulatore (aspetta che compaia, fino a 15 secondi)
+function Get-FinestraEmulatore {
+    Initialize-Finestre
+    for ($i = 0; $i -lt 30; $i++) {
         foreach ($p in @(Get-ProcessiEmulatore | Where-Object { $_.Name -like 'qemu-system-*' })) {
             $finestra = (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowHandle
-            if (-not $finestra -or $finestra -eq [IntPtr]::Zero) { continue }
-            $stile = [FinestraEmulatore]::GetWindowLong($finestra, $GWL_STYLE)
-            if (($stile -band $WS_SYSMENU) -eq 0) {
-                [void][FinestraEmulatore]::SetWindowLong($finestra, $GWL_STYLE, ($stile -bor $WS_SYSMENU -bor $WS_MINIMIZEBOX))
-                [void][FinestraEmulatore]::SetWindowPos($finestra, [IntPtr]::Zero, 0, 0, 0, 0, $SWP_CORNICE)
-            }
-            return
+            if ($finestra -and $finestra -ne [IntPtr]::Zero) { return $finestra }
         }
         Start-Sleep -Milliseconds 500
     }
+    return [IntPtr]::Zero
+}
+
+# Finestra di VS Code da mettere a destra: quella con questo progetto aperto, altrimenti la prima
+function Get-FinestraVSCode {
+    $progetto = Split-Path -Leaf $Radice
+    $finestre = @(foreach ($p in @(Get-Process Code -ErrorAction SilentlyContinue)) {
+        foreach ($f in [Finestre]::DelProcesso($p.Id)) {
+            $titolo = [Finestre]::Titolo($f)
+            if ($titolo -like '*Visual Studio Code*') { [pscustomobject]@{ Finestra = $f; Titolo = $titolo } }
+        }
+    })
+    $scelta = $finestre | Where-Object { $_.Titolo -like "*$progetto*" } | Select-Object -First 1
+    if (-not $scelta) { $scelta = $finestre | Select-Object -First 1 }
+    if ($scelta) { return $scelta.Finestra }
+    return [IntPtr]::Zero
+}
+
+# Sposta e ridimensiona una finestra perché il suo bordo visibile occupi il rettangolo indicato (pixel veri)
+function Move-Finestra([IntPtr]$Finestra, [int]$Sinistra, [int]$Alto, [int]$Destra, [int]$Basso) {
+    $SWP_NOZORDER_NOACTIVATE = 0x0014
+    if ([Finestre]::IsZoomed($Finestra) -or [Finestre]::IsIconic($Finestra)) { [void][Finestre]::ShowWindow($Finestra, 9) }
+    $esterno = [Finestre]::Esterno($Finestra)
+    $visibile = [Finestre]::Visibile($Finestra)
+    $x = $Sinistra - ($visibile.Sinistra - $esterno.Sinistra)
+    $y = $Alto - ($visibile.Alto - $esterno.Alto)
+    $larghezza = ($Destra - $Sinistra) + ($visibile.Sinistra - $esterno.Sinistra) + ($esterno.Destra - $visibile.Destra)
+    $altezza = ($Basso - $Alto) + ($visibile.Alto - $esterno.Alto) + ($esterno.Basso - $visibile.Basso)
+    [void][Finestre]::SetWindowPos($Finestra, [IntPtr]::Zero, $x, $y, $larghezza, $altezza, $SWP_NOZORDER_NOACTIVATE)
+}
+
+# Sistema la finestra dell'emulatore, a ogni avvio dello script:
+# - aggiunge i pulsanti di Windows (riduci a icona e X, che spegne l'emulatore): la cornice dell'emulatore ha
+#   la barra del titolo ma non i pulsanti;
+# - fa partire barra-laterale.ps1, che tiene nascosta la barra laterale dell'emulatore (i tasti del telefono)
+#   e la mostra con il pulsante "Tasti" nella barra del titolo;
+# - se $Disponi: l'emulatore alto quanto lo schermo, attaccato al bordo sinistro, e VS Code in tutto il resto
+#   a destra. La finestra si ridimensiona trascinandone i bordi (l'emulatore tiene le proporzioni del telefono).
+function Set-FinestraEmulatoreDisposta([bool]$Disponi) {
+    $finestra = Get-FinestraEmulatore
+    if ($finestra -eq [IntPtr]::Zero) { return }
+    $GWL_STYLE = -16
+    $WS_SYSMENU = 0x00080000
+    $WS_MINIMIZEBOX = 0x00020000
+    $stile = [Finestre]::GetWindowLong($finestra, $GWL_STYLE)
+    if (($stile -band $WS_SYSMENU) -eq 0) {
+        [void][Finestre]::SetWindowLong($finestra, $GWL_STYLE, ($stile -bor $WS_SYSMENU -bor $WS_MINIMIZEBOX))
+        # NOSIZE, NOMOVE, NOZORDER, NOACTIVATE e FRAMECHANGED: ridisegna solo la cornice, con i pulsanti
+        [void][Finestre]::SetWindowPos($finestra, [IntPtr]::Zero, 0, 0, 0, 0, 0x0037)
+    }
+    # Un solo aiutante per emulatore: se c'è già, barra-laterale.ps1 esce da solo
+    $aiutante = Join-Path $PSScriptRoot 'barra-laterale.ps1'
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$aiutante`"", '-Porta', "$Porta")
+    if (-not $Disponi) { return }
+
+    $area = Get-AreaSchermo
+    if ([Finestre]::IsIconic($finestra)) { [void][Finestre]::ShowWindow($finestra, 9) }
+    # Altezza esatta dello schermo: l'emulatore adatta da solo la larghezza alle proporzioni del telefono
+    $visibile = [Finestre]::Visibile($finestra)
+    if ([Math]::Abs(($visibile.Basso - $visibile.Alto) - $area.Height) -gt 2) {
+        $esterno = [Finestre]::Esterno($finestra)
+        $altezza = ($esterno.Basso - $esterno.Alto) + ($area.Height - ($visibile.Basso - $visibile.Alto))
+        $larghezza = [int](($esterno.Destra - $esterno.Sinistra) * $area.Height / ($visibile.Basso - $visibile.Alto))
+        [void][Finestre]::SetWindowPos($finestra, [IntPtr]::Zero, $esterno.Sinistra, $esterno.Alto, $larghezza, $altezza, 0x0014)
+        # aspetta che l'emulatore abbia sistemato le proporzioni
+        $prima = ''
+        for ($i = 0; $i -lt 10; $i++) {
+            Start-Sleep -Milliseconds 200
+            $r = [Finestre]::Esterno($finestra)
+            $ora = "$($r.Sinistra),$($r.Alto),$($r.Destra),$($r.Basso)"
+            if ($ora -eq $prima) { break }
+            $prima = $ora
+        }
+    }
+    # In alto a sinistra (NOSIZE, NOZORDER, NOACTIVATE)
+    $visibile = [Finestre]::Visibile($finestra)
+    $esterno = [Finestre]::Esterno($finestra)
+    $x = $esterno.Sinistra + ($area.X - $visibile.Sinistra)
+    $y = $esterno.Alto + ($area.Y - $visibile.Alto)
+    [void][Finestre]::SetWindowPos($finestra, [IntPtr]::Zero, $x, $y, 0, 0, 0x0015)
+
+    $vscode = Get-FinestraVSCode
+    if ($vscode -ne [IntPtr]::Zero) {
+        $limite = [Finestre]::Visibile($finestra).Destra
+        if ($area.Right - $limite -gt 400) { Move-Finestra $vscode $limite $area.Y $area.Right $area.Bottom }
+    }
+}
+
+# Toglie le app che non servono (una volta sola, e di nuovo dopo -Azzera o con un'immagine nuova): restano solo
+# l'app e le Impostazioni. Si tolgono per l'utente del telefono (pm uninstall --user 0): non si
+# cancellano dall'immagine di Android e con -Azzera tornano.
+function Remove-AppSuperflue {
+    $segno = Join-Path $DirAvd 'app-superflue-tolte.txt'
+    if (Test-Path $segno) { return }
+    $tenere = @($Pacchetto, 'com.android.settings')
+    $righe = (Invoke-Adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER) -split "`n"
+    $pacchetti = @($righe | ForEach-Object { ($_.Trim() -split '/')[0] } | Where-Object { $_ -match '^[a-zA-Z][\w.]+$' } | Sort-Object -Unique)
+    $tolte = 0
+    foreach ($p in $pacchetti) {
+        if ($p -in $tenere) { continue }
+        if ((Invoke-Adb shell pm uninstall -k --user 0 $p) -match 'Success') { $tolte++ }
+    }
+    Write-Nota "Tolte $tolte app che non servono."
+    [IO.File]::WriteAllText($segno, (Get-Date).ToString('o'))
 }
 
 # Avvia l'emulatore staccato da questa finestra: chiudendola, l'emulatore resta acceso.
 # Al primo avvio (o dopo -Azzera) imposta anche l'italiano come lingua del telefono virtuale.
 function Start-Emulatore([bool]$Pulito, [bool]$Italiano, [string]$Registro) {
-    # Avvio normale ogni volta: il ripristino rapido (snapshot) a volte si blocca e occupa
-    # qualche GB; i dati del telefono virtuale restano comunque da un avvio all'altro
-    $argomenti = "-avd $NomeAvd -port $Porta -no-boot-anim -no-snapshot"
+    # Avvio rapido: chiudendo l'emulatore si salva lo stato del telefono e la volta dopo riparte da lì in
+    # pochi secondi (invece di riaccendersi da zero). Dopo -Azzera o con una configurazione nuova si accende
+    # da zero, da solo.
+    $argomenti = "-avd $NomeAvd -port $Porta -no-boot-anim"
     if ($Pulito) { $argomenti += ' -wipe-data' }
     if ($Italiano) { $argomenti += ' -change-locale it-IT' }
     # cmd scrive il registro; Start-Process (ShellExecute) non passa all'emulatore gli handle di
@@ -534,21 +723,29 @@ function Test-Metro {
     }
 }
 
-# Apre Metro in un'altra finestra, dalla cartella del progetto: lì si vedono i messaggi dell'app
-# e si può premere r per ricaricare. Chiudendo quella finestra l'app smette di aggiornarsi.
+# Avvia Metro in questo stesso terminale (quello di VS Code), dalla cartella del progetto, senza aprire
+# finestre: i suoi messaggi compaiono qui e, finito lo script, il terminale resta a Metro (r ricarica l'app).
 function Start-Metro {
+    # Le versioni vecchie dello script lo aprivano in una finestra a parte: la chiudo e lo riavvio qui
+    $vecchie = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
+        Where-Object { $_.CommandLine -match 'GamesLobby - Metro' })
+    if ($vecchie.Count -gt 0) {
+        Stop-Metro
+        foreach ($v in $vecchie) { Stop-Process -Id $v.ProcessId -Force -ErrorAction SilentlyContinue }
+        Write-Nota 'Ho chiuso la finestra a parte di Metro: ora parte in questo terminale.'
+    }
     if (Test-Metro) {
-        Write-Nota "Metro è già acceso sulla porta $PortaMetro."
+        Write-Nota "Metro è già acceso sulla porta $PortaMetro (in un altro terminale): uso quello."
         return
     }
     $occupata = Get-NetTCPConnection -LocalPort $PortaMetro -State Listen -ErrorAction SilentlyContinue
     if ($occupata) { Stop-Script "la porta $PortaMetro è occupata da un altro programma: chiudilo e rilancia lo script." }
-    $comando = "Set-Location -LiteralPath '$Radice'; `$Host.UI.RawUI.WindowTitle = 'GamesLobby - Metro (non chiudere)'; npx expo start --port $PortaMetro"
-    Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $comando) -WorkingDirectory $Radice
-    Write-Nota 'Metro si apre in un''altra finestra: lasciala aperta mentre lavori.'
+    $script:ProcessoMetro = Start-Process -FilePath 'cmd.exe' -ArgumentList @('/d', '/c', "npx expo start --port $PortaMetro") `
+        -WorkingDirectory $Radice -NoNewWindow -PassThru
+    Write-Nota 'Metro parte in questo terminale: finché lo script non ha finito, i suoi messaggi si mescolano a questi.'
 }
 
-# Chiude Metro (il programma node in ascolto sulla porta); la sua finestra resta aperta, ferma
+# Chiude Metro (il programma node in ascolto sulla porta)
 function Stop-Metro {
     $connessioni = Get-NetTCPConnection -LocalPort $PortaMetro -State Listen -ErrorAction SilentlyContinue
     foreach ($id in @($connessioni | ForEach-Object OwningProcess | Sort-Object -Unique)) {
@@ -557,7 +754,7 @@ function Stop-Metro {
     }
     $inizio = Get-Date
     while ((Test-Metro) -and ((Get-Date) - $inizio).TotalSeconds -lt 15) { Start-Sleep -Milliseconds 500 }
-    if (Test-Metro) { Stop-Script "non riesco a chiudere Metro: chiudi la sua finestra e rilancia lo script." }
+    if (Test-Metro) { Stop-Script "non riesco a chiudere Metro: chiudi il terminale dove gira e rilancia lo script." }
 }
 
 function Wait-Metro {
@@ -566,7 +763,7 @@ function Wait-Metro {
         if (Test-Metro) { return }
         Start-Sleep -Seconds 2
     }
-    Stop-Script "Metro non si è acceso in 2 minuti: guarda i messaggi nella sua finestra."
+    Stop-Script "Metro non si è acceso in 2 minuti: guarda i suoi messaggi qui sopra."
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -660,14 +857,20 @@ Write-Nota (($accel -split "`n" | Where-Object { $_ -match 'usable|utilizzabile|
 
 Write-Passo "Telefono virtuale $NomeAvd ($($Profilo.Nome))"
 $ricrea = -not (Test-Path $IniAvd) -or -not (Test-Path (Join-Path $DirAvd 'config.ini'))
+# Con un'immagine di Android diversa i dati del telefono non vanno più bene: si riparte da un telefono pulito
+$cambiaImmagine = $false
 if (-not $ricrea) {
     $config = Read-Proprieta (Join-Path $DirAvd 'config.ini')
+    $cambiaImmagine = $config['image.sysdir.1'] -ne $immagine.Percorso
     # si rifà la configurazione se manca l'immagine, se hai scelto un altro Galaxy o se è di una versione
     # precedente di questo script (processori, scheda video); i dati del telefono restano
     $ricrea = -not (Test-Path (Join-Path $SdkDir $config['image.sysdir.1'])) -or
         $config['avd.ini.displayname'] -ne $Profilo.Nome -or
-        $config['hw.cpu.ncore'] -ne "$CoreEmulatore" -or $config['hw.gpu.mode'] -ne 'host'
+        $config['hw.cpu.ncore'] -ne "$CoreEmulatore" -or $config['hw.gpu.mode'] -ne 'host' -or
+        $config['hw.ramSize'] -ne '3072' -or $cambiaImmagine
 }
+$pulito = $Azzera.IsPresent -or $cambiaImmagine
+if ($pulito) { Remove-Item -LiteralPath (Join-Path $DirAvd 'app-superflue-tolte.txt') -ErrorAction SilentlyContinue }
 if ($ricrea) {
     if (Get-ProcessiEmulatore) {
         Write-Nota 'Spengo l''emulatore per cambiargli la configurazione...'
@@ -679,7 +882,7 @@ if ($ricrea) {
     Write-Nota 'Già pronto.'
 }
 
-if ($Azzera -and (Get-ProcessiEmulatore)) {
+if ($pulito -and (Get-ProcessiEmulatore)) {
     Write-Nota 'Spengo l''emulatore per azzerarlo...'
     Stop-Emulatore
 }
@@ -710,8 +913,9 @@ if (Wait-StatoStabile) {
     $env:ANDROID_SDK_ROOT = $SdkDir
     $env:ANDROID_AVD_HOME = $CartellaAvd
     # L'italiano si può impostare solo sulle immagini senza Google Play (servono i permessi di root)
-    $italiano = ($ricrea -or $Azzera.IsPresent) -and -not $immagine.PlayStore
-    Start-Emulatore $Azzera.IsPresent $italiano $Registro
+    $italiano = ($ricrea -or $pulito) -and -not $immagine.PlayStore
+    if (-not $LasciaFinestre) { Set-PosizioneFinestra $Profilo.Larghezza $Profilo.Altezza }
+    Start-Emulatore $pulito $italiano $Registro
     Write-Nota 'Si accende mentre preparo l''app (la prima volta ci vogliono un paio di minuti).'
     $daAspettare = $true
 }
@@ -719,7 +923,7 @@ if (Wait-StatoStabile) {
 Write-Passo 'Preparo GamesLobby'
 $percorsoApk = Get-Apk
 if (-not $SenzaMetro) {
-    Write-Passo 'Metro (il JavaScript dell''app, con il ricaricamento a caldo)'
+    Write-Passo 'Metro (il JavaScript dell''app, con l''hot reload)'
     Start-Metro
 }
 
@@ -727,8 +931,11 @@ if ($daAspettare) {
     Write-Passo 'Aspetto che il telefono virtuale sia pronto'
     Wait-Avvio $italiano $Registro
 }
-Invoke-Adb shell input keyevent 82 | Out-Null
-Add-PulsantiFinestra
+# Sblocca lo schermo. Non con il tasto MENU (keyevent 82): con l'app aperta farebbe comparire il menu di
+# sviluppo di React Native, da cui si apre DevTools.
+Invoke-Adb shell wm dismiss-keyguard | Out-Null
+Set-FinestraEmulatoreDisposta (-not $LasciaFinestre)
+Remove-AppSuperflue
 
 Write-Passo 'Installo GamesLobby'
 # Si reinstalla solo se l'APK è cambiato dall'ultima volta (o se l'app non c'è, per esempio dopo -Azzera)
@@ -783,13 +990,19 @@ if ($Gioco -and $Gioco -ne 'lobby') {
 }
 if (-not $SenzaMetro) {
     Write-Host ''
-    Write-Host 'Ricaricamento a caldo: modifica e salva un file del progetto, l''app si aggiorna da sola.' -ForegroundColor Green
+    Write-Host 'Hot reload: modifica e salva un file del progetto, l''app si aggiorna da sola.' -ForegroundColor Green
     Write-Host '  La prima apertura impiega un po'' (Metro prepara il JavaScript), poi è immediata.'
-    Write-Host '  Nella finestra di Metro: r ricarica tutta l''app, j apre gli strumenti di debug.'
+    Write-Host '  In questo terminale (Metro): r ricarica tutta l''app.'
     Write-Host '  Nell''emulatore: Ctrl+M apre il menu di sviluppo.'
     Write-Host '  Se aggiungi pacchetti o cambi app.json, rilancia lo script: ricompila da solo l''APK.'
 }
 Write-Host ''
-Write-Host 'Puoi chiudere questa finestra: l''emulatore resta acceso. Per spegnerlo premi la X della sua finestra.'
-Write-Host 'Altre opzioni: -Telefono S25|A56|S25Ultra|ZFlip, -Gioco <id>|lobby, -Ricompila, -SenzaMetro,'
+Write-Host 'Per spegnere l''emulatore premi la X della sua finestra.'
+Write-Host 'Altre opzioni: -Telefono S25|A56|S25Ultra|ZFlip, -Gioco <id>|lobby, -Ricompila, -SenzaMetro, -LasciaFinestre,'
 Write-Host '               -Azzera (telefono pulito), -Elimina (toglie il telefono virtuale), -Verifica.'
+if ($script:ProcessoMetro) {
+    # Il terminale resta a Metro: chiudendolo (o con Ctrl+C) Metro si ferma, l'emulatore resta acceso
+    Write-Host ''
+    Write-Host 'Metro gira in questo terminale: lascialo aperto mentre lavori. Ctrl+C lo ferma.' -ForegroundColor Green
+    $script:ProcessoMetro.WaitForExit()
+}

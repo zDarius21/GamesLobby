@@ -4,6 +4,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { playUser } from '@/lib/playTime';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { chord, createMinesState, Difficulty, isOver, MinesState, reveal, toggleFlag } from './engine';
 
@@ -36,6 +37,8 @@ export interface MinesHistoryEntry {
   won: boolean;
   ms: number;
   endedAt: number;
+  /** Chi l'ha giocata: id dell'utente collegato, null = ospite (assente nelle partite più vecchie). */
+  uid?: string | null;
 }
 
 export const emptyMinesStats = (): MinesStats => ({ played: 0, won: 0, bestMs: null, currentStreak: 0, bestStreak: 0 });
@@ -89,7 +92,7 @@ export const useMinesStore = create<MinesStore>()(
             };
             return {
               stats: { ...st.stats, [session.difficulty]: stats },
-              history: [{ difficulty: session.difficulty, won, ms, endedAt: now }, ...st.history].slice(0, 100),
+              history: [{ difficulty: session.difficulty, won, ms, endedAt: now, uid: playUser() }, ...st.history].slice(0, 100),
             };
           });
         }

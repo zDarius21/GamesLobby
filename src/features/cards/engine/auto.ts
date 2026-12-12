@@ -141,9 +141,14 @@ export const PLAYERS: Record<CardGameId, number> = {
 /** Giochi che si possono fare online: tutti (il Blackjack online è un tavolo da 2 a 4 posti contro il banco). */
 export const hasOnline = (_game: CardGameId) => true;
 
-/** Posti possibili nelle stanze online (il Blackjack da soli è a un posto, online da 2 a 4). */
+/**
+ * Posti possibili nelle stanze online, il primo è quello proposto (il Blackjack da soli è a un posto, online da 2 a
+ * 4; l'Arcobaleno online arriva a 8 giocatori).
+ */
 export function onlinePlayerOptions(game: CardGameId): number[] {
-  return game === 'blackjack' ? [2, 3, 4] : playerOptions(game);
+  if (game === 'blackjack') return [2, 3, 4];
+  if (game === 'arcobaleno') return [4, 2, 3, 5, 6, 7, 8];
+  return playerOptions(game);
 }
 
 /** Lunghezze di partita a scelta nelle stanze online (Blackjack: fiches da raggiungere partendo da 1000). */

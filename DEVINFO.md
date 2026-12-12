@@ -97,7 +97,11 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    private e di gruppo cifrate end-to-end (serve l'app 10.4); `20261213000001_burraco_online.sql` le stanze di
    Burraco (con la nuova `card-game`); `20261214000001_pixel_online.sql` l'online di Pixel Lettere (va eseguita dopo
    quella delle chat); `20261215000001_country_online.sql` l'online di Indovina la nazione (dopo quella di Pixel
-   Lettere); `20261217000001_arcobaleno_online.sql` le stanze dell'Arcobaleno (con la nuova `card-game`).
+   Lettere); `20261217000001_arcobaleno_online.sql` le stanze dell'Arcobaleno (con la nuova `card-game`);
+   `20261218000001_card_humans.sql` la scelta di quanti amici aspettare nelle stanze di carte (gli altri posti al
+   computer); `20261218000002_arcobaleno_otto.sql` le stanze dell'Arcobaleno fino a 8 giocatori (con la nuova
+   `card-game`); `20261219000001_play_stats.sql` le statistiche dell'account (Profilo → Statistiche: partite,
+   vittorie, ore di gioco, risultati per gioco e contro gli amici).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -218,7 +222,7 @@ scripts/                     Build Android su Windows, impacchettamento delle Ed
                              del campo minato (build-minesweeper-tiles), download
                              Piacentine, icone e banca dei Sudoku
 emulatore/                   Emulatore Android con le misure di un Samsung Galaxy: lo stesso GamesLobby.apk dei telefoni,
-                             Metro col ricaricamento a caldo (avvia-emulatore.bat, istruzioni nel README)
+                             Metro col hot reload (avvia-emulatore.bat, istruzioni nel README)
 IOS.md                       Come compilare e installare l'app su iPhone
 ```
 
@@ -282,7 +286,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build-android.ps1 -JavaHome "C:
   `x86_64` (emulatore del PC; per compilarne uno solo: `-Architectures arm64-v8a`). È compilato come
   `debugOptimized` (`plugins/withApkUnico.js`): codice nativo ottimizzato e JavaScript di produzione dentro l'APK,
   quindi sul telefono funziona da solo come una release; se però trova Metro su `localhost:8081` (emulatore, o
-  telefono via USB con `adb reverse tcp:8081 tcp:8081`) prende il JavaScript da lì, con il ricaricamento a caldo.
+  telefono via USB con `adb reverse tcp:8081 tcp:8081`) prende il JavaScript da lì, con il hot reload.
   Per tenerlo piccolo usa R8 come la release e comprime le librerie native. Essendo un APK "di debug", scuotendo il
   telefono si apre il menu di sviluppo.
 - **Java** viene cercato da solo: prima quello di Android Studio (`jbr`), poi `JAVA_HOME`, poi i JDK in

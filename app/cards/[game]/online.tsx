@@ -37,6 +37,13 @@ function Online({ game }: { game: CardGameId }) {
   const [level, setLevel] = useState<AiLevel>('medium');
   const options = onlinePlayerOptions(game);
   const [seats, setSeats] = useState(options[0]);
+  // quanti amici aspettare: gli altri posti li occupa subito il computer (con 2 posti c'è solo un amico)
+  const [friends, setFriends] = useState(options[0] - 1);
+  const tableSeats = options.length > 1 ? seats : options[0];
+  const maxFriends = Math.max(1, tableSeats - 1);
+  const friendCount = Math.min(friends, maxFriends);
+  // tante scelte di posti (Arcobaleno, fino a 8): solo i numeri, in ordine
+  const many = options.length > 4;
   const goals = onlineGoalOptions(game);
   const [goal, setGoal] = useState(defaultGoal(goals, game));
   const [code, setCode] = useState('');
@@ -112,6 +119,8 @@ function Online({ game }: { game: CardGameId }) {
           options.length > 1 ? seats : undefined,
           goals.length > 0 ? goal : undefined,
           game === 'texas' && goal ? pokerOptionsFor(goal) : undefined,
+          // tutti i posti per persone: nessun limite (va bene anche senza l'ultima migrazione)
+          friendCount < maxFriends ? friendCount + 1 : undefined,
         ),
       );
     } catch (e) {
@@ -145,7 +154,8 @@ function Online({ game }: { game: CardGameId }) {
       <View className="pb-4 pt-8">
         <AppText variant="title">Online</AppText>
         <AppText variant="muted">
-          {info.name} con gli amici · {options.join(' o ')} posti
+          {info.name} con gli amici ·{' '}
+          {options.length > 2 ? `da ${Math.min(...options)} a ${Math.max(...options)}` : options.join(' o ')} posti
         </AppText>
       </View>
 
@@ -219,13 +229,14 @@ function Online({ game }: { game: CardGameId }) {
         {options.length > 1 && (
           <>
             <AppText variant="caption" className="text-sm">
-              Giocatori
+              {many ? `Giocatori · in ${seats}, tu compreso` : 'Giocatori'}
             </AppText>
             <SegmentedControl
-              options={options.map((n) => ({
+              options={(many ? [...options].sort((a, b) => a - b) : options).map((n) => ({
                 value: String(n),
-                label:
-                  game === 'blackjack'
+                label: many
+                  ? String(n)
+                  : game === 'blackjack'
                     ? `${n} posti`
                     : n === 2
                       ? 'In 2'
@@ -236,7 +247,26 @@ function Online({ game }: { game: CardGameId }) {
                           : 'In 4 a coppie',
               }))}
               value={String(seats)}
-              onChange={(v) => setSeats(Number(v))}
+              onChange={(v) => {
+                setSeats(Number(v));
+                setFriends(Number(v) - 1);
+              }}
+            />
+          </>
+        )}
+        {maxFriends > 1 && (
+          <>
+            <AppText variant="caption" className="text-sm">
+              Contro quanti amici{maxFriends > 3 ? ` (${friendCount})` : ''} · {tableSeats - 1 - friendCount === 0 ? 'nessun posto al computer' : `${tableSeats - 1 - friendCount} ${tableSeats - 1 - friendCount === 1 ? 'posto' : 'posti'} al computer`}
+            </AppText>
+            <SegmentedControl
+              options={Array.from({ length: maxFriends }, (_, i) => i + 1).map((k) => ({
+                value: String(k),
+                // con tanti posti bastano i numeri
+                label: maxFriends > 3 ? String(k) : k === 1 ? '1 amico' : `${k} amici`,
+              }))}
+              value={String(friendCount)}
+              onChange={(v) => setFriends(Number(v))}
             />
           </>
         )}

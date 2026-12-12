@@ -30,7 +30,7 @@ Gioca contro il computer, da solo o online con gli amici.
   - [I giochi](#i-giochi)
   - [Cosa c'è dentro](#cosa-cè-dentro)
   - [Compilare l'app da zero](#compilare-lapp-da-zero)
-  - [Provare l'app sull'emulatore (Samsung Galaxy)](#provare-lapp-sullemulatore-samsung-galaxy)
+  - [Emulatore e hot reload](#emulatore-e-hot-reload)
   - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
@@ -114,66 +114,24 @@ funziona come l'app normale; se trova Metro acceso (`npx expo start`), prende da
 Altre opzioni (installazione via USB, build da zero, scelta di Java) in [DEVINFO.md](DEVINFO.md#compilare-lapk).
 Per iPhone vedi [IOS.md](IOS.md).
 
-## Provare l'app sull'emulatore (Samsung Galaxy)
+## Emulatore e hot reload
 
-Per provare l'app sul PC, senza telefono, c'è un emulatore Android già configurato con le misure di un
-**Samsung Galaxy**. Basta un **doppio clic su `emulatore\avvia-emulatore.bat`**, oppure da PowerShell nella cartella
-del progetto:
+### Avviare l'emulatore
 
-```powershell
-powershell -ExecutionPolicy Bypass -File emulatore\avvia-emulatore.ps1
-```
+1. In VS Code apri un terminale: **Terminale > Nuovo terminale**.
+2. Lancia:
 
-Prima volta: servono i passaggi di [Compilare l'app da zero](#compilare-lapp-da-zero) (`npm install` e
-`npm run fetch:piacentine`) e Java (vedi sopra). Lo script fa tutto da solo:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File emulatore\avvia-emulatore.ps1
+   ```
 
-1. usa l'Android SDK di Android Studio se c'è; altrimenti, dopo averti chiesto conferma, scarica quello che manca
-   (strumenti, emulatore e un'immagine di Android, circa 2 GB, solo la prima volta);
-2. crea il telefono virtuale **GamesLobby-Samsung** con schermo e densità di un Galaxy e lo accende;
-3. **solo la prima volta**, mentre il telefono si accende, compila `GamesLobby.apk` (lo stesso dei telefoni) con
-   `scripts\build-android.ps1` e lo installa. Ci vuole un po', ma poi non serve più. Se `GamesLobby.apk` c'è già lo
-   usa così com'è: puoi anche installarlo trascinandolo sulla finestra dell'emulatore;
-4. apre **Metro** (`npx expo start`) in un'altra finestra, dalla cartella del progetto: è lui che manda all'app il
-   codice aggiornato. Lasciala aperta mentre lavori;
-5. apre l'app direttamente sul menu di **Arcobaleno**.
+3. Aspetta il messaggio "Fatto!": l'emulatore è acceso con GamesLobby aperta.
 
-### Ricaricamento a caldo
+### Hot reload
 
-Con Metro acceso, **ogni volta che salvi un file del progetto l'app nell'emulatore si aggiorna da sola** (Fast
-Refresh), di solito in un secondo e senza perdere la partita in corso: non serve ricompilare né reinstallare niente.
-
-- Nella finestra di Metro: `r` ricarica tutta l'app, `j` apre gli strumenti di debug.
-- Nell'emulatore: `Ctrl+M` apre il menu di sviluppo.
-- Il giorno dopo basta rilanciare lo script: riaccende emulatore e Metro e non ricompila niente.
-- L'APK va ricompilato solo se cambia la **parte nativa**: pacchetti (`package.json`, `package-lock.json`),
-  `app.json`, `app.config.js`, `plugins\`, `google-services.json` o le icone. Lo script se ne accorge e lo ricompila da
-  solo; per forzarlo c'è `-Ricompila`.
-
-Chiusa la finestra dello script l'emulatore resta acceso. L'emulatore è una **finestra normale di Windows**: si
-sposta dalla barra del titolo, si riduce a icona e si spegne con la **X** in alto a destra (in un paio di secondi).
-
-**Fluidità**: lo script dà al telefono virtuale metà dei processori del PC (fino a 6) e la scheda video dedicata
-(sui portatili con due schede imposta "prestazioni elevate" nelle impostazioni grafiche di Windows), e gira a 60
-fotogrammi al secondo. Rallenta molto mentre si compila l'APK, che occupa tutti i processori; con Metro l'app è un
-po' meno fluida che sul telefono (il codice di sviluppo è più pesante): per giudicare la fluidità vera usa
-`-SenzaMetro`.
-
-| Opzione | Cosa fa |
-| --- | --- |
-| `-Telefono S25` | Galaxy da imitare: `S25` (predefinito, 6,2"), `A56` (6,7"), `S25Ultra` (6,9" QHD+), `ZFlip` (6,7" aperto) |
-| `-Gioco briscola` | gioco di carte da aprire all'avvio (l'id del gioco); `-Gioco lobby` apre la lobby |
-| `-Ricompila` | ricompila `GamesLobby.apk` anche se la parte nativa non è cambiata (aggiorna anche il codice dentro l'APK) |
-| `-SenzaMetro` | chiude Metro, se è acceso: l'app usa il codice dentro l'APK, come sul telefono (quello dell'ultima compilazione), senza aggiornarsi a caldo |
-| `-Apk file.apk` | installa un altro APK (deve contenere il codice per x86_64) |
-| `-Azzera` | riparte da un telefono pulito (cancella app e dati) |
-| `-Verifica` | mostra cosa c'è e cosa manca (e se l'APK va ricompilato), senza scaricare né avviare niente |
-| `-Elimina` | toglie il telefono virtuale (l'Android SDK resta) |
-
-Esempio: `emulatore\avvia-emulatore.bat -Telefono A56 -Gioco scopa`.
-
-L'emulatore usa Android di Google, non l'interfaccia One UI di Samsung: dimensioni, proporzioni e densità dello
-schermo sono quelle del Galaxy scelto, quindi l'impaginazione dei giochi è quella che si vede sul telefono vero.
-Serve la virtualizzazione attiva (Intel VT-x o AMD-V): se manca, lo script spiega come attivarla.
+1. Lascia aperto quel terminale: alla fine dello script lì gira **Metro**.
+2. Modifica e salva un file del progetto: l'app nell'emulatore si aggiorna da sola.
+3. Per ricaricare tutta l'app, premi `r` in quel terminale.
 
 ## Crediti e licenze
 

@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create, StoreApi, UseBoundStore } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { randomSeed } from '@/features/game/engine/rng';
+import { playUser } from '@/lib/playTime';
 import { dealFreecell, FreecellMode, FreecellState, isWon as freecellWon } from './freecell';
 import { dealItalian, isWon as italianWon, ItalianMode, ItalianState } from './italian';
 import { dealPyramid, isWon as pyramidWon, PyramidMode, PyramidState } from './pyramid';
@@ -48,6 +49,8 @@ export interface SolitaireHistoryEntry<M extends string> {
   ms: number;
   moves: number;
   endedAt: number;
+  /** Chi l'ha giocata: id dell'utente collegato, null = ospite (assente nelle partite più vecchie). */
+  uid?: string | null;
 }
 
 export const emptySolitaireStats = (): SolitaireStats => ({ played: 0, won: 0, bestMs: null, bestMoves: null, currentStreak: 0, bestStreak: 0 });
@@ -115,7 +118,7 @@ function createSolitaireStore<S, M extends string>(name: string, deal: (mode: M,
             };
             return {
               stats: { ...st.stats, [session.mode]: stats },
-              history: [{ mode: session.mode, won, ms, moves: session.moves, endedAt: now }, ...st.history].slice(0, 100),
+              history: [{ mode: session.mode, won, ms, moves: session.moves, endedAt: now, uid: playUser() }, ...st.history].slice(0, 100),
             };
           });
           return { ...session, elapsedMs: ms, runningSince: null, result };

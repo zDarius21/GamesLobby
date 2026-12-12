@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   FadeOut,
@@ -32,6 +32,7 @@ import {
   sortArcoHand,
 } from '../engine/arcobaleno';
 import { ARCO_PALETTE, ARCO_RATIO, ArcoCardView } from './ArcoCardView';
+import { ArcoEffects, ArcoSpot, Pt } from './ArcoEffects';
 import { FlyIn, FROM_DECK_TO_HAND, Vec } from './CardMotion';
 import { TurnTimer } from './TurnTimer';
 
@@ -40,7 +41,17 @@ export type MoveHandler = (m: CardMove) => Promise<string | null> | string | nul
 const safe = (p: Promise<void>) => p.catch(() => {});
 
 /** Gli avversari in alto, da sinistra a destra come sono seduti (il giro va da te a destra, di fronte, a sinistra). */
-const opponentsOrder = (n: number) => (n === 4 ? [3, 2, 1] : n === 3 ? [2, 1] : [1]);
+// Avversari da sinistra a destra: il giro (antiorario) va da te a destra, poi verso sinistra. Online si arriva a 8
+// giocatori: sopra i 4 avversari stanno su due righe da 4.
+const opponentsOrder = (n: number) => Array.from({ length: n - 1 }, (_, i) => n - 1 - i);
+const SEATS_PER_ROW = 4;
+
+// Carte in mano: larghezza massima, larghezza sotto cui si passa a due righe, larghezza minima prima della terza
+// riga, e quanta parte di ogni carta resta scoperta.
+const HAND_CARD_MAX = 64;
+const HAND_ONE_ROW_MIN = 60;
+const HAND_CARD_MIN = 40;
+const HAND_VISIBLE = 0.6;
 
 /** Descrizione dell'ultimo evento, per la riga sotto gli scarti. */
 function describe(e: ArcoEvent, names: string[]): string {
@@ -163,23 +174,56 @@ export function ArcobalenoTable({
     return () => clearTimeout(t);
   }, [popup]);
 
+  // ---------- Dove stanno mazzo, scarti, mano e avversari (per gli effetti delle carte speciali) ----------
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const deckRef = useRef<ComponentRef<typeof View>>(null);
+  const discardRef = useRef<ComponentRef<typeof View>>(null);
+  const handRef = useRef<ComponentRef<typeof View>>(null);
+  const seatRefs = useRef<Record<number, ComponentRef<typeof View> | null>>({});
+  const locate = useCallback(
+    (spot: ArcoSpot) =>
+      new Promise<Pt | null>((resolve) => {
+        const node =
+          spot === 'deck' ? deckRef.current : spot === 'discard' ? discardRef.current : spot === 'hand' ? handRef.current : seatRefs.current[spot];
+        const root = rootRef.current;
+        if (!node || !root) return resolve(null);
+        node.measureLayout(
+          root,
+          (x, y, w, h) => resolve({ x: x + w / 2, y: y + h / 2 }),
+          () => resolve(null),
+        );
+      }),
+    [],
+  );
+
   // ---------- Misure ----------
   const avail = Math.min(screenW, 520) - 24;
-  const perRow = hand.length <= 8 ? Math.max(1, hand.length) : Math.ceil(hand.length / Math.ceil(hand.length / 10));
+  // La mano sta su una riga finché le carte restano grandi, poi va su due righe (tre se sono tantissime) e solo
+  // se non basta le carte si rimpiccioliscono. Di ogni carta si vede almeno il 60% (il valore è in alto a sinistra).
+  const fitWidth = (perRow: number) => avail / (1 + (perRow - 1) * HAND_VISIBLE);
+  let rowCount = 1;
+  while (rowCount < 3 && fitWidth(Math.ceil(hand.length / rowCount)) < (rowCount === 1 ? HAND_ONE_ROW_MIN : HAND_CARD_MIN)) rowCount++;
+  const perRow = Math.max(1, Math.ceil(hand.length / rowCount));
   const rows: ArcoCard[][] = [];
   for (let i = 0; i < hand.length; i += perRow) rows.push(hand.slice(i, i + perRow));
   const maxRow = Math.max(1, ...rows.map((r) => r.length));
-  const cw = Math.round(Math.max(44, Math.min(rows.length > 1 ? 56 : 64, avail / (maxRow * 0.72 + 0.28))));
+  const cw = Math.round(Math.max(34, Math.min(HAND_CARD_MAX, fitWidth(maxRow))));
   const step = maxRow > 1 ? Math.min(cw + 4, (avail - cw) / (maxRow - 1)) : 0;
-  const rowOverlap = rows.length > 1 ? -Math.round(cw * ARCO_RATIO * 0.45) : 0;
+  // la riga davanti copre il fondo di quella dietro, che resta leggibile (valore e simbolo)
+  const rowOverlap = rows.length > 1 ? -Math.round(cw * ARCO_RATIO * 0.4) : 0;
   const pileW = Math.min(84, Math.round(screenW * 0.2));
 
   const others = opponentsOrder(n);
+  const compact = others.length > SEATS_PER_ROW;
   // da dove arriva la carta in cima agli scarti
   const fromSeat = (p: number): Vec => {
     if (p === 0) return { x: 0, y: 280 };
     if (p < 0) return { x: -pileW, y: 0 };
     const i = others.indexOf(p);
+    if (compact) {
+      const col = i % SEATS_PER_ROW;
+      return { x: (col - (SEATS_PER_ROW - 1) / 2) * (screenW / SEATS_PER_ROW), y: -250 + Math.floor(i / SEATS_PER_ROW) * 70 };
+    }
     return { x: (i - (others.length - 1) / 2) * 120, y: -220 };
   };
 
@@ -196,24 +240,39 @@ export function ArcobalenoTable({
   const exposedName = state.exposed !== null ? names[state.exposed] : '';
 
   return (
-    <View className="flex-1">
+    <View ref={rootRef} className="flex-1">
       {/* ---------- Avversari ---------- */}
-      <View className="flex-row items-start justify-around px-1 pt-2">
+      <View className="flex-row flex-wrap items-start justify-around px-1 pt-2" style={compact ? { rowGap: 6 } : undefined}>
         {others.map((p) => {
           const active = state.turn === p && playing;
           const count = state.hands[p].length;
-          const shown = Math.min(count, 8);
+          const shown = Math.min(count, compact ? 5 : 8);
+          const mini = compact ? 18 : 22;
           return (
-            <View key={p} className="items-center gap-1" style={{ minWidth: 80 }}>
-              <View className="flex-row" style={{ height: 22 * ARCO_RATIO }}>
+            <View
+              key={p}
+              ref={(v) => {
+                seatRefs.current[p] = v;
+              }}
+              className="items-center gap-1"
+              style={compact ? { width: `${100 / SEATS_PER_ROW}%` } : { minWidth: 80 }}
+            >
+              <View className="flex-row" style={{ height: mini * ARCO_RATIO }}>
                 {Array.from({ length: shown }).map((_, i) => (
-                  <View key={i} style={{ marginLeft: i ? -15 : 0 }}>
-                    <ArcoCardView faceDown width={22} />
+                  <View key={i} style={{ marginLeft: i ? -Math.round(mini * 0.68) : 0 }}>
+                    <ArcoCardView faceDown width={mini} />
                   </View>
                 ))}
               </View>
-              <View className={`flex-row items-center gap-1 rounded-full px-3 py-1 ${active ? 'bg-amber-400' : 'bg-black/25'}`}>
-                <AppText className={`text-xs font-bold ${active ? 'text-black' : 'text-white'}`} numberOfLines={1}>
+              <View
+                className={`flex-row items-center gap-1 rounded-full py-1 ${compact ? 'px-2' : 'px-3'} ${active ? 'bg-amber-400' : 'bg-black/25'}`}
+                style={{ maxWidth: '100%' }}
+              >
+                <AppText
+                  className={`text-xs font-bold ${active ? 'text-black' : 'text-white'}`}
+                  numberOfLines={1}
+                  style={{ flexShrink: 1 }}
+                >
                   {names[p]}
                 </AppText>
                 <AppText className={`text-xs ${active ? 'text-black' : 'text-white/80'}`}>· {count}</AppText>
@@ -238,7 +297,7 @@ export function ArcobalenoTable({
             onPress={() => (myTurn && !state.drawn ? run({ type: 'draw' }) : undefined)}
             className="items-center gap-1 active:opacity-70"
           >
-            <View>
+            <View ref={deckRef}>
               {state.stock.length > 1 && (
                 <View style={{ position: 'absolute', left: 3, top: 3 }}>
                   <ArcoCardView faceDown width={pileW} />
@@ -255,7 +314,7 @@ export function ArcobalenoTable({
 
           <View className="items-center gap-1">
             {/* alone del colore da seguire: importante dopo un jolly */}
-            <View style={{ padding: 5, borderRadius: 14, backgroundColor: pal.fill }}>
+            <View ref={discardRef} style={{ padding: 5, borderRadius: 14, backgroundColor: pal.fill }}>
               <View>
                 {state.discard.length > 1 && (
                   <View style={{ position: 'absolute', transform: [{ rotate: '-9deg' }] }}>
@@ -277,12 +336,12 @@ export function ArcobalenoTable({
               style={{ width: 46, height: 46, backgroundColor: pal.fill, borderWidth: 3, borderColor: '#fff' }}
             />
             <AppText className="text-[11px] font-semibold text-white">{ARCO_COLOR_NAMES[state.color]}</AppText>
-            <View
-              accessibilityLabel={state.direction === 1 ? 'Giro antiorario' : 'Giro orario'}
-              className="items-center justify-center rounded-full bg-black/25"
-              style={{ width: 36, height: 36 }}
-            >
-              <MaterialCommunityIcons name={state.direction === 1 ? 'rotate-left' : 'rotate-right'} size={22} color="#fff" />
+            {/* senso del giro: cambia con la carta Inverti */}
+            <View accessible accessibilityLabel={state.direction === 1 ? 'Giro antiorario' : 'Giro orario'} className="items-center gap-0.5">
+              <View className="items-center justify-center rounded-full bg-black/25" style={{ width: 36, height: 36 }}>
+                <MaterialCommunityIcons name={state.direction === 1 ? 'rotate-left' : 'rotate-right'} size={22} color="#fff" />
+              </View>
+              <AppText className="text-[10px] font-semibold text-white/80">{state.direction === 1 ? 'Antiorario' : 'Orario'}</AppText>
             </View>
           </View>
         </View>
@@ -349,7 +408,7 @@ export function ArcobalenoTable({
       )}
 
       {/* ---------- La tua mano ---------- */}
-      <View className="items-center pb-1">
+      <View ref={handRef} className="items-center pb-1">
         {rows.map((row, r) => (
           <View key={r} className="flex-row" style={{ width: avail, justifyContent: 'center', marginTop: r ? rowOverlap : 0 }}>
             {row.map((c, i) => {
@@ -369,6 +428,9 @@ export function ArcobalenoTable({
           </View>
         ))}
       </View>
+
+      {/* ---------- Effetti delle carte speciali ---------- */}
+      <ArcoEffects event={state.lastEvent} direction={state.direction} locate={locate} />
 
       {/* ---------- Scelta del colore per il jolly ---------- */}
       <Modal visible={!!pendingWild} transparent animationType="fade" onRequestClose={() => setPendingWild(null)}>
@@ -408,34 +470,35 @@ export function ArcobalenoTable({
       {/* ---------- Avviso grande ---------- */}
       {popup && (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: '30%', alignItems: 'center', zIndex: 50 }}>
-          <Animated.View
-            entering={ZoomIn.springify().damping(12)}
-            exiting={FadeOut.duration(250)}
-            accessibilityLiveRegion="assertive"
-            style={{
-              alignItems: 'center',
-              gap: 4,
-              borderRadius: 28,
-              paddingHorizontal: 28,
-              paddingVertical: 16,
-              backgroundColor: popup.type === 'call' ? '#e11d48' : '#111827',
-              borderWidth: 4,
-              borderColor: '#fde047',
-              transform: [{ rotate: '-4deg' }],
-            }}
-          >
-            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: 1 }}>
-              {popup.type === 'call' ? 'ULTIMA!' : 'BECCATO!'}
-            </Text>
-            <Text style={{ color: '#fde68a', fontSize: 15, fontWeight: '700', textAlign: 'center' }}>
-              {popup.type === 'call'
-                ? popup.player === 0
-                  ? 'Ti resta una sola carta'
-                  : `${names[popup.player]} ha una sola carta`
-                : popup.target === 0
-                  ? `Non hai detto «Ultima!»: peschi ${popup.count ?? CAUGHT_PENALTY} carte`
-                  : `${names[popup.target!]} pesca ${popup.count ?? CAUGHT_PENALTY} carte`}
-            </Text>
+          {/* L'animazione sta sul contenitore: sullo stesso View sovrascriverebbe la rotazione (e Reanimated avvisa). */}
+          <Animated.View entering={ZoomIn.springify().damping(12)} exiting={FadeOut.duration(250)}>
+            <View
+              accessibilityLiveRegion="assertive"
+              style={{
+                alignItems: 'center',
+                gap: 4,
+                borderRadius: 28,
+                paddingHorizontal: 28,
+                paddingVertical: 16,
+                backgroundColor: popup.type === 'call' ? '#e11d48' : '#111827',
+                borderWidth: 4,
+                borderColor: '#fde047',
+                transform: [{ rotate: '-4deg' }],
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: 1 }}>
+                {popup.type === 'call' ? 'ULTIMA!' : 'BECCATO!'}
+              </Text>
+              <Text style={{ color: '#fde68a', fontSize: 15, fontWeight: '700', textAlign: 'center' }}>
+                {popup.type === 'call'
+                  ? popup.player === 0
+                    ? 'Ti resta una sola carta'
+                    : `${names[popup.player]} ha una sola carta`
+                  : popup.target === 0
+                    ? `Non hai detto «Ultima!»: peschi ${popup.count ?? CAUGHT_PENALTY} carte`
+                    : `${names[popup.target!]} pesca ${popup.count ?? CAUGHT_PENALTY} carte`}
+              </Text>
+            </View>
           </Animated.View>
         </View>
       )}

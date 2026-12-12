@@ -125,6 +125,7 @@ export function ProfileScreen({ showBack }: { showBack?: boolean }) {
             value={badgeCount !== null ? `${badgeCount}/${BADGES.length}` : undefined}
             onPress={() => router.push('/badges')}
           />
+          <ProfileRow icon="stats-chart-outline" label="Statistiche" onPress={() => router.push('/stats')} />
           <ProfileRow icon="podium-outline" label="Classifiche" onPress={() => router.push('/leaderboard')} />
         </View>
       )}

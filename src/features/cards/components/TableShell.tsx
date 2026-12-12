@@ -82,10 +82,12 @@ export function TableShell({
         </View>
 
         {scores && scores.length > 0 && (
-          <View className="mb-1 flex-row gap-1.5">
+          // con più di 4 giocatori (Arcobaleno online) i punteggi vanno su due righe
+          <View className="mb-1 flex-row flex-wrap gap-1.5">
             {scores.map((sc, i) => (
               <View
                 key={i}
+                style={scores.length > 4 ? { flexBasis: '23%' } : undefined}
                 className={`flex-1 flex-row items-center justify-center gap-1.5 rounded-full py-1 ${
                   i === 0 ? 'bg-white/20' : 'bg-black/20'
                 }`}

@@ -3,6 +3,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { playedMs, playUser } from '@/lib/playTime';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CheckersLevel } from './engine/ai';
 import {
@@ -47,6 +48,10 @@ export interface CheckersHistoryEntry {
   reason: EndReason;
   moves: number;
   endedAt: number;
+  /** Durata della partita. */
+  ms?: number;
+  /** Chi l'ha giocata: id dell'utente collegato, null = ospite (assente nelle partite più vecchie). */
+  uid?: string | null;
 }
 
 export const emptyCheckersStats = (): CheckersStats => ({ played: 0, won: 0, lost: 0, drawn: 0, currentStreak: 0, bestStreak: 0 });
@@ -98,6 +103,8 @@ export const useCheckersStore = create<CheckersStore>()(
             reason: state.result.reason,
             moves: state.moves.length,
             endedAt: Date.now(),
+            ms: playedMs(session.startedAt),
+            uid: playUser(),
           };
           set((st) => ({
             stats: { ...st.stats, [entry.level]: addResult(st.stats[entry.level], entry.outcome) },

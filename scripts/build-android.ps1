@@ -4,7 +4,7 @@
   Un solo APK per i telefoni e per l'emulatore del PC (emulatore\avvia-emulatore.ps1), con il codice per
   entrambi i processori (arm64-v8a e x86_64). È compilato come "debugOptimized" (vedi plugins\withApkUnico.js):
   codice nativo ottimizzato e JavaScript di produzione dentro l'APK, quindi da solo funziona come l'app normale;
-  se però trova Metro (npx expo start) su localhost:8081 prende il JavaScript da lì, con il ricaricamento a caldo.
+  se però trova Metro (npx expo start) su localhost:8081 prende il JavaScript da lì, con l'hot reload.
   Sul telefono Metro non c'è e l'app usa il suo; sull'emulatore lo collega lo script dell'emulatore.
 
   Perché una copia in C:\sp? La compilazione nativa crea percorsi molto lunghi e Windows

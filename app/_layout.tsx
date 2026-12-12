@@ -15,6 +15,7 @@ import { useChatDevice } from '@/features/messages/crypto';
 import { usePushNotifications } from '@/features/notifications/push';
 import { PresenceProvider } from '@/features/presence/PresenceProvider';
 import { startAutoSync } from '@/features/sync/syncQueue';
+import { uploadPlayResults } from '@/features/account/playResults';
 import { ThemeProvider, useTheme } from '@/ui/theme';
 
 // Avviso di una libreria (non del nostro codice), solo nelle build di sviluppo: la sua barra copriva le carte in mano.
@@ -34,6 +35,10 @@ function RootNavigator() {
   }, [colors.bg]);
 
   useEffect(() => startAutoSync(), []);
+  // statistiche dell'account: le partite giocate da collegato vanno sul server
+  useEffect(() => {
+    if (session?.user.id) uploadPlayResults();
+  }, [session?.user.id]);
   // con "Salva le partite in corso" spento, quelle rimaste aperte (app chiusa durante una partita) si chiudono
   useCloseLeftoversAtStartup();
 
@@ -115,6 +120,17 @@ function RootNavigator() {
           options={{
             headerShown: true,
             title: 'Classifiche',
+            headerBackTitle: 'Indietro',
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
+          name="stats"
+          options={{
+            headerShown: true,
+            title: 'Statistiche',
             headerBackTitle: 'Indietro',
             headerStyle: { backgroundColor: colors.bg },
             headerTintColor: colors.text,

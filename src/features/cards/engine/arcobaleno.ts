@@ -1,5 +1,6 @@
 /**
- * Arcobaleno: gioco a perdere le carte con un mazzo di 108 carte a quattro colori, da 2 a 4 giocatori.
+ * Arcobaleno: gioco a perdere le carte con un mazzo di 108 carte a quattro colori, da 2 a 8 giocatori
+ * (sul telefono contro il computer fino a 4, online fino a 8).
  *
  * Carta = "<colore><valore><copia>":
  * - colore R rosso, G giallo, V verde, B blu; N per i jolly (senza colore);
@@ -22,6 +23,8 @@ export const ARCO_COLORS: ArcoColor[] = ['R', 'G', 'V', 'B'];
 export const ARCO_COLOR_NAMES: Record<ArcoColor, string> = { R: 'Rosso', G: 'Giallo', V: 'Verde', B: 'Blu' };
 
 export const ARCO_HAND = 7;
+/** Giocatori al massimo (8 × 7 carte lasciano comunque 52 carte nel mazzo). */
+export const ARCO_MAX_PLAYERS = 8;
 /** Lunghezze di partita a scelta (punti da raggiungere). */
 export const ARCO_GOALS = [500, 300, 150];
 /** Carte da pescare per chi viene sorpreso senza aver detto «Ultima!». */
@@ -146,7 +149,7 @@ export type ArcoAction =
 // ---------- Creazione ----------
 
 export function createArcobalenoGame(seed: number, players = 4, target = ARCO_GOALS[0]): ArcobalenoState {
-  const n = players >= 2 && players <= 4 ? players : 4;
+  const n = players >= 2 && players <= ARCO_MAX_PLAYERS ? players : 4;
   return deal({
     kind: 'arcobaleno',
     game: 'arcobaleno',

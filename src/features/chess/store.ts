@@ -3,6 +3,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { playedMs, playUser } from '@/lib/playTime';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ChessLevel } from './engine/ai';
 import {
@@ -50,6 +51,10 @@ export interface ChessHistoryEntry {
   endedAt: number;
   /** Avversario (partite online). */
   opponent?: string;
+  /** Durata (contro il computer). */
+  ms?: number;
+  /** Chi l'ha giocata: id dell'utente collegato, null = ospite (assente nelle partite più vecchie). */
+  uid?: string | null;
 }
 
 export const emptyChessStats = (): ChessStats => ({ played: 0, won: 0, lost: 0, drawn: 0, currentStreak: 0, bestStreak: 0 });
@@ -94,7 +99,7 @@ export const useChessStore = create<ChessStore>()(
       const record = (entry: ChessHistoryEntry) =>
         set((st) => ({
           stats: { ...st.stats, [entry.level]: addResult(st.stats[entry.level], entry.outcome) },
-          history: [entry, ...st.history].slice(0, 100),
+          history: [{ ...entry, uid: playUser() }, ...st.history].slice(0, 100),
         }));
 
       const commit = (state: ChessState) => {
@@ -110,6 +115,7 @@ export const useChessStore = create<ChessStore>()(
             reason: state.result.reason,
             moves: state.moves.length,
             endedAt: Date.now(),
+            ms: playedMs(session.startedAt),
           });
         }
         set({ session: next });

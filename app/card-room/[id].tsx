@@ -42,6 +42,7 @@ import { useTheme } from '@/ui/theme';
 import { useInviteCooldown } from '@/features/invites/useInviteCooldown';
 import { ShareToChat } from '@/features/messages/invites/ShareToChat';
 import { animFactor } from '@/ui/animationSpeed';
+import { playedMs } from '@/lib/playTime';
 
 export default function CardRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -116,6 +117,9 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
   const invites = useInviteCooldown();
   const [starting, setStarting] = useState(false);
   const teams = room.seats === 4 && ['scopone', 'tresette', 'briscola', 'burraco'].includes(room.game);
+  // stanza che aspetta un numero preciso di amici: quando ci sono tutti non entra più nessuno
+  const expected = room.humans ?? null;
+  const full = expected !== null && room.players.length >= expected;
 
   useEffect(() => {
     listFriendships()
@@ -163,6 +167,14 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
 
   const members = new Set(room.players.map((p) => p.user_id));
 
+  // arrivati tutti gli amici attesi, la partita parte da sola (una volta sola)
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!isHost || !full || autoStarted.current) return;
+    autoStarted.current = true;
+    start();
+  }, [isHost, full]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <Screen scroll>
       <View className="h-14 flex-row items-center justify-between">
@@ -177,7 +189,11 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
       <Card className="mb-4 items-center gap-1">
         <AppText variant="caption">Codice stanza</AppText>
         <AppText className="text-4xl font-bold tracking-[6px]">{room.code}</AppText>
-        <AppText variant="caption">Posti liberi: computer {AI_LEVEL_LABELS[room.bot_level]}</AppText>
+        <AppText variant="caption">
+          {expected !== null
+            ? `Contro ${expected - 1} ${expected - 1 === 1 ? 'amico' : 'amici'} · gli altri posti: computer ${AI_LEVEL_LABELS[room.bot_level]}`
+            : `Posti liberi: computer ${AI_LEVEL_LABELS[room.bot_level]}`}
+        </AppText>
         <Button
           title="Condividi codice"
           icon="share-social-outline"
@@ -217,9 +233,17 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
                   </View>
                 )}
                 <View className="flex-1">
-                  <AppText className="font-semibold">{p ? (p.user_id === userId ? 'Tu' : `@${p.username}`) : 'Libero'}</AppText>
+                  <AppText className="font-semibold">
+                    {p ? (p.user_id === userId ? 'Tu' : `@${p.username}`) : full ? `Computer ${AI_LEVEL_LABELS[room.bot_level]}` : 'Libero'}
+                  </AppText>
                   <AppText variant="caption">
-                    {p ? (p.user_id === room.host_id ? 'Ha creato la stanza' : 'Pronto') : 'Tocca per sederti qui · altrimenti gioca il computer'}
+                    {p
+                      ? p.user_id === room.host_id
+                        ? 'Ha creato la stanza'
+                        : 'Pronto'
+                      : full
+                        ? 'Tocca per sederti qui'
+                        : 'Tocca per sederti qui · altrimenti gioca il computer'}
                     {teams ? ` · coppia ${seat % 2 === 0 ? 'A' : 'B'}` : ''}
                   </AppText>
                 </View>
@@ -233,11 +257,11 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
         <Button title="Inizia la partita" icon="play" onPress={start} loading={starting} />
       ) : (
         <AppText variant="muted" className="text-center">
-          In attesa che chi ha creato la stanza inizi la partita…
+          {full ? 'Ci siete tutti: la partita sta per iniziare…' : 'In attesa che chi ha creato la stanza inizi la partita…'}
         </AppText>
       )}
 
-      {friends.length > 0 && (
+      {friends.length > 0 && !full && (
         <View className="mt-6 gap-2">
           <AppText variant="heading">Invita amici</AppText>
           {friends
@@ -261,7 +285,7 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
             ))}
         </View>
       )}
-      <ShareToChat kind="card" roomId={room.id} game={room.game} isHost={isHost} />
+      {!full && <ShareToChat kind="card" roomId={room.id} game={room.game} isHost={isHost} />}
     </Screen>
   );
 }
@@ -407,14 +431,19 @@ function RoomGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row.version, driver]);
 
-  // Risultato nelle statistiche (una volta per stanza).
+  // Risultato nelle statistiche (una volta per stanza), con la durata e gli avversari veri.
   const recorded = useRef(false);
+  const openedAt = useRef(Date.now());
   useEffect(() => {
     if (state.phase === 'gameOver' && !recorded.current) {
       recorded.current = true;
-      const scoreNames = state.scores.length === n ? names : ['Noi', 'Loro'];
-      recordOnline(room.id, room.game, outcomeFor(state), matchScores(state), scoreNames);
+      const teams = state.scores.length !== n;
+      const scoreNames = teams ? ['Noi', 'Loro'] : names;
+      // a squadre il compagno siede di fronte (posto relativo 2)
+      const opponents = seatUsers.filter((u, r): u is string => !!u && r !== 0 && !(teams && r === 2) && u !== userId);
+      recordOnline(room.id, room.game, outcomeFor(state), matchScores(state), scoreNames, { ms: playedMs(openedAt.current), opponents });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, n, names, recordOnline, room.id, room.game]);
 
   const move = useCallback(

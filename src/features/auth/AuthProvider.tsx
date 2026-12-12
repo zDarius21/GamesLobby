@@ -1,6 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ProfileRow } from '@/lib/database.types';
+import { setPlayUser } from '@/lib/playTime';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { unregisterPush } from '@/features/notifications/push';
 import { clearKeyCache, forgetDevice } from '@/features/messages/crypto';
@@ -41,11 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let mounted = true;
     supabase.auth.getSession().then(async ({ data }) => {
       if (!mounted) return;
+      setPlayUser(data.session?.user.id ?? null);
       setSession(data.session);
       await loadProfile(data.session?.user.id);
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+      setPlayUser(s?.user.id ?? null);
       setSession(s);
       // Evita chiamate a Supabase dentro la callback (può causare deadlock): rimanda al prossimo tick.
       setTimeout(() => loadProfile(s?.user.id), 0);

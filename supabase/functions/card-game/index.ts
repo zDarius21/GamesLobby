@@ -29,6 +29,7 @@ function shuffle(arr, rng) {
 var ARCO_COLORS = ["R", "G", "V", "B"];
 var ARCO_COLOR_NAMES = { R: "Rosso", G: "Giallo", V: "Verde", B: "Blu" };
 var ARCO_HAND = 7;
+var ARCO_MAX_PLAYERS = 8;
 var ARCO_GOALS = [500, 300, 150];
 var CAUGHT_PENALTY = 2;
 var arcoColorOf = (c) => c.charAt(0);
@@ -51,7 +52,7 @@ function newArcoDeck() {
   return deck;
 }
 function createArcobalenoGame(seed, players = 4, target = ARCO_GOALS[0]) {
-  const n = players >= 2 && players <= 4 ? players : 4;
+  const n = players >= 2 && players <= ARCO_MAX_PLAYERS ? players : 4;
   return deal({
     kind: "arcobaleno",
     game: "arcobaleno",

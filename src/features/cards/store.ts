@@ -5,6 +5,7 @@ import type { BjOptions } from './engine/blackjack';
 import type { PokerOptions } from './engine/poker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { playedMs, playUser } from '@/lib/playTime';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { randomSeed } from '@/features/game/engine/rng';
 import {
@@ -56,6 +57,12 @@ export interface HistoryEntry {
   endedAt: number;
   /** Nomi dei giocatori (partite online), nell'ordine dei punteggi. */
   names?: string[];
+  /** Durata della partita. */
+  ms?: number;
+  /** Avversari in carne e ossa (id utente, partite online), senza i compagni di squadra. */
+  opponents?: string[];
+  /** Chi l'ha giocata: id dell'utente collegato, null = ospite (assente nelle partite più vecchie). */
+  uid?: string | null;
 }
 
 interface CardStore {
@@ -79,7 +86,14 @@ interface CardStore {
   step: (game: CardGameId) => void;
   nextHand: (game: CardGameId) => void;
   /** Registra il risultato di una partita online (una volta sola per stanza). */
-  recordOnline: (roomId: string, game: CardGameId, outcome: Outcome, scores: number[], names: string[]) => void;
+  recordOnline: (
+    roomId: string,
+    game: CardGameId,
+    outcome: Outcome,
+    scores: number[],
+    names: string[],
+    extra?: { ms?: number; opponents?: string[] },
+  ) => void;
 }
 
 export const statsKey = (game: CardGameId, level: StatsLevel) => `${game}:${level}`;
@@ -114,7 +128,7 @@ export const useCardStore = create<CardStore>()(
         const key = statsKey(entry.game, entry.level);
         set((st) => ({
           stats: { ...st.stats, [key]: addResult(st.stats[key], entry.outcome) },
-          history: [entry, ...st.history].slice(0, 100),
+          history: [{ ...entry, uid: playUser() }, ...st.history].slice(0, 100),
         }));
       };
 
@@ -131,6 +145,7 @@ export const useCardStore = create<CardStore>()(
             scores: matchScores(state),
             endedAt: Date.now(),
             names: teamNames(game, state.numPlayers),
+            ms: playedMs(session.startedAt),
           });
         }
         set((st) => ({ sessions: { ...st.sessions, [game]: next } }));
@@ -169,6 +184,7 @@ export const useCardStore = create<CardStore>()(
               scores: matchScores(session.state),
               endedAt: Date.now(),
               names: teamNames(game, session.state.numPlayers),
+              ms: playedMs(session.startedAt),
             });
           }
           set((st) => ({ sessions: { ...st.sessions, [game]: undefined } }));
@@ -190,10 +206,10 @@ export const useCardStore = create<CardStore>()(
           const s = get().sessions[game]?.state;
           if (s) commit(game, nextHandOf(s));
         },
-        recordOnline: (roomId, game, outcome, scores, names) => {
+        recordOnline: (roomId, game, outcome, scores, names, extra) => {
           if (get().recordedRooms.includes(roomId)) return;
           set((st) => ({ recordedRooms: [roomId, ...st.recordedRooms].slice(0, 200) }));
-          record({ game, level: 'online', outcome, scores, endedAt: Date.now(), names });
+          record({ game, level: 'online', outcome, scores, endedAt: Date.now(), names, ...extra });
         },
       };
     },
