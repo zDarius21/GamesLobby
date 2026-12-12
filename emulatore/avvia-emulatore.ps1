@@ -48,6 +48,10 @@ Non usa Metro (lo chiude, se è acceso): l'app gira con il JavaScript dentro l'A
 Non sposta le finestre: di solito l'emulatore va sul bordo sinistro dello schermo, alto quanto lo schermo,
 e VS Code (se è aperto) nel resto a destra.
 
+.PARAMETER GpuSoftware
+L'emulatore disegna con il processore invece che con la scheda video (più lento). Da usare solo se il PC
+si blocca ancora con l'emulatore acceso dopo emulatore\ripara-blocchi.ps1.
+
 .PARAMETER Apk
 APK da installare al posto di GamesLobby.apk (deve contenere il codice per x86_64).
 
@@ -80,6 +84,7 @@ param(
     [switch]$Ricompila,
     [switch]$SenzaMetro,
     [switch]$LasciaFinestre,
+    [switch]$GpuSoftware,
     [string]$Apk,
     [switch]$Azzera,
     [switch]$Elimina,
@@ -606,6 +611,8 @@ function Start-Emulatore([bool]$Pulito, [bool]$Italiano, [string]$Registro) {
     $argomenti = "-avd $NomeAvd -port $Porta -no-boot-anim"
     if ($Pulito) { $argomenti += ' -wipe-data' }
     if ($Italiano) { $argomenti += ' -change-locale it-IT' }
+    # disegno col processore (ANGLE + SwiftShader): nessun driver della scheda video coinvolto
+    if ($GpuSoftware) { $argomenti += ' -gpu swangle' }
     # cmd scrive il registro; Start-Process (ShellExecute) non passa all'emulatore gli handle di
     # questa finestra, così l'emulatore non la tiene legata a sé
     $comando = "/c `"`"$script:EmulatorExe`" $argomenti > `"$Registro`" 2>&1`""
@@ -854,6 +861,14 @@ if ($accel -notmatch '(?m)^\s*0\s*$') {
         "virtualizzazione (Intel VT-x o AMD-V/SVM) nelle impostazioni del BIOS.")
 }
 Write-Nota (($accel -split "`n" | Where-Object { $_ -match 'usable|utilizzabile|installed' }) -join ' ')
+# AEHD (driver di Google, dismesso) sui processori Intel di 12a-14a generazione può bloccare tutto il PC
+if ($accel -match 'AEHD' -and $accel -notmatch 'WHPX') {
+    Write-Host ''
+    Write-Host '   ATTENZIONE: l''emulatore usa AEHD, che può bloccare il PC (spegnimento col tasto).' -ForegroundColor Yellow
+    Write-Host '   Passa a WHPX con: powershell -ExecutionPolicy Bypass -File emulatore\ripara-blocchi.ps1' -ForegroundColor Yellow
+    Write-Host '   (chiede i permessi di amministratore, poi va riavviato il PC)' -ForegroundColor Yellow
+    Write-Host ''
+}
 
 Write-Passo "Telefono virtuale $NomeAvd ($($Profilo.Nome))"
 $ricrea = -not (Test-Path $IniAvd) -or -not (Test-Path (Join-Path $DirAvd 'config.ini'))

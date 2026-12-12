@@ -24,12 +24,24 @@
     -Install    installa l'APK sul telefono collegato via USB (debug USB attivo)
     -Clean      rigenera tutto da zero (se una build dà errori strani)
     -NoCcache   non usa la cache del compilatore (se sospetti che dia problemi; meglio insieme a -Clean)
+    -SkipChecks salta il controllo TypeScript iniziale (npm run typecheck)
+
+  Se qualcosa va storto:
+  - prima di compilare controlla il codice TypeScript e, se ci sono errori, li elenca come file:riga e si ferma
+    (inutile aspettare 15 minuti per poi avere un'app che si rompe);
+  - tutto l'output di Gradle finisce in build-android.log (nella cartella del progetto); a fine build fallita
+    c'è un riepilogo: compiti falliti, file e riga di ogni errore (JavaScript, Kotlin, Java, C/C++) e la causa
+    probabile;
+  - se la cache nativa (.cxx) è rovinata (ninja che si chiude con 0xC0000005, file "utilizzati da un altro
+    processo") la cancella da sola e riprova; per gli errori nel codice non riprova, tanto fallirebbe uguale;
+  - due build insieme sulla stessa cartella C:\sp si rovinano a vicenda: la seconda si ferma subito.
     -Architectures  processori per cui compilare (predefinito arm64-v8a,x86_64: telefoni ed emulatore del PC)
 #>
 param(
   [switch]$Install,
   [switch]$Clean,
   [switch]$NoCcache,
+  [switch]$SkipChecks,
   [string]$BuildDir = "C:\sp",
   # Vuoto = lo cerca da solo (Java di Android Studio, poi JAVA_HOME, poi C:\Program Files\Java)
   [string]$JavaHome = "",
@@ -39,6 +51,153 @@ param(
 $ErrorActionPreference = "Stop"
 $src = Split-Path -Parent $PSScriptRoot
 $started = Get-Date
+$log = Join-Path $src "build-android.log"
+
+# Una build alla volta: due Gradle sulla stessa cartella si bloccano i file a vicenda e rovinano la cache nativa.
+$buildLock = New-Object System.Threading.Mutex($false, "Local\GamesLobbyAndroidBuild")
+$haveLock = $false
+try { $haveLock = $buildLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
+if (-not $haveLock) { throw "C'è già una build Android in corso (un'altra finestra?): aspetta che finisca e riprova" }
+
+# Percorso nella copia C:\sp → percorso nel progetto (così il file si apre con un clic nel terminale di VS Code).
+function ConvertTo-ProjectPath([string]$p) {
+  $p = $p -replace '^file:///', '' -replace '/', '\'
+  if ($p.StartsWith($BuildDir, [StringComparison]::OrdinalIgnoreCase)) {
+    $rest = $p.Substring($BuildDir.Length).TrimStart('\')
+    if (-not $rest.StartsWith('android\', [StringComparison]::OrdinalIgnoreCase) -and
+        -not $rest.StartsWith('node_modules\', [StringComparison]::OrdinalIgnoreCase)) { return $rest }
+  }
+  return $p
+}
+
+# Ferma ninja, cmake e clang rimasti appesi da una build interrotta (solo quelli dell'SDK Android).
+function Stop-NativeLeftovers {
+  $sdk = "$env:LOCALAPPDATA\Android\Sdk"
+  Get-Process ninja, cmake, clang, clang++, ld.lld -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($sdk, [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object {
+      Write-Host "  fermo $($_.ProcessName) (PID $($_.Id)) rimasto da una build precedente" -ForegroundColor DarkGray
+      Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Legge build-android.log e dice cosa è andato storto. Restituisce il tipo di errore:
+# 'native' (cache nativa rovinata o file bloccati: si pulisce e si riprova), 'network', 'code' (errore nel codice) o 'other'.
+function Show-BuildErrors {
+  $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+  $text = $lines -join "`n"
+  Write-Host ""
+  Write-Host "================ COSA È ANDATO STORTO ================" -ForegroundColor Red
+
+  $failed = $lines | Select-String -Pattern '^> Task (\S+) FAILED' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -Unique
+  if ($failed) {
+    Write-Host "Compiti falliti:" -ForegroundColor Yellow
+    $failed | ForEach-Object { Write-Host "  $_" }
+  }
+
+  # errori con file e riga
+  $found = New-Object System.Collections.Generic.List[string]
+  $patterns = @(
+    '(?:SyntaxError|TransformError|Error): (?<file>[A-Za-z]:\\[^:]+?\.(?:tsx?|jsx?|json)): (?<msg>.*?)\s*\((?<line>\d+):(?<col>\d+)\)', # Metro (Babel)
+    '^e: (?<file>(?:file:///)?[^\s]+?\.kts?):(?<line>\d+):(?<col>\d+):? (?<msg>.*)',            # Kotlin
+    '^(?<file>[A-Za-z]:[^:]+?\.java):(?<line>\d+): error: (?<msg>.*)',                         # Java
+    '(?<file>[A-Za-z]:[^:]+?\.(?:c|cc|cpp|h|hpp)):(?<line>\d+):(?<col>\d+): (?:fatal )?error: (?<msg>.*)',  # C/C++
+    '(?<msg>(?:SyntaxError|TransformError|Error|error)[^\n]*?)\s*\(?(?<file>[A-Za-z]:[^\s:()]+?\.(?:tsx?|jsx?|json))[:(](?<line>\d+)(?:[:,](?<col>\d+))?', # JavaScript (Metro)
+    '(?<file>[A-Za-z]:[^\s:()]+?\.(?:tsx?|jsx?))[:(](?<line>\d+)(?:[:,](?<col>\d+))?\)?:?\s+(?<msg>.*(?:[Ee]rror|non trovato|Unexpected).*)'
+  )
+  foreach ($l in $lines) {
+    foreach ($p in $patterns) {
+      $m = [regex]::Match($l, $p)
+      if ($m.Success) {
+        $where = (ConvertTo-ProjectPath $m.Groups['file'].Value) + ':' + $m.Groups['line'].Value
+        if ($m.Groups['col'].Success -and $m.Groups['col'].Value) { $where += ':' + $m.Groups['col'].Value }
+        $entry = "$where  $($m.Groups['msg'].Value.Trim())"
+        if (-not $found.Contains($entry)) { $found.Add($entry) }
+        break
+      }
+    }
+  }
+  # Metro: "Unable to resolve module X from <file>"
+  foreach ($m in [regex]::Matches($text, 'Unable to resolve module (?<mod>\S+) from (?<file>[A-Za-z]:\\[^\s:]+|[^\s:]+)')) {
+    $found.Add("$(ConvertTo-ProjectPath $m.Groups['file'].Value)  modulo non trovato: $($m.Groups['mod'].Value)")
+  }
+  if ($found.Count -gt 0) {
+    Write-Host "Errori nel codice (file:riga):" -ForegroundColor Yellow
+    $found | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" -ForegroundColor White }
+    if ($found.Count -gt 30) { Write-Host "  ... e altri $($found.Count - 30)" }
+  }
+
+  # i messaggi "What went wrong" di Gradle, accorciati e senza ripetizioni
+  $seen = @{}
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^\* What went wrong:' -and $i + 1 -lt $lines.Count -and -not $seen.ContainsKey($lines[$i + 1])) {
+      $seen[$lines[$i + 1]] = $true
+      Write-Host "Gradle dice:" -ForegroundColor Yellow
+      for ($j = $i + 1; $j -lt [Math]::Min($i + 7, $lines.Count); $j++) {
+        if ($lines[$j] -match '^\* Try:|^\s*$|C\+\+ build system') { break }
+        Write-Host "  $($lines[$j])"
+      }
+    }
+  }
+
+  $kind = 'other'
+  if ($text -match '0xC0000005|\.ninja_(log|deps)|utilizzato da un altro processo|being used by another process|CMake Error|ninja: error') {
+    $kind = 'native'
+    Write-Host "Causa probabile: cache della compilazione nativa (.cxx) rovinata o file bloccati da un altro programma" -ForegroundColor Cyan
+    Write-Host "  (un'altra build, oppure l'antivirus: puoi escludere C:\sp e $env:USERPROFILE\.gradle da Microsoft Defender)." -ForegroundColor Cyan
+  } elseif ($found.Count -gt 0 -or $text -match 'createBundle\S*JsAndAssets|compile\S*Kotlin.* FAILED|compile\S*JavaWithJavac.* FAILED') {
+    $kind = 'code'
+    Write-Host "Causa probabile: un errore nel codice (vedi sopra file e riga)." -ForegroundColor Cyan
+  } elseif ($text -match 'Could not (resolve|GET|download)|Read timed out|Connection (reset|refused)|UnknownHost') {
+    $kind = 'network'
+    Write-Host "Causa probabile: rete (download delle dipendenze non riuscito)." -ForegroundColor Cyan
+  }
+  Write-Host "Output completo: $log" -ForegroundColor DarkGray
+  Write-Host "======================================================" -ForegroundColor Red
+  return $kind
+}
+
+# Cancella le cache native (.cxx) nominate nel log: alla prossima prova si rigenerano.
+function Clear-BrokenNativeCache {
+  $text = (Get-Content $log -ErrorAction SilentlyContinue) -join "`n"
+  $dirs = [regex]::Matches($text, '([A-Za-z]:\\[^\s"]*?\\\.cxx)\\') | ForEach-Object { $_.Groups[1].Value -replace '\\\\', '\' } | Select-Object -Unique
+  foreach ($d in $dirs) {
+    if ($d.StartsWith($BuildDir, [StringComparison]::OrdinalIgnoreCase) -and (Test-Path $d)) {
+      Write-Host "  cancello la cache nativa $d" -ForegroundColor DarkGray
+      Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+if (-not $SkipChecks) {
+  Write-Host "0/4 Controllo il codice TypeScript..." -ForegroundColor Cyan
+  Push-Location $src
+  try {
+    $tsc = @(cmd /d /c "npx tsc --noEmit 2>&1")
+    $tscCode = $LASTEXITCODE
+  } finally { Pop-Location }
+  if ($tscCode -ne 0) {
+    $errs = $tsc | Select-String -Pattern '^(?<file>.+?)\((?<line>\d+),(?<col>\d+)\): error (?<code>TS\d+): (?<msg>.*)'
+    Write-Host ""
+    Write-Host "================ ERRORI NEL CODICE ================" -ForegroundColor Red
+    if ($errs) {
+      foreach ($e in $errs) {
+        $g = $e.Matches[0].Groups
+        Write-Host "  $($g['file'].Value):$($g['line'].Value):$($g['col'].Value)" -ForegroundColor White -NoNewline
+        Write-Host "  $($g['msg'].Value)"
+      }
+      $byFile = $errs | Group-Object { $_.Matches[0].Groups['file'].Value } | Sort-Object Count -Descending
+      Write-Host "$(@($errs).Count) errori in $(@($byFile).Count) file:" -ForegroundColor Yellow
+      $byFile | ForEach-Object { Write-Host "  $($_.Count)  $($_.Name)" }
+    } else {
+      $tsc | Select-Object -Last 20 | ForEach-Object { Write-Host "  $_" }
+    }
+    Write-Host "===================================================" -ForegroundColor Red
+    Write-Host "Correggi gli errori qui sopra e rilancia (oppure -SkipChecks per compilare lo stesso)" -ForegroundColor Yellow
+    exit 1
+  }
+  Write-Host "  nessun errore" -ForegroundColor DarkGray
+}
 
 # Impronta di tutto ciò che finisce nel progetto Android nativo (la versione dell'app si aggiorna a parte).
 function Get-NativeFingerprint {
@@ -125,20 +284,43 @@ try {
     if ($updated -ne $gradle) { [IO.File]::WriteAllText($gradleFile, $updated) }
   }
 
-  Write-Host "3/4 Compilo l'APK..." -ForegroundColor Cyan
+  Write-Host "3/4 Compilo l'APK (output completo in $log)..." -ForegroundColor Cyan
+  Stop-NativeLeftovers
+  # Gradle (4 GB), Kotlin e il compilatore C++ insieme all'emulatore (3 GB) riempiono la RAM e il disco:
+  # è la situazione in cui il PC può bloccarsi. Si avvisa, e a fine build Gradle si spegne per liberare memoria.
+  $emulatoreAcceso = [bool](Get-Process -Name 'qemu-system-*' -ErrorAction SilentlyContinue)
+  if ($emulatoreAcceso) {
+    Write-Host "  L'emulatore è acceso: la build userà molta memoria insieme a lui. Se il PC rallenta troppo, chiudilo." -ForegroundColor Yellow
+  }
   Push-Location android
   try {
     $ok = $false
+    $gradleArgs = "assembleDebugOptimized -PreactNativeArchitectures=$Architectures --build-cache --parallel --console=plain " +
+      '"-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" ' +
+      '"-Dorg.gradle.internal.http.connectionTimeout=120000" "-Dorg.gradle.internal.http.socketTimeout=120000"'
     foreach ($i in 1..3) {
-      # niente --no-daemon: Gradle resta acceso e la build successiva parte subito
-      .\gradlew.bat assembleDebugOptimized "-PreactNativeArchitectures=$Architectures" --build-cache --parallel `
-        "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" `
-        "-Dorg.gradle.internal.http.connectionTimeout=120000" "-Dorg.gradle.internal.http.socketTimeout=120000"
+      # niente --no-daemon: Gradle resta acceso e la build successiva parte subito.
+      # cmd unisce errori e output (PowerShell 5.1 trasformerebbe gli errori in eccezioni); Tee li scrive anche nel log.
+      cmd /d /c "gradlew.bat $gradleArgs 2>&1" | Tee-Object -FilePath $log
       if ($LASTEXITCODE -eq 0) { $ok = $true; break }
-      Write-Host "Tentativo $i fallito, riprovo (spesso è la rete)..." -ForegroundColor Yellow
+      $kind = Show-BuildErrors
+      if ($kind -eq 'code') { throw "Compilazione fallita per un errore nel codice: vedi file e riga qui sopra" }
+      if ($i -eq 3) { break }
+      if ($kind -eq 'native') {
+        Write-Host "Tentativo $i fallito: pulisco la cache nativa e riprovo..." -ForegroundColor Yellow
+        cmd /d /c "gradlew.bat --stop" | Out-Null
+        Stop-NativeLeftovers
+        Clear-BrokenNativeCache
+      } else {
+        Write-Host "Tentativo $i fallito, riprovo..." -ForegroundColor Yellow
+      }
     }
-    if (-not $ok) { throw "Compilazione fallita (se continua, riprova con -Clean)" }
-  } finally { Pop-Location }
+    if (-not $ok) { throw "Compilazione fallita dopo 3 tentativi: vedi il riepilogo qui sopra (se continua, riprova con -Clean)" }
+  } finally {
+    # con l'emulatore acceso Gradle non resta in memoria ad aspettare la prossima build (libera qualche GB)
+    if ($emulatoreAcceso) { cmd /d /c "gradlew.bat --stop" | Out-Null }
+    Pop-Location
+  }
 } finally { Pop-Location }
 
 $apk = Join-Path $src "GamesLobby.apk"
