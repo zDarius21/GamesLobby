@@ -57,7 +57,13 @@ $log = Join-Path $src "build-android.log"
 $buildLock = New-Object System.Threading.Mutex($false, "Local\GamesLobbyAndroidBuild")
 $haveLock = $false
 try { $haveLock = $buildLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
-if (-not $haveLock) { throw "C'è già una build Android in corso (un'altra finestra?): aspetta che finisca e riprova" }
+if (-not $haveLock) {
+  $buildLock.Dispose()
+  throw "C'è già una build Android in corso (un'altra finestra?): aspetta che finisca e riprova (se non c'è, chiudi i terminali PowerShell aperti)"
+}
+# Il blocco si rilascia sempre alla fine (anche con errori o exit): lanciato con .\scripts\build-android.ps1 lo script
+# gira dentro il terminale, che resta aperto, e senza rilascio terrebbe il blocco per sempre fermando le build successive.
+try {
 
 # Percorso nella copia C:\sp → percorso nel progetto (così il file si apre con un clic nel terminale di VS Code).
 function ConvertTo-ProjectPath([string]$p) {
@@ -173,6 +179,10 @@ if (-not $SkipChecks) {
   Write-Host "0/4 Controllo il codice TypeScript..." -ForegroundColor Cyan
   Push-Location $src
   try {
+    # i tipi delle route (.expo/types/router.d.ts) li aggiorna solo "expo start": senza questo ogni pagina
+    # aggiunta in app/ dopo l'ultimo avvio di Metro dà un falso errore TS2322 su router.push("/pagina")
+    cmd /d /c "node scripts\generate-route-types.js 2>&1" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "  non riesco ad aggiornare i tipi delle route: controllo con quelli che ci sono" -ForegroundColor DarkGray }
     $tsc = @(cmd /d /c "npx tsc --noEmit 2>&1")
     $tscCode = $LASTEXITCODE
   } finally { Pop-Location }
@@ -337,4 +347,8 @@ if ($ccache) {
 if ($Install) {
   adb install -r $apk
   adb shell monkey -p com.gameslobby.app -c android.intent.category.LAUNCHER 1 | Out-Null
+}
+} finally {
+  $buildLock.ReleaseMutex()
+  $buildLock.Dispose()
 }
