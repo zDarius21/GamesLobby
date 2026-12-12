@@ -42,7 +42,7 @@ function Online({ game }: { game: CardGameId }) {
   const tableSeats = options.length > 1 ? seats : options[0];
   const maxFriends = Math.max(1, tableSeats - 1);
   const friendCount = Math.min(friends, maxFriends);
-  // tante scelte di posti (Arcobaleno, fino a 8): solo i numeri, in ordine
+  // tante scelte di posti (Uno, fino a 8): solo i numeri, in ordine
   const many = options.length > 4;
   const goals = onlineGoalOptions(game);
   const [goal, setGoal] = useState(defaultGoal(goals, game));
@@ -242,7 +242,7 @@ function Online({ game }: { game: CardGameId }) {
                       ? 'In 2'
                       : n === 3
                         ? 'In 3'
-                        : game === 'tresette-perdere' || game === 'arcobaleno'
+                        : game === 'tresette-perdere' || game === 'uno'
                           ? 'In 4'
                           : 'In 4 a coppie',
               }))}

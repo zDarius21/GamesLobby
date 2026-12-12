@@ -12,7 +12,7 @@ import { PokerTable, usePokerRevealDone } from '@/features/cards/components/Poke
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { BurracoTable } from '@/features/cards/components/BurracoTable';
-import { ArcobalenoTable } from '@/features/cards/components/ArcobalenoTable';
+import { UnoTable } from '@/features/cards/components/UnoTable';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { BlackjackOnlineTable } from '@/features/cards/components/BlackjackOnline';
 import { applyMove, CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
@@ -420,9 +420,9 @@ function RoomGame({
   useEffect(() => {
     if (!needsAuto(state, (s) => bots.includes(s))) return;
     // le pause seguono la velocità delle animazioni di chi fa avanzare la partita
-    // Arcobaleno: con qualcuno da segnalare («Beccato!») si lascia un po' più di tempo per accorgersene
+    // Uno: con qualcuno da segnalare («Beccato!») si lascia un po' più di tempo per accorgersene
     const base =
-      (state.kind === 'trick' && state.phase === 'trickDone' ? 750 : state.kind === 'arcobaleno' && state.exposed !== null ? 1600 : 850) *
+      (state.kind === 'trick' && state.phase === 'trickDone' ? 750 : state.kind === 'uno' && state.exposed !== null ? 1600 : 850) *
       animFactor();
     const t = setTimeout(() => {
       cardGameOp(room.id, 'step', { version: row.version }).catch(() => {});
@@ -518,8 +518,8 @@ function RoomGame({
         <Scala40Table state={state} names={names} onMove={move} />
       ) : state.kind === 'burraco' ? (
         <BurracoTable state={state} names={names} onMove={move} />
-      ) : state.kind === 'arcobaleno' ? (
-        <ArcobalenoTable state={state} names={names} onMove={move} />
+      ) : state.kind === 'uno' ? (
+        <UnoTable state={state} names={names} onMove={move} />
       ) : state.kind === 'poker' ? (
         <PokerTable state={state} names={names} onMove={move} />
       ) : state.kind === 'bjtable' ? (

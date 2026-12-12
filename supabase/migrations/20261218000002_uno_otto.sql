@@ -1,7 +1,7 @@
 -- =========================================================
--- GamesLobby · Arcobaleno online fino a 8 giocatori
+-- GamesLobby · Uno online fino a 8 giocatori
 --
--- Le stanze di carte possono avere fino a 8 posti (posti 0-7). Per ora solo l'Arcobaleno ne usa più di 4:
+-- Le stanze di carte possono avere fino a 8 posti (posti 0-7). Per ora solo l'Uno ne usa più di 4:
 -- da 2 a 8. Va eseguita dopo 20261218000001_card_humans.sql.
 -- La partita la arbitra la Edge Function card-game: va ripubblicata con la versione che accetta 8 giocatori
 -- (npm run build:edge).
@@ -31,7 +31,7 @@ alter table public.card_rooms add constraint card_rooms_seats_check check (seats
 alter table public.card_room_players drop constraint if exists card_room_players_seat_check;
 alter table public.card_room_players add constraint card_room_players_seat_check check (seat between 0 and 7);
 
-/** Il numero di posti è valido per il gioco? (l'Arcobaleno arriva a 8) */
+/** Il numero di posti è valido per il gioco? (l'Uno arriva a 8) */
 create or replace function public.card_game_seats_allowed(p_game text, p_seats smallint)
 returns boolean
 language sql immutable
@@ -40,7 +40,7 @@ as $$
     when p_game = 'briscola' then p_seats in (2, 4)
     when p_game in ('tresette', 'tresette-perdere') then p_seats in (2, 4)
     when p_game = 'burraco' then p_seats in (2, 4)
-    when p_game = 'arcobaleno' then p_seats between 2 and 8
+    when p_game = 'uno' then p_seats between 2 and 8
     when p_game = 'blackjack' then p_seats in (2, 3, 4)
     else p_seats = public.card_game_seats(p_game)
   end;

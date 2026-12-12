@@ -97,9 +97,9 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    private e di gruppo cifrate end-to-end (serve l'app 10.4); `20261213000001_burraco_online.sql` le stanze di
    Burraco (con la nuova `card-game`); `20261214000001_pixel_online.sql` l'online di Pixel Lettere (va eseguita dopo
    quella delle chat); `20261215000001_country_online.sql` l'online di Indovina la nazione (dopo quella di Pixel
-   Lettere); `20261217000001_arcobaleno_online.sql` le stanze dell'Arcobaleno (con la nuova `card-game`);
+   Lettere); `20261217000001_uno_online.sql` le stanze dell'Uno (con la nuova `card-game`);
    `20261218000001_card_humans.sql` la scelta di quanti amici aspettare nelle stanze di carte (gli altri posti al
-   computer); `20261218000002_arcobaleno_otto.sql` le stanze dell'Arcobaleno fino a 8 giocatori (con la nuova
+   computer); `20261218000002_uno_otto.sql` le stanze dell'Uno fino a 8 giocatori (con la nuova
    `card-game`); `20261219000001_play_stats.sql` le statistiche dell'account (Profilo → Statistiche: partite,
    vittorie, ore di gioco, risultati per gioco e contro gli amici).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
@@ -172,11 +172,11 @@ app/                         Schermate (Expo Router)
   play/[game].tsx            Tavolo contro il computer
   card-room/[id].tsx         Stanza e tavolo online
 src/features/
-  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, burraco, arcobaleno, poker,
-                             blackjack, IA (trickAi, scopaAi, scala40Ai, burracoAi, arcobalenoAi, pokerAi), viste online
+  cards/engine/              Motori puri: trick (Briscola, 151, Tresette), scopa, scala40, burraco, uno, poker,
+                             blackjack, IA (trickAi, scopaAi, scala40Ai, burracoAi, unoAi, pokerAi), viste online
                              (views), funzioni comuni (auto)
-  cards/components/          Tavoli (Table, Scala40Table, BurracoTable, ArcobalenoTable, PokerTable, BlackjackTable),
-                             carte (anche quelle disegnate dell'Arcobaleno, ArcoCardView), animazioni, riepiloghi
+  cards/components/          Tavoli (Table, Scala40Table, BurracoTable, UnoTable, PokerTable, BlackjackTable),
+                             carte (anche quelle disegnate dell'Uno, ArcoCardView), animazioni, riepiloghi
   cards/online/              Stanze, chiamate al server, aggiornamenti in tempo reale
   chess/engine/              Scacchi: mosse e FEN (board), partita e notazione (game), computer (ai)
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
@@ -251,7 +251,7 @@ distribuzione, varianti in 2 e in 4, ultima presa della Scopa.
 Il **Burraco** ha test sulle combinazioni (scale e combinazioni, matte, pulito e sporco), su pozzetto e chiusura e
 sui punti di fine smazzata, più partite intere tra computer in 2 e in 4 a ogni livello che controllano che le 108
 carte restino sempre tutte in gioco.
-L'**Arcobaleno** ha test sulle regole (colore o valore, +4 solo senza il colore richiesto, Salta, Inverti e +2 in due e
+L'**UNO** ha test sulle regole (colore o valore, +4 solo senza il colore richiesto, Salta, Inverti e +2 in due e
 in quattro, carta pescata, rimescolo degli scarti), su «Ultima!» e «Beccato!», sui punti di fine smazzata e sulla
 carta pescata nascosta agli altri online, più partite intere tra computer in 2, 3 e 4 a ogni livello che controllano
 che le 108 carte restino sempre tutte in gioco.

@@ -8,7 +8,7 @@ import type { CardGameId } from '../engine/deck';
 import { PokerState } from '../engine/poker';
 import { Scala40State } from '../engine/scala40';
 import { BurracoState } from '../engine/burraco';
-import { ArcobalenoState } from '../engine/arcobaleno';
+import { UnoState } from '../engine/uno';
 import { FrenchCard } from './FrenchCard';
 import { ScopaState } from '../engine/scopa';
 import { formatThirds, TrickState } from '../engine/trick';
@@ -177,9 +177,9 @@ function BurracoBreakdown({ s, names: seat }: { s: BurracoState; names?: string[
   );
 }
 
-function ArcobalenoBreakdown({ s, names: seat }: { s: ArcobalenoState; names?: string[] }) {
+function UnoBreakdown({ s, names: seat }: { s: UnoState; names?: string[] }) {
   const h = s.lastHand!;
-  const names = seat ?? seatNames('arcobaleno', s.numPlayers);
+  const names = seat ?? seatNames('uno', s.numPlayers);
   const short = (n: string) => (n.length > 6 ? n.slice(0, 5) + '.' : n);
   return (
     <View className="gap-3">
@@ -250,8 +250,8 @@ function Breakdown({ state, names }: { state: CardState; names?: string[] }) {
       return <Scala40Breakdown s={state} names={names} />;
     case 'burraco':
       return <BurracoBreakdown s={state} names={names} />;
-    case 'arcobaleno':
-      return <ArcobalenoBreakdown s={state} names={names} />;
+    case 'uno':
+      return <UnoBreakdown s={state} names={names} />;
     case 'poker':
       return <PokerBreakdown s={state} names={names} />;
     case 'blackjack':

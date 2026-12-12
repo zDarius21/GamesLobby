@@ -25,7 +25,7 @@ function shuffle(arr, rng) {
   return a;
 }
 
-// src/features/cards/engine/arcobaleno.ts
+// src/features/cards/engine/uno.ts
 var ARCO_COLORS = ["R", "G", "V", "B"];
 var ARCO_COLOR_NAMES = { R: "Rosso", G: "Giallo", V: "Verde", B: "Blu" };
 var ARCO_HAND = 7;
@@ -51,11 +51,11 @@ function newArcoDeck() {
   for (let k = 0; k < 4; k++) deck.push(`NJ${k}`, `NQ${k}`);
   return deck;
 }
-function createArcobalenoGame(seed, players = 4, target = ARCO_GOALS[0]) {
+function createUnoGame(seed, players = 4, target = ARCO_GOALS[0]) {
   const n = players >= 2 && players <= ARCO_MAX_PLAYERS ? players : 4;
   return deal({
-    kind: "arcobaleno",
-    game: "arcobaleno",
+    kind: "uno",
+    game: "uno",
     numPlayers: n,
     hands: [],
     stock: [],
@@ -266,7 +266,7 @@ function catchLast(s, p) {
   event(t, { type: "caught", player: p, target, count: got.length });
   return t;
 }
-function arcobalenoAct(s, p, a) {
+function unoAct(s, p, a) {
   switch (a.type) {
     case "play":
       return play(s, p, a.card, a.color);
@@ -280,12 +280,12 @@ function arcobalenoAct(s, p, a) {
       return catchLast(s, p);
   }
 }
-function nextArcobalenoHand(s) {
+function nextUnoHand(s) {
   if (s.phase !== "handOver") return s;
   return deal({ ...s, dealer: (s.dealer + 1) % s.numPlayers, scores: s.scores.slice() });
 }
 
-// src/features/cards/engine/arcobalenoAi.ts
+// src/features/cards/engine/unoAi.ts
 var CALL_CHANCE = { easy: 0.6, medium: 0.9, hard: 1 };
 var CATCH_CHANCE = { easy: 0.35, medium: 0.7, hard: 1 };
 function bestArcoColor(hand, rng, without2) {
@@ -3345,8 +3345,8 @@ function createCardState(game, seed, players, level, goal, blackjack, poker) {
       return createScala40Game(seed);
     case "burraco":
       return createBurracoGame(seed, players, goal);
-    case "arcobaleno":
-      return createArcobalenoGame(seed, players, goal);
+    case "uno":
+      return createUnoGame(seed, players, goal);
     case "texas":
       return createPokerGame(seed, goal, poker);
     default:
@@ -3362,7 +3362,7 @@ function currentActor(state) {
     case "scala40":
     case "burraco":
       return state.phase === "draw" || state.phase === "play" ? state.turn : -1;
-    case "arcobaleno":
+    case "uno":
       return state.phase === "playing" ? state.turn : -1;
     case "poker":
       return state.phase === "betting" ? state.turn : -1;
@@ -3399,8 +3399,8 @@ function autoStep(state, level, rng) {
       return state.phase === "draw" ? scala40AiDraw(state, state.turn, level) : scala40AiPlay(state, state.turn, level, rng);
     case "burraco":
       return state.phase === "draw" ? burracoAiDraw(state, state.turn, level) : burracoAiPlay(state, state.turn, level, rng);
-    case "arcobaleno":
-      return arcobalenoAct(state, state.turn, chooseArcoAction(state, state.turn, level, rng));
+    case "uno":
+      return unoAct(state, state.turn, chooseArcoAction(state, state.turn, level, rng));
     case "poker":
       try {
         return pokerAct(state, state.turn, choosePokerAction(state, state.turn, level, rng));
@@ -3455,9 +3455,9 @@ function applyMove(state, seat, m) {
           return burracoDiscard(state, seat, m.card);
       }
       break;
-    case "arcobaleno":
+    case "uno":
       if (m.kind !== "arco") break;
-      return arcobalenoAct(state, seat, m.action);
+      return unoAct(state, seat, m.action);
     case "poker":
       if (m.kind !== "poker") break;
       return pokerAct(state, seat, m.action);
@@ -3480,8 +3480,8 @@ function nextHandOf(state) {
       return nextScala40Hand(state);
     case "burraco":
       return nextBurracoHand(state);
-    case "arcobaleno":
-      return nextArcobalenoHand(state);
+    case "uno":
+      return nextUnoHand(state);
     case "poker":
       return nextPokerHand(state);
     case "blackjack":
@@ -3627,7 +3627,7 @@ function viewFor(state, seat) {
         seed: 0
       };
     }
-    case "arcobaleno": {
+    case "uno": {
       const s = state;
       const e = s.lastEvent;
       const h = s.lastHand;

@@ -1,4 +1,4 @@
-// Disegna le carte dell'Arcobaleno (nessuna immagine esterna): una PNG per ogni carta in assets/cards/arcobaleno/
+// Disegna le carte dell'uno (nessuna immagine esterna): una PNG per ogni carta in assets/cards/uno/
 // (nome = colore + valore, es. R7.png, BS.png, NQ.png; retro.png) e l'elenco in
 // src/features/cards/components/arcoImages.ts.
 // Serve il convertitore resvg, che non è tra le dipendenze del progetto:
@@ -10,7 +10,7 @@ const path = require('path');
 const { Resvg } = require('@resvg/resvg-js');
 
 const root = path.join(__dirname, '..');
-const outDir = path.join(root, 'assets', 'cards', 'arcobaleno');
+const outDir = path.join(root, 'assets', 'cards', 'uno');
 const iconsDir = path.join(root, 'node_modules', '@expo', 'vector-icons', 'build', 'vendor', 'react-native-vector-icons');
 const GLYPHS = require(path.join(iconsDir, 'glyphmaps', 'MaterialCommunityIcons.json'));
 const ICON_FONT = path.join(iconsDir, 'Fonts', 'MaterialCommunityIcons.ttf');
@@ -112,11 +112,11 @@ const codes = [...COLORS.flatMap((c) => VALUES.map((v) => c + v)), 'NJ', 'NQ'];
 for (const code of codes) render(front(code[0], code[1]), `${code}.png`);
 render(back(), 'retro.png');
 
-let ts = "/** Immagini delle carte dell'Arcobaleno (FILE GENERATO da scripts/build-arco-cards.js). */\n";
+let ts = "/** Immagini delle carte dell'Uno (FILE GENERATO da scripts/build-arco-cards.js). */\n";
 ts += '/** Chiave: colore + valore della carta (es. "R7", "BS", "NQ"), cioè i primi due caratteri del codice. */\n';
 ts += 'export const ARCO_CARD_IMAGES: Record<string, number> = {\n';
-for (const code of codes) ts += `  ${code}: require('../../../../assets/cards/arcobaleno/${code}.png'),\n`;
+for (const code of codes) ts += `  ${code}: require('../../../../assets/cards/uno/${code}.png'),\n`;
 ts += '};\n\n';
-ts += "export const ARCO_BACK_IMAGE: number = require('../../../../assets/cards/arcobaleno/retro.png');\n";
+ts += "export const ARCO_BACK_IMAGE: number = require('../../../../assets/cards/uno/retro.png');\n";
 fs.writeFileSync(path.join(root, 'src', 'features', 'cards', 'components', 'arcoImages.ts'), ts);
 console.log(`${codes.length + 1} carte in ${path.relative(root, outDir)}`);

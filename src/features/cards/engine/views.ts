@@ -3,7 +3,7 @@
  * il posto 0 (come contro il computer) e le carte che non deve vedere sono nascoste ("??").
  */
 import type { CardState } from './auto';
-import type { ArcobalenoState } from './arcobaleno';
+import type { UnoState } from './uno';
 import type { BurracoState } from './burraco';
 import type { PokerState } from './poker';
 import type { Scala40State } from './scala40';
@@ -150,8 +150,8 @@ export function viewFor(state: CardState, seat: number): CardState {
         seed: 0,
       };
     }
-    case 'arcobaleno': {
-      const s: ArcobalenoState = state;
+    case 'uno': {
+      const s: UnoState = state;
       const e = s.lastEvent;
       const h = s.lastHand;
       return {

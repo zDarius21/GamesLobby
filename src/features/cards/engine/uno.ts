@@ -1,5 +1,5 @@
 /**
- * Arcobaleno: gioco a perdere le carte con un mazzo di 108 carte a quattro colori, da 2 a 8 giocatori
+ * UNO: gioco a perdere le carte con un mazzo di 108 carte a quattro colori, da 2 a 8 giocatori
  * (sul telefono contro il computer fino a 4, online fino a 8).
  *
  * Carta = "<colore><valore><copia>":
@@ -105,9 +105,9 @@ export interface ArcoHandResult {
   points: number[];
 }
 
-export interface ArcobalenoState {
-  kind: 'arcobaleno';
-  game: 'arcobaleno';
+export interface UnoState {
+  kind: 'uno';
+  game: 'uno';
   numPlayers: number;
   hands: ArcoCard[][];
   stock: ArcoCard[];
@@ -148,11 +148,11 @@ export type ArcoAction =
 
 // ---------- Creazione ----------
 
-export function createArcobalenoGame(seed: number, players = 4, target = ARCO_GOALS[0]): ArcobalenoState {
+export function createUnoGame(seed: number, players = 4, target = ARCO_GOALS[0]): UnoState {
   const n = players >= 2 && players <= ARCO_MAX_PLAYERS ? players : 4;
   return deal({
-    kind: 'arcobaleno',
-    game: 'arcobaleno',
+    kind: 'uno',
+    game: 'uno',
     numPlayers: n,
     hands: [],
     stock: [],
@@ -176,7 +176,7 @@ export function createArcobalenoGame(seed: number, players = 4, target = ARCO_GO
   });
 }
 
-function deal(s: ArcobalenoState): ArcobalenoState {
+function deal(s: UnoState): UnoState {
   const handNo = s.handNo + 1;
   const n = s.numPlayers;
   const deck = shuffle(newArcoDeck(), mulberry32((s.seed + handNo * 7919) >>> 0));
@@ -212,16 +212,16 @@ function check(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
 }
 
-export const arcoTop = (s: ArcobalenoState): ArcoCard => s.discard[s.discard.length - 1];
+export const arcoTop = (s: UnoState): ArcoCard => s.discard[s.discard.length - 1];
 
 /** Posto che viene `steps` turni dopo `p`, nel verso del giro. */
-export function arcoNext(s: Pick<ArcobalenoState, 'numPlayers' | 'direction'>, p: number, steps = 1): number {
+export function arcoNext(s: Pick<UnoState, 'numPlayers' | 'direction'>, p: number, steps = 1): number {
   const n = s.numPlayers;
   return (((p + s.direction * steps) % n) + n) % n;
 }
 
 /** La carta si può mettere sopra gli scarti (senza contare la regola del +4)? */
-function matches(s: ArcobalenoState, c: ArcoCard): boolean {
+function matches(s: UnoState, c: ArcoCard): boolean {
   if (isArcoWild(c)) return true;
   if (arcoColorOf(c) === s.color) return true;
   const top = arcoTop(s);
@@ -229,10 +229,10 @@ function matches(s: ArcobalenoState, c: ArcoCard): boolean {
 }
 
 /** Il giocatore ha carte del colore da seguire? (il +4 si gioca solo senza) */
-const hasColor = (s: ArcobalenoState, p: number) => s.hands[p].some((c) => !isArcoWild(c) && arcoColorOf(c) === s.color);
+const hasColor = (s: UnoState, p: number) => s.hands[p].some((c) => !isArcoWild(c) && arcoColorOf(c) === s.color);
 
 /** Perché la carta non si può giocare adesso (null: si può). */
-export function arcoPlayError(s: ArcobalenoState, p: number, c: ArcoCard): string | null {
+export function arcoPlayError(s: UnoState, p: number, c: ArcoCard): string | null {
   if (s.phase !== 'playing' || s.turn !== p) return 'Non è il tuo turno';
   if (!s.hands[p].includes(c)) return 'Non hai questa carta';
   if (s.drawn && c !== s.drawn) return 'Puoi giocare solo la carta che hai pescato, oppure passare';
@@ -244,13 +244,13 @@ export function arcoPlayError(s: ArcobalenoState, p: number, c: ArcoCard): strin
 }
 
 /** Carte che il giocatore può giocare adesso. */
-export function arcoLegalPlays(s: ArcobalenoState, p: number): ArcoCard[] {
+export function arcoLegalPlays(s: UnoState, p: number): ArcoCard[] {
   if (s.phase !== 'playing' || s.turn !== p) return [];
   return s.hands[p].filter((c) => arcoPlayError(s, p, c) === null);
 }
 
 /** Si può dire «Ultima!» adesso? */
-export function canCallLast(s: ArcobalenoState, p: number): boolean {
+export function canCallLast(s: UnoState, p: number): boolean {
   if (s.phase !== 'playing' || s.called[p]) return false;
   const left = s.hands[p].length;
   // con una carta, se non l'hai detto (finché nessuno ti ha sorpreso)
@@ -260,12 +260,12 @@ export function canCallLast(s: ArcobalenoState, p: number): boolean {
 }
 
 /** Si può segnalare chi non ha detto «Ultima!»? */
-export const canCatch = (s: ArcobalenoState, p: number) => s.phase === 'playing' && s.exposed !== null && s.exposed !== p;
+export const canCatch = (s: UnoState, p: number) => s.phase === 'playing' && s.exposed !== null && s.exposed !== p;
 
 // ---------- Azioni ----------
 
 /** Copia modificabile dello stato. */
-function clone(s: ArcobalenoState): ArcobalenoState {
+function clone(s: UnoState): UnoState {
   return {
     ...s,
     hands: s.hands.map((h) => h.slice()),
@@ -275,13 +275,13 @@ function clone(s: ArcobalenoState): ArcobalenoState {
   };
 }
 
-function event(t: ArcobalenoState, e: Omit<ArcoEvent, 'no'>) {
+function event(t: UnoState, e: Omit<ArcoEvent, 'no'>) {
   t.eventNo += 1;
   t.lastEvent = { ...e, no: t.eventNo };
 }
 
 /** Pesca fino a `k` carte (se il mazzo finisce si rimescolano gli scarti tranne quello in cima). Restituisce le carte. */
-function drawInto(t: ArcobalenoState, p: number, k: number): ArcoCard[] {
+function drawInto(t: UnoState, p: number, k: number): ArcoCard[] {
   const got: ArcoCard[] = [];
   for (let i = 0; i < k; i++) {
     if (t.stock.length === 0) {
@@ -300,7 +300,7 @@ function drawInto(t: ArcobalenoState, p: number, k: number): ArcoCard[] {
 }
 
 /** Chiude la smazzata: chi ha finito le carte prende i punti di quelle rimaste agli altri. */
-function endHand(t: ArcobalenoState, winner: number): ArcobalenoState {
+function endHand(t: UnoState, winner: number): UnoState {
   const left = t.hands.map((h) => h.reduce((a, c) => a + arcoPoints(c), 0));
   const total = left.reduce((a, b) => a + b, 0);
   const points = t.hands.map((_, p) => (p === winner ? total : 0));
@@ -316,7 +316,7 @@ function endHand(t: ArcobalenoState, winner: number): ArcobalenoState {
   };
 }
 
-function play(s: ArcobalenoState, p: number, card: ArcoCard, chosen?: ArcoColor): ArcobalenoState {
+function play(s: UnoState, p: number, card: ArcoCard, chosen?: ArcoColor): UnoState {
   const err = arcoPlayError(s, p, card);
   check(!err, err!);
   const wild = isArcoWild(card);
@@ -357,7 +357,7 @@ function play(s: ArcobalenoState, p: number, card: ArcoCard, chosen?: ArcoColor)
   return t;
 }
 
-function draw(s: ArcobalenoState, p: number): ArcobalenoState {
+function draw(s: UnoState, p: number): UnoState {
   check(s.phase === 'playing' && s.turn === p, 'Non è il tuo turno');
   check(!s.drawn, 'Hai già pescato: gioca la carta pescata oppure passa');
   const t = clone(s);
@@ -374,7 +374,7 @@ function draw(s: ArcobalenoState, p: number): ArcobalenoState {
   return t;
 }
 
-function pass(s: ArcobalenoState, p: number): ArcobalenoState {
+function pass(s: UnoState, p: number): UnoState {
   check(s.phase === 'playing' && s.turn === p, 'Non è il tuo turno');
   check(!!s.drawn, 'Prima devi pescare una carta');
   const t = clone(s);
@@ -385,7 +385,7 @@ function pass(s: ArcobalenoState, p: number): ArcobalenoState {
   return t;
 }
 
-function callLast(s: ArcobalenoState, p: number): ArcobalenoState {
+function callLast(s: UnoState, p: number): UnoState {
   check(canCallLast(s, p), s.called[p] ? "Hai già detto «Ultima!»" : "Puoi dire «Ultima!» solo quando stai per restare con una carta");
   const t = clone(s);
   t.called[p] = true;
@@ -394,7 +394,7 @@ function callLast(s: ArcobalenoState, p: number): ArcobalenoState {
   return t;
 }
 
-function catchLast(s: ArcobalenoState, p: number): ArcobalenoState {
+function catchLast(s: UnoState, p: number): UnoState {
   check(canCatch(s, p), 'Non c\'è nessuno da segnalare');
   const t = clone(s);
   const target = t.exposed!;
@@ -405,7 +405,7 @@ function catchLast(s: ArcobalenoState, p: number): ArcobalenoState {
 }
 
 /** Applica l'azione del giocatore `p` (lancia un errore se non è valida). */
-export function arcobalenoAct(s: ArcobalenoState, p: number, a: ArcoAction): ArcobalenoState {
+export function unoAct(s: UnoState, p: number, a: ArcoAction): UnoState {
   switch (a.type) {
     case 'play':
       return play(s, p, a.card, a.color);
@@ -420,12 +420,12 @@ export function arcobalenoAct(s: ArcobalenoState, p: number, a: ArcoAction): Arc
   }
 }
 
-export function nextArcobalenoHand(s: ArcobalenoState): ArcobalenoState {
+export function nextUnoHand(s: UnoState): UnoState {
   if (s.phase !== 'handOver') return s;
   return deal({ ...s, dealer: (s.dealer + 1) % s.numPlayers, scores: s.scores.slice() });
 }
 
-export function arcobalenoOutcome(s: ArcobalenoState): 'won' | 'lost' | 'draw' {
+export function unoOutcome(s: UnoState): 'won' | 'lost' | 'draw' {
   const best = Math.max(...s.scores);
   if (s.scores[0] < best) return 'lost';
   return s.scores.filter((v) => v === best).length > 1 ? 'draw' : 'won';

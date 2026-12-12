@@ -1,7 +1,7 @@
 -- =========================================================
 -- GamesLobby · carte online: quanti amici veri
 --
--- Chi crea una stanza sceglie, oltre ai posti al tavolo, quanti amici aspettare: per esempio Arcobaleno in 4
+-- Chi crea una stanza sceglie, oltre ai posti al tavolo, quanti amici aspettare: per esempio Uno in 4
 -- contro 1 amico = tu, un amico e due giocatori del computer. Nella nuova colonna humans c'è quante persone
 -- possono sedersi (chi crea la stanza compreso): quando sono arrivate, gli altri non entrano più ("stanza
 -- piena") e i posti rimasti li occupa il computer. null = tutti i posti sono per persone, come prima.

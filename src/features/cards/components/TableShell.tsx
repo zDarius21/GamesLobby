@@ -82,7 +82,7 @@ export function TableShell({
         </View>
 
         {scores && scores.length > 0 && (
-          // con più di 4 giocatori (Arcobaleno online) i punteggi vanno su due righe
+          // con più di 4 giocatori (Uno online) i punteggi vanno su due righe
           <View className="mb-1 flex-row flex-wrap gap-1.5">
             {scores.map((sc, i) => (
               <View

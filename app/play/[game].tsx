@@ -8,7 +8,7 @@ import { PokerTable, usePokerRevealDone } from '@/features/cards/components/Poke
 import { TableShell } from '@/features/cards/components/TableShell';
 import { Scala40Table } from '@/features/cards/components/Scala40Table';
 import { BurracoTable } from '@/features/cards/components/BurracoTable';
-import { ArcobalenoTable } from '@/features/cards/components/ArcobalenoTable';
+import { UnoTable } from '@/features/cards/components/UnoTable';
 import { BlackjackTable } from '@/features/cards/components/BlackjackTable';
 import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
@@ -46,13 +46,13 @@ function Play({ game }: { game: CardGameId }) {
   useEffect(() => {
     if (!state || !needsAutoStep(state)) return;
     // le pause seguono la velocità delle animazioni scelta nel profilo
-    // Arcobaleno: con qualcuno da segnalare («Beccato!») si lascia un po' più di tempo per accorgersene
+    // Uno: con qualcuno da segnalare («Beccato!») si lascia un po' più di tempo per accorgersene
     const delay =
       (state.phase === 'trickDone'
         ? 750
-        : state.kind === 'arcobaleno' && state.exposed !== null
+        : state.kind === 'uno' && state.exposed !== null
           ? 1600
-          : state.kind === 'scala40' || state.kind === 'burraco' || state.kind === 'arcobaleno'
+          : state.kind === 'scala40' || state.kind === 'burraco' || state.kind === 'uno'
             ? 900
             : 750) * animF;
     const t = setTimeout(() => step(game), delay);
@@ -170,8 +170,8 @@ function Play({ game }: { game: CardGameId }) {
         <Scala40Table state={state} onMove={(m) => humanMove(game, m)} />
       ) : state.kind === 'burraco' ? (
         <BurracoTable state={state} onMove={(m) => humanMove(game, m)} />
-      ) : state.kind === 'arcobaleno' ? (
-        <ArcobalenoTable state={state} onMove={(m) => humanMove(game, m)} />
+      ) : state.kind === 'uno' ? (
+        <UnoTable state={state} onMove={(m) => humanMove(game, m)} />
       ) : state.kind === 'blackjack' ? (
         <BlackjackTable state={state} onAct={(a) => humanMove(game, { kind: 'blackjack', action: a })} />
       ) : state.kind === 'poker' ? (

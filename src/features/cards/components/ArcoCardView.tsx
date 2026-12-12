@@ -1,5 +1,5 @@
 import { Image, Pressable, View, ViewStyle } from 'react-native';
-import { ArcoCard, ArcoColor, arcoCardName } from '../engine/arcobaleno';
+import { ArcoCard, ArcoColor, arcoCardName } from '../engine/uno';
 import { ARCO_BACK_IMAGE, ARCO_CARD_IMAGES } from './arcoImages';
 
 /** Altezza / larghezza delle carte (le immagini sono 240 × 360). */
@@ -14,7 +14,7 @@ export const ARCO_PALETTE: Record<ArcoColor, { fill: string; dark: string }> = {
 };
 
 /**
- * Carta dell'Arcobaleno: un'immagine di assets/cards/arcobaleno/ (vedi arcoImages.ts).
+ * Carta dell'Uno: un'immagine di assets/cards/uno/ (vedi arcoImages.ts).
  * Il codice della carta è colore + valore + copia: l'immagine si sceglie coi primi due caratteri.
  */
 export function ArcoCardView({

@@ -25,7 +25,7 @@ app.config.js, plugins\, google-services.json, icone), oppure con -Ricompila.
 -SenzaMetro: chiude Metro, se è acceso, e l'app usa il JavaScript dentro l'APK, come sul telefono (quello
 dell'ultima compilazione).
 
-Infine apre l'app sul gioco scelto (Arcobaleno se non dici niente).
+Infine apre l'app sul gioco scelto (Uno se non dici niente).
 
 Nota: l'emulatore usa Android "puro" di Google con le misure di un Galaxy: non c'è l'interfaccia
 One UI di Samsung, ma schermo, proporzioni e densità sono quelle del telefono scelto.
@@ -34,7 +34,7 @@ One UI di Samsung, ma schermo, proporzioni e densità sono quelle del telefono s
 Galaxy da imitare: S25 (predefinito), A56, S25Ultra, ZFlip.
 
 .PARAMETER Gioco
-Gioco di carte da aprire all'avvio (l'id del gioco, es. arcobaleno, briscola, scopa).
+Gioco di carte da aprire all'avvio (l'id del gioco, es. uno, briscola, scopa).
 Con -Gioco lobby si apre la lobby.
 
 .PARAMETER Ricompila
@@ -80,7 +80,7 @@ Cartella dell'Android SDK da usare. Di solito non serve: lo script la trova da s
 param(
     [ValidateSet('S25', 'A56', 'S25Ultra', 'ZFlip')]
     [string]$Telefono = 'S25',
-    [string]$Gioco = 'arcobaleno',
+    [string]$Gioco = 'uno',
     [switch]$Ricompila,
     [switch]$SenzaMetro,
     [switch]$LasciaFinestre,

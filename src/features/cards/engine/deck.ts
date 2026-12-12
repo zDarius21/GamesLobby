@@ -52,7 +52,7 @@ export type CardGameId =
   | 'tresette-perdere'
   | 'scala40'
   | 'burraco'
-  | 'arcobaleno'
+  | 'uno'
   | 'texas'
   | 'blackjack';
 

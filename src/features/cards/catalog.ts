@@ -348,9 +348,9 @@ export const CARD_GAMES: Record<CardGameId, CardGameInfo> = {
       },
     ],
   },
-  arcobaleno: {
-    id: 'arcobaleno',
-    name: 'Arcobaleno',
+  uno: {
+    id: 'uno',
+    name: 'UNO',
     tagline: 'Abbina colori e numeri, liberati di tutte le carte e grida «Ultima!»',
     players: 'Tu contro tre avversari',
     playersBy: { 4: 'Tu contro tre avversari', 3: 'Tu contro due avversari', 2: 'Tu contro il computer' },
@@ -487,14 +487,14 @@ export function isCardGameId(v: unknown): v is CardGameId {
 
 /** Giocatori predefiniti per gioco (alcuni giochi si possono fare anche in 2 o in 4). */
 function defaultPlayers(id: CardGameId): number {
-  return ['scopone', 'tresette', 'tresette-perdere', 'texas', 'arcobaleno'].includes(id) ? 4 : 2;
+  return ['scopone', 'tresette', 'tresette-perdere', 'texas', 'uno'].includes(id) ? 4 : 2;
 }
 
 /** Nomi dei posti a tavola (0 = tu). */
 export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[] {
   if (id === 'blackjack') return ['Tu', 'Banco'];
   if (players === 2) return ['Tu', 'Computer'];
-  if (id === 'arcobaleno') {
+  if (id === 'uno') {
     if (players === 3) return ['Tu', 'Destra', 'Sinistra'];
     if (players === 4) return ['Tu', 'Destra', 'Fronte', 'Sinistra'];
     // online si arriva a 8: lì i nomi veri arrivano dal server
@@ -509,7 +509,7 @@ export function seatNames(id: CardGameId, players = defaultPlayers(id)): string[
 export function teamNames(id: CardGameId, players = defaultPlayers(id)): string[] {
   if (id === 'blackjack') return ['Fiches'];
   if (players === 2) return ['Tu', 'Computer'];
-  if (id === 'tresette-perdere' || id === 'texas' || id === 'arcobaleno') return seatNames(id, players);
+  if (id === 'tresette-perdere' || id === 'texas' || id === 'uno') return seatNames(id, players);
   return ['Noi', 'Loro'];
 }
 
@@ -520,7 +520,7 @@ export function goalCaption(game: CardGameId, goal?: number): string {
   if (game === 'tresette-perdere') return `si perde a ${goal ?? 21}: vince chi ha meno punti`;
   if (game === 'texas') return `${fmtPokerChips(goal ?? START_CHIPS)} fiches a testa`;
   if (game === 'burraco') return `vince chi arriva prima a ${goal ?? 2005}`;
-  if (game === 'arcobaleno') return `vince chi arriva prima a ${goal ?? 500} punti`;
+  if (game === 'uno') return `vince chi arriva prima a ${goal ?? 500} punti`;
   if (game === 'blackjack') return `si parte da 1000 fiches: vince chi arriva a ${goal ?? 2500} (o chi ne ha di più dopo 30 mani)`;
   return '';
 }

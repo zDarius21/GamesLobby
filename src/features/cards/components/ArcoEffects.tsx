@@ -1,5 +1,5 @@
 /**
- * Effetti delle carte speciali dell'Arcobaleno, sopra il tavolo:
+ * Effetti delle carte speciali dell'Uno, sopra il tavolo:
  * - +2 e +4 (e la penalità di «Beccato!»): le carte volano dal mazzo a chi deve pescarle, una alla volta,
  *   e sul suo posto compare «+4» (se tocca a te le carte arrivano nella tua mano e «+4» compare sopra);
  * - Inverti: una grande freccia gira intorno agli scarti nel nuovo verso del giro;
@@ -12,7 +12,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useAnimFactor } from '@/ui/animationSpeed';
-import { ARCO_COLOR_NAMES, ArcoColor, ArcoEvent } from '../engine/arcobaleno';
+import { ARCO_COLOR_NAMES, ArcoColor, ArcoEvent } from '../engine/uno';
 import { ARCO_PALETTE, ARCO_RATIO, ArcoCardView } from './ArcoCardView';
 
 export type Pt = { x: number; y: number };

@@ -123,7 +123,7 @@ function Home({ game }: { game: CardGameId }) {
           <SegmentedControl
             options={options.map((n) => ({
               value: String(n),
-              label: n === 2 ? 'In 2' : n === 3 ? 'In 3' : game === 'tresette-perdere' || game === 'arcobaleno' ? 'In 4' : 'In 4 a coppie',
+              label: n === 2 ? 'In 2' : n === 3 ? 'In 3' : game === 'tresette-perdere' || game === 'uno' ? 'In 4' : 'In 4 a coppie',
             }))}
             value={String(players)}
             onChange={(v) => setPlayers(Number(v))}

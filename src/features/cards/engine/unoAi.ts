@@ -1,5 +1,5 @@
 /**
- * Computer dell'Arcobaleno.
+ * Computer dell'Uno.
  * - Facile: gioca una carta valida a caso, a volte si dimentica di dire «Ultima!» e di segnalare gli altri.
  * - Medio: tiene i jolly per quando servono, si libera prima delle carte che valgono di più.
  * - Difficile: attacca chi sta per chiudere (+2, salta, +4), resta sul colore di cui ha più carte e non si
@@ -17,11 +17,11 @@ import {
   arcoNext,
   arcoPoints,
   arcoValueOf,
-  ArcobalenoState,
+  UnoState,
   canCallLast,
   canCatch,
   isArcoWild,
-} from './arcobaleno';
+} from './uno';
 
 /** Probabilità di dire «Ultima!» in tempo e di segnalare chi non l'ha detto. */
 const CALL_CHANCE: Record<AiLevel, number> = { easy: 0.6, medium: 0.9, hard: 1 };
@@ -35,7 +35,7 @@ export function bestArcoColor(hand: ArcoCard[], rng: Rng, without?: ArcoCard): A
   return best[Math.floor(rng() * best.length)];
 }
 
-export function chooseArcoAction(s: ArcobalenoState, p: number, level: AiLevel, rng: Rng): ArcoAction {
+export function chooseArcoAction(s: UnoState, p: number, level: AiLevel, rng: Rng): ArcoAction {
   // chi è rimasto con una carta senza dirlo: lo si segnala prima di giocare
   if (canCatch(s, p) && rng() < CATCH_CHANCE[level]) return { type: 'catch' };
   // «Ultima!» prima di giocare la penultima carta (se non se ne dimentica)
@@ -70,7 +70,7 @@ export function chooseArcoAction(s: ArcobalenoState, p: number, level: AiLevel, 
   return playAction(s, p, best, level, rng);
 }
 
-function playAction(s: ArcobalenoState, p: number, card: ArcoCard, level: AiLevel, rng: Rng): ArcoAction {
+function playAction(s: UnoState, p: number, card: ArcoCard, level: AiLevel, rng: Rng): ArcoAction {
   if (!isArcoWild(card)) return { type: 'play', card };
   const color = level === 'easy' ? ARCO_COLORS[Math.floor(rng() * 4)] : bestArcoColor(s.hands[p], rng, card);
   return { type: 'play', card, color };

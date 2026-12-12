@@ -24,13 +24,13 @@ import {
   arcoLegalPlays,
   arcoPlayError,
   arcoTop,
-  ArcobalenoState,
+  UnoState,
   canCallLast,
   canCatch,
   CAUGHT_PENALTY,
   isArcoWild,
   sortArcoHand,
-} from '../engine/arcobaleno';
+} from '../engine/uno';
 import { ARCO_PALETTE, ARCO_RATIO, ArcoCardView } from './ArcoCardView';
 import { ArcoEffects, ArcoSpot, Pt } from './ArcoEffects';
 import { FlyIn, FROM_DECK_TO_HAND, Vec } from './CardMotion';
@@ -61,7 +61,7 @@ function describe(e: ArcoEvent, names: string[]): string {
   const tgt = e.target === undefined ? '' : (names[e.target] ?? '…');
   switch (e.type) {
     case 'call':
-      return me ? 'Hai detto «Ultima!»' : `${who} ha detto «Ultima!»`;
+      return me ? 'Hai detto «UNO!»' : `${who} ha detto «UNO!»`;
     case 'caught':
       return tgtMe
         ? `${who} ti ha beccato: peschi ${e.count} carte`
@@ -100,20 +100,20 @@ function Pulse({ active, children }: { active: boolean; children: React.ReactNod
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** Tavolo dell'Arcobaleno. */
-export function ArcobalenoTable({
+/** Tavolo dell'UNO. */
+export function UnoTable({
   state,
   onMove,
   names: given,
 }: {
-  state: ArcobalenoState;
+  state: UnoState;
   onMove: MoveHandler;
   /** Nomi dei posti (0 = tu). */
   names?: string[];
 }) {
   const { width: screenW } = useWindowDimensions();
   const n = state.numPlayers;
-  const names = given ?? seatNames('arcobaleno', n);
+  const names = given ?? seatNames('uno', n);
   const [message, setMessage] = useState<string | null>(null);
   const [pendingWild, setPendingWild] = useState<ArcoCard | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,7 +151,7 @@ export function ArcobalenoTable({
     run({ type: 'play', card: c });
   };
 
-  // ---------- Avvisi grandi: «Ultima!» e «Beccato!» ----------
+  // ---------- Avvisi grandi: «UNO!» e «Beccato!» ----------
   const [popup, setPopup] = useState<ArcoEvent | null>(null);
   // gli eventi già successi quando si apre il tavolo non si mostrano
   const seen = useRef(state.lastEvent?.no ?? 0);
@@ -279,7 +279,7 @@ export function ArcobalenoTable({
               </View>
               {count === 1 && state.called[p] && (
                 <View className="rounded-full bg-rose-600 px-2 py-0.5">
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>ULTIMA!</Text>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>UNO!</Text>
                 </View>
               )}
             </View>
@@ -357,7 +357,7 @@ export function ArcobalenoTable({
           <Pulse active>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Beccato! ${exposedName} non ha detto Ultima`}
+              accessibilityLabel={`Beccato! ${exposedName} non ha detto UNO`}
               onPress={() => run({ type: 'catch' })}
               className="flex-row items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 active:opacity-80"
             >
@@ -382,7 +382,7 @@ export function ArcobalenoTable({
           <Pulse active={callable && state.exposed === 0}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Ultima! Dichiara che stai per restare con una carta"
+              accessibilityLabel="UNO! Dichiara che stai per restare con una carta"
               accessibilityState={{ disabled: !callable }}
               disabled={!callable || busy}
               onPress={() => run({ type: 'call' })}
@@ -394,7 +394,7 @@ export function ArcobalenoTable({
               }}
             >
               <MaterialCommunityIcons name={iCalled ? 'check-bold' : 'bullhorn'} size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900', opacity: callable || iCalled ? 1 : 0.55 }}>ULTIMA!</Text>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '900', opacity: callable || iCalled ? 1 : 0.55 }}>UNO!</Text>
             </Pressable>
           </Pulse>
           {myTurn && !state.drawn && (
@@ -487,7 +487,7 @@ export function ArcobalenoTable({
               }}
             >
               <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: 1 }}>
-                {popup.type === 'call' ? 'ULTIMA!' : 'BECCATO!'}
+                {popup.type === 'call' ? 'UNO!' : 'BECCATO!'}
               </Text>
               <Text style={{ color: '#fde68a', fontSize: 15, fontWeight: '700', textAlign: 'center' }}>
                 {popup.type === 'call'
@@ -495,7 +495,7 @@ export function ArcobalenoTable({
                     ? 'Ti resta una sola carta'
                     : `${names[popup.player]} ha una sola carta`
                   : popup.target === 0
-                    ? `Non hai detto «Ultima!»: peschi ${popup.count ?? CAUGHT_PENALTY} carte`
+                    ? `Non hai detto «UNO!»: peschi ${popup.count ?? CAUGHT_PENALTY} carte`
                     : `${names[popup.target!]} pesca ${popup.count ?? CAUGHT_PENALTY} carte`}
               </Text>
             </View>
