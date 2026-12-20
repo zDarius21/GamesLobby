@@ -8,7 +8,7 @@ import { Alert, AppState, Modal, Pressable, Text, View } from 'react-native';
 import { FCard, fCardName, FRANK_LABELS, fRank, FSuit, fSuit } from '@/features/cards/engine/french';
 import { CARD_RATIO } from '@/features/cards/components/PlayingCard';
 import { TableShell } from '@/features/cards/components/TableShell';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 import { formatTime } from '@/features/minesweeper/engine';
 import { StatTile } from '@/features/stats/StatTile';
 import { AppText, Button, Card, Screen, SegmentedControl } from '@/ui/components';
@@ -424,7 +424,8 @@ export function SolitairePlay<S, M extends string>({
   const stats = store((s) => s.stats);
   const [hiddenResult, setHiddenResult] = useState<string | null>(null);
   const [, tick] = useState(0);
-  useCloseOnLeave(() => store.getState().cancel());
+  // uscendo la partita si chiude: persa se avevi già fatto una mossa (allora indietro chiede conferma)
+  const allowExit = useLeaveGame(isSolitaireInProgress(session), () => store.getState().abandon());
 
   // il tempo scorre solo con la partita sullo schermo e l'app in primo piano
   useFocusEffect(
@@ -475,23 +476,13 @@ export function SolitairePlay<S, M extends string>({
     Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
       { text: 'Continua a giocare', style: 'cancel' },
       { text: 'Ricomincia la stessa smazzata', onPress: restart },
-      ...(started
-        ? [
-            {
-              text: 'Abbandona (conta come persa)',
-              style: 'destructive' as const,
-              onPress: () => {
-                goBack();
-                setTimeout(() => store.getState().abandon(), 50);
-              },
-            },
-          ]
-        : []),
       {
-        text: 'Annulla (non conta)',
+        // uscendo si chiude da sola (vedi useLeaveGame): persa solo se avevi già fatto una mossa
+        text: started && !result ? 'Abbandona (conta come persa)' : 'Esci',
+        style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          setTimeout(() => store.getState().cancel(), 50);
         },
       },
     ]);

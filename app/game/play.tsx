@@ -8,8 +8,8 @@ import { PauseOverlay, WinModal } from '@/features/game/components/Overlays';
 import { Toolbar } from '@/features/game/components/Toolbar';
 import { DIFFICULTY_LABELS } from '@/features/game/engine/types';
 import { useGameTimer } from '@/features/game/hooks/useGameTimer';
-import { useGameStore } from '@/features/game/store/gameStore';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { sudokuMoved, useGameStore } from '@/features/game/store/gameStore';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 import { formatTime } from '@/lib/format';
 import { AppText, IconButton, Screen } from '@/ui/components';
 
@@ -18,8 +18,9 @@ export default function PlayScreen() {
   const paused = useGameStore((s) => s.paused);
   const setPaused = useGameStore((s) => s.setPaused);
   const newGame = useGameStore((s) => s.newGame);
-  const cancelGame = useGameStore((s) => s.cancelGame);
-  useCloseOnLeave(() => useGameStore.getState().cancelGame());
+  // uscendo la partita si chiude: persa se avevi già fatto una mossa (allora indietro chiede conferma)
+  const started = session?.status === 'in_progress' && sudokuMoved(session);
+  const allowExit = useLeaveGame(started, () => useGameStore.getState().leaveGame());
   useGameTimer();
   const checkBadges = useBadgeCheck();
   const isWon = session?.status === 'won';
@@ -32,19 +33,21 @@ export default function PlayScreen() {
   const won = session.status === 'won';
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/sudoku'));
 
-  const confirmCancel = () =>
-    Alert.alert('Annullare la partita?', 'La partita verrà eliminata e non conterà nelle statistiche.', [
+  // uscendo la partita si chiude da sola (vedi useLeaveGame): persa solo se avevi già fatto una mossa
+  const confirmLeave = () => {
+    if (!started) return goBack();
+    Alert.alert('Abbandonare la partita?', 'Conterà come persa.', [
       { text: 'No', style: 'cancel' },
       {
-        text: 'Annulla partita',
+        text: 'Abbandona',
         style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          // dopo la navigazione, così la schermata non si ridisegna senza partita
-          setTimeout(cancelGame, 50);
         },
       },
     ]);
+  };
 
   return (
     <Screen edges={['top', 'bottom', 'left', 'right']}>
@@ -71,7 +74,7 @@ export default function PlayScreen() {
       <View className="flex-1 justify-center">
         <View>
           <Board />
-          {paused && !won && <PauseOverlay onResume={() => setPaused(false)} onCancel={confirmCancel} />}
+          {paused && !won && <PauseOverlay onResume={() => setPaused(false)} onCancel={confirmLeave} cancelLabel={started ? 'Abbandona' : 'Esci'} />}
         </View>
       </View>
 

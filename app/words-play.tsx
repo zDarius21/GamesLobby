@@ -6,7 +6,7 @@ import { PuzzleMode } from '@/features/puzzle/stats';
 import { WordBoard, WordKeyboard } from '@/features/words/components';
 import { keyboardMarks, MAX_WORD_GUESSES, WORD_LENGTH, wordShareText } from '@/features/words/engine';
 import { useWordStore } from '@/features/words/store';
-import { discardFree, useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { useAnimFactor } from '@/ui/animationSpeed';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
@@ -18,11 +18,9 @@ const REVEAL_MS = (WORD_LENGTH - 1) * 260 + 400;
 export default function WordsPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
-  // allenamento: con "Salva le partite in corso" spento si chiude uscendo (le sfide del giorno restano)
-  useCloseOnLeave(() => {
-    if (mode === 'free') discardFree(useWordStore);
-  });
   const game = useWordStore((s) => s.games[mode]);
+  // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
+  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useWordStore, mode));
   const openDaily = useWordStore((s) => s.openDaily);
   const newFree = useWordStore((s) => s.newFree);
   const guess = useWordStore((s) => s.guess);

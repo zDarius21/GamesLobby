@@ -10,7 +10,7 @@ import { think } from '@/features/checkers/engine/ai';
 import { countPieces, lastMoveOf, legalMoves, Move, moveId, other, Side } from '@/features/checkers/engine/rules';
 import { useCheckersStore } from '@/features/checkers/store';
 import { ActionButton, ChessShell, useBoardSize } from '@/features/chess/components/ChessParts';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
 
@@ -20,9 +20,9 @@ export default function CheckersPlayScreen() {
   const botMove = useCheckersStore((s) => s.botMove);
   const undo = useCheckersStore((s) => s.undo);
   const newGame = useCheckersStore((s) => s.newGame);
-  const abandon = useCheckersStore((s) => s.abandon);
-  const cancel = useCheckersStore((s) => s.cancel);
-  useCloseOnLeave(() => useCheckersStore.getState().cancel());
+  // uscendo la partita si chiude: persa se avevi già mosso (allora indietro chiede conferma)
+  const started = !!session && !session.state.result && session.state.moves.length >= (session.color === 'w' ? 1 : 2);
+  const allowExit = useLeaveGame(started, () => useCheckersStore.getState().leave());
   const { profile } = useAuth();
   const size = useBoardSize();
   const [flipped, setFlipped] = useState<boolean | null>(null);
@@ -85,18 +85,12 @@ export default function CheckersPlayScreen() {
     Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
       { text: 'Continua a giocare', style: 'cancel' },
       {
-        text: 'Abbandona (conta come persa)',
+        // uscendo si chiude da sola (vedi useLeaveGame): persa solo se avevi già mosso
+        text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          setTimeout(abandon, 50);
-        },
-      },
-      {
-        text: 'Annulla (non conta)',
-        onPress: () => {
-          goBack();
-          setTimeout(cancel, 50);
         },
       },
     ]);

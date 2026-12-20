@@ -6,7 +6,7 @@ import { Alert, AppState, Pressable, Text, useWindowDimensions, View } from 'rea
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionButton, ChessShell } from '@/features/chess/components/ChessParts';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 import { MinesBoard, MinesResultModal } from '@/features/minesweeper/components';
 import { DIFFICULTY_LABELS, formatTime, isOver, minesLeft } from '@/features/minesweeper/engine';
 import { elapsedOf, useMinesStore } from '@/features/minesweeper/store';
@@ -19,8 +19,9 @@ export default function MinesweeperPlayScreen() {
   const session = useMinesStore((s) => s.session);
   const stats = useMinesStore((s) => s.stats);
   const theme = useMinesStore((s) => s.theme);
-  const { reveal, flag, chord, newGame, abandon, cancel } = useMinesStore.getState();
-  useCloseOnLeave(() => useMinesStore.getState().cancel());
+  const { reveal, flag, chord, newGame } = useMinesStore.getState();
+  // uscendo la partita si chiude: persa se avevi già scoperto una casella (allora indietro chiede conferma)
+  const allowExit = useLeaveGame(session?.state.status === 'playing', () => useMinesStore.getState().leave());
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -91,23 +92,13 @@ export default function MinesweeperPlayScreen() {
   const menu = () =>
     Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
       { text: 'Continua a giocare', style: 'cancel' },
-      ...(state.status === 'playing'
-        ? [
-            {
-              text: 'Abbandona (conta come persa)',
-              style: 'destructive' as const,
-              onPress: () => {
-                goBack();
-                setTimeout(abandon, 50);
-              },
-            },
-          ]
-        : []),
       {
-        text: 'Annulla (non conta)',
+        // uscendo si chiude da sola (vedi useLeaveGame): persa solo se avevi già scoperto una casella
+        text: state.status === 'playing' ? 'Abbandona (conta come persa)' : 'Esci',
+        style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          setTimeout(cancel, 50);
         },
       },
     ]);

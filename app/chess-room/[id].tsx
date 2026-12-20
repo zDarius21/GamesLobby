@@ -33,6 +33,7 @@ import {
 } from '@/features/chess/online';
 import { useChessStore } from '@/features/chess/store';
 import { listFriendships } from '@/features/multiplayer/api';
+import { useRoomPresence } from '@/features/multiplayer/useRoomPresence';
 import type { FriendshipListItem } from '@/lib/database.types';
 import { useOnlineUsers } from '@/features/presence/PresenceProvider';
 import { Avatar } from '@/ui/Avatar';
@@ -48,6 +49,8 @@ export default function ChessRoomScreen() {
   const { user } = useAuth();
   const { game, players, error, refresh, offset } = useChessGame(id);
   const { colors } = useTheme();
+  // segni di vita: il server annulla le partite (con orologio) in cui nessuno c'è più da 5 minuti
+  useRoomPresence(game?.id, game?.status === 'lobby' || game?.status === 'playing');
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chess/online'));
 

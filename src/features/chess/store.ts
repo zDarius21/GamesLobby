@@ -74,6 +74,8 @@ interface ChessStore {
   undo: () => void;
   abandon: () => void;
   cancel: () => void;
+  /** Uscita dalla partita: persa se avevi già mosso, altrimenti non conta. */
+  leave: () => void;
   recordOnline: (gameId: string, color: Color, outcome: ChessOutcome, reason: EndReason, moves: number, opponent: string) => void;
 }
 
@@ -170,6 +172,12 @@ export const useChessStore = create<ChessStore>()(
           set({ session: null });
         },
         cancel: () => set({ session: null }),
+        leave: () => {
+          const session = get().session;
+          if (!isChessInProgress(session)) return;
+          if (playerMoved(session.state.moves.length, session.color)) get().abandon();
+          else get().cancel();
+        },
         recordOnline: (gameId, color, outcome, reason, moves, opponent) => {
           if (get().recordedGames.includes(gameId)) return;
           set((st) => ({ recordedGames: [gameId, ...st.recordedGames].slice(0, 200) }));
@@ -184,5 +192,8 @@ export const useChessStore = create<ChessStore>()(
     },
   ),
 );
+
+/** Il giocatore ha già fatto almeno una mossa? (muove prima il bianco) */
+export const playerMoved = (plies: number, color: Color) => plies >= (color === 'w' ? 1 : 2);
 
 export const isChessInProgress = (s: ChessSession | null): s is ChessSession => !!s && !s.state.result;

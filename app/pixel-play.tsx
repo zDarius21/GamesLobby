@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Share, useWindowDimensions, View } from 'react-native';
-import { discardFree, useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { AlphabetButton, fitPixelSize, PIXEL_REVEAL_MS, PixelBoard, PixelLegend } from '@/features/pixel/components';
 import { gameMarks, MAX_PIXEL_GUESSES, PIXEL_WORD_LENGTH, pixelShareText } from '@/features/pixel/engine';
 import { usePixelStore } from '@/features/pixel/store';
@@ -19,11 +19,9 @@ const NO_KEY_MARKS = {};
 export default function PixelPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
-  // allenamento: con "Salva le partite in corso" spento si chiude uscendo (le sfide del giorno restano)
-  useCloseOnLeave(() => {
-    if (mode === 'free') discardFree(usePixelStore);
-  });
   const game = usePixelStore((s) => s.games[mode]);
+  // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
+  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(usePixelStore, mode));
   const openDaily = usePixelStore((s) => s.openDaily);
   const newFree = usePixelStore((s) => s.newFree);
   const guess = usePixelStore((s) => s.guess);

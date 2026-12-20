@@ -26,10 +26,22 @@ import { ScopaMove } from './engine/scopa';
 
 export type { CardState, Outcome } from './engine/auto';
 
+/** Come è stata impostata la partita: «Nuova partita» a fine partita riparte uguale. */
+export interface CardSetup {
+  players?: number;
+  goal?: number;
+  blackjack?: BjOptions;
+  poker?: PokerOptions;
+}
+
 export interface CardSession {
   game: CardGameId;
   level: AiLevel;
   state: CardState;
+  /** Assente nelle partite salvate prima che ci fosse: si riparte con lo stesso numero di giocatori. */
+  setup?: CardSetup;
+  /** Il giocatore ha già fatto una mossa: uscendo la partita conta come persa (prima no). */
+  moved?: boolean;
   startedAt: number;
   /** Partita già registrata nelle statistiche. */
   recorded: boolean;
@@ -74,10 +86,14 @@ interface CardStore {
   recordedRooms: string[];
   /** `players`: per i giochi che si possono fare in 2 o in 4. */
   newGame: (game: CardGameId, level: AiLevel, players?: number, goal?: number, blackjack?: BjOptions, poker?: PokerOptions) => void;
+  /** Nuova partita con le stesse impostazioni di quella appena giocata (giocatori, lunghezza, livello). */
+  replay: (game: CardGameId) => void;
   /** Abbandona la partita in corso: conta come persa. */
   abandon: (game: CardGameId) => void;
   /** Annulla la partita in corso senza conteggiarla. */
   cancel: (game: CardGameId) => void;
+  /** Uscita dalla partita: persa se avevi già fatto una mossa, altrimenti non conta. */
+  leave: (game: CardGameId) => void;
   playHumanCard: (game: CardGameId, card: Card) => void;
   playHumanScopa: (game: CardGameId, move: ScopaMove) => void;
   /** Mossa generica del giocatore. Restituisce il messaggio d'errore se non è valida. */
@@ -132,10 +148,10 @@ export const useCardStore = create<CardStore>()(
         }));
       };
 
-      const commit = (game: CardGameId, state: CardState) => {
+      const commit = (game: CardGameId, state: CardState, byPlayer = false) => {
         const session = get().sessions[game];
         if (!session) return;
-        const next: CardSession = { ...session, state };
+        const next: CardSession = { ...session, state, ...(byPlayer ? { moved: true } : {}) };
         if (state.phase === 'gameOver' && !session.recorded) {
           next.recorded = true;
           record({
@@ -155,7 +171,7 @@ export const useCardStore = create<CardStore>()(
         const s = get().sessions[game]?.state;
         if (!s) return 'Nessuna partita';
         try {
-          commit(game, applyMove(s, 0, move));
+          commit(game, applyMove(s, 0, move), true);
           return null;
         } catch (e: any) {
           return e?.message ?? String(e);
@@ -171,9 +187,22 @@ export const useCardStore = create<CardStore>()(
           set((st) => ({
             sessions: {
               ...st.sessions,
-              [game]: { game, level, state: createCardState(game, randomSeed(), players, level, goal, blackjack, poker), startedAt: Date.now(), recorded: false },
+              [game]: {
+                game,
+                level,
+                state: createCardState(game, randomSeed(), players, level, goal, blackjack, poker),
+                setup: { players, goal, blackjack, poker },
+                startedAt: Date.now(),
+                recorded: false,
+              },
             },
           })),
+        replay: (game) => {
+          const session = get().sessions[game];
+          if (!session) return;
+          const { players = session.state.numPlayers, goal, blackjack, poker } = session.setup ?? {};
+          get().newGame(game, session.level, players, goal, blackjack, poker);
+        },
         abandon: (game) => {
           const session = get().sessions[game];
           if (session && !session.recorded) {
@@ -190,6 +219,12 @@ export const useCardStore = create<CardStore>()(
           set((st) => ({ sessions: { ...st.sessions, [game]: undefined } }));
         },
         cancel: (game) => set((st) => ({ sessions: { ...st.sessions, [game]: undefined } })),
+        leave: (game) => {
+          const session = get().sessions[game];
+          if (!isInProgress(session)) return;
+          if (session.moved) get().abandon(game);
+          else get().cancel(game);
+        },
         playHumanCard: (game, card) => {
           tryMove(game, { kind: 'card', card });
         },

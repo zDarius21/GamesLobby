@@ -8,6 +8,7 @@ import { Lobby } from '@/features/multiplayer/components/Lobby';
 import { RoomGame } from '@/features/multiplayer/components/RoomGame';
 import { MODE_LABELS } from '@/features/multiplayer/types';
 import { useRoom } from '@/features/multiplayer/useRoom';
+import { useRoomPresence } from '@/features/multiplayer/useRoomPresence';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
@@ -16,6 +17,8 @@ export default function RoomScreen() {
   const { user } = useAuth();
   const { state, error, closed, reload } = useRoom(id);
   const { colors } = useTheme();
+  // segni di vita: il server chiude le stanze in cui nessuno c'è più da 5 minuti
+  useRoomPresence(state?.room.id, !closed && (state?.room.status === 'lobby' || state?.room.status === 'playing'));
 
   /** Torna indietro (di solito alla scheda Online); se la stanza è stata aperta da un link, va alla scheda Online. */
   const goOnline = () => {

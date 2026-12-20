@@ -101,7 +101,9 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    `20261218000001_card_humans.sql` la scelta di quanti amici aspettare nelle stanze di carte (gli altri posti al
    computer); `20261218000002_uno_otto.sql` le stanze dell'Uno fino a 8 giocatori (con la nuova
    `card-game`); `20261219000001_play_stats.sql` le statistiche dell'account (Profilo → Statistiche: partite,
-   vittorie, ore di gioco, risultati per gioco e contro gli amici).
+   vittorie, ore di gioco, risultati per gioco e contro gli amici); `20261220000001_stanze_abbandonate.sql` chiude da
+   sole le stanze online in cui non c'è più nessuno da 5 minuti, in tutti i giochi (ogni 2 minuti con pg_cron, se si
+   può attivare, e comunque quando qualcuno apre l'elenco delle sue stanze).
 3. **Edge Functions → Deploy a new function → Via Editor**: crea `card-game` e `chess-game` incollando il contenuto di
    `supabase/functions/<nome>/index.ts` e pubblica (lascia attivo *Verify JWT*).
    Oppure: `npx supabase functions deploy card-game chess-game --project-ref <ref>`.
@@ -198,7 +200,7 @@ src/features/
   multiplayer/ auth/ stats/  Sudoku online, account, statistiche
   daily/ badges/ sync/       Sfida del giorno, badge, sincronizzazione delle partite
   notifications/ invites/    Notifiche push e inviti mostrati nella lobby
-  inProgress/                Partite in corso: elenco, chiusura di tutte, preferenza «Salva le partite in corso»
+  inProgress/                Uscire da una partita la chiude (persa se avevi già mosso); conferma e pulizia all'avvio
   chat/                      Chat delle stanze online (tutti i giochi)
   messages/                  Chat private e di gruppo cifrate end-to-end: store, chiamate al server, schermate;
                              crypto/ (chiavi del dispositivo e delle conversazioni, cifratura; si usa da index.ts),

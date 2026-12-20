@@ -6,7 +6,7 @@ import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/comp
 import { LocationMap } from '@/features/flags/LocationMap';
 import { countryOf, findCountry, FlagMode, MAX_GUESSES, shareText, suggest } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
-import { discardFree, useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
 import { useTheme } from '@/ui/theme';
@@ -16,11 +16,9 @@ const safe = (p: Promise<void>) => p.catch(() => {});
 export default function FlagsPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode: FlagMode = modeParam === 'free' ? 'free' : 'daily';
-  // allenamento: con "Salva le partite in corso" spento si chiude uscendo (le sfide del giorno restano)
-  useCloseOnLeave(() => {
-    if (mode === 'free') discardFree(useFlagStore);
-  });
   const game = useFlagStore((s) => s.games[mode]);
+  // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
+  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useFlagStore, mode));
   const openDaily = useFlagStore((s) => s.openDaily);
   const newFree = useFlagStore((s) => s.newFree);
   const guess = useFlagStore((s) => s.guess);

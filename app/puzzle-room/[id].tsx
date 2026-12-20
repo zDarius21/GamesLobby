@@ -5,6 +5,7 @@ import { RoomChat } from '@/features/chat/RoomChat';
 import { AnglesOnlineGame, CountryOnlineGame, FlagsOnlineGame, PixelOnlineGame, ReflexOnlineGame, WordsOnlineGame } from '@/features/puzzle/OnlineGame';
 import { PuzzleLobby } from '@/features/puzzle/OnlineLobby';
 import { leavePuzzleRoom, PUZZLE_GAME_NAMES, PUZZLE_ONLINE_TAB, puzzleErrorMessage, usePuzzleRoom } from '@/features/puzzle/online';
+import { useRoomPresence } from '@/features/multiplayer/useRoomPresence';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { useTheme } from '@/ui/theme';
 
@@ -14,6 +15,9 @@ export default function PuzzleRoomScreen() {
   const { user } = useAuth();
   const { state, error, closed, reload } = usePuzzleRoom(id);
   const { colors } = useTheme();
+  // segni di vita: chi sparisce per 5 minuti viene dato per uscito, e la stanza vuota si chiude
+  const playing = state?.room.status === 'lobby' || state?.room.status === 'playing';
+  useRoomPresence(state?.room.id, !closed && playing);
 
   const onlineTab = PUZZLE_ONLINE_TAB[state?.room.game ?? 'words'];
   const back = () => (router.canGoBack() ? router.back() : router.replace(onlineTab));

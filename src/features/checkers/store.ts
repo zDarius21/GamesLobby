@@ -69,6 +69,8 @@ interface CheckersStore {
   undo: () => void;
   abandon: () => void;
   cancel: () => void;
+  /** Uscita dalla partita: persa se avevi già mosso, altrimenti non conta. */
+  leave: () => void;
 }
 
 function addResult(stats: CheckersStats | undefined, outcome: CheckersOutcome): CheckersStats {
@@ -159,6 +161,13 @@ export const useCheckersStore = create<CheckersStore>()(
           set({ session: null });
         },
         cancel: () => set({ session: null }),
+        leave: () => {
+          const session = get().session;
+          if (!isCheckersInProgress(session)) return;
+          // muove prima il bianco
+          if (session.state.moves.length >= (session.color === 'w' ? 1 : 2)) get().abandon();
+          else get().cancel();
+        },
       };
     },
     {

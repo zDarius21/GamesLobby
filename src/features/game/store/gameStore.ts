@@ -58,10 +58,15 @@ interface GameState {
   checkpoint: () => void;
   /** Annulla la partita in corso: viene scartata e non conta nelle statistiche. */
   cancelGame: () => void;
+  /** Uscita dalla partita: abbandonata (persa) se avevi già fatto una mossa, altrimenti annullata. */
+  leaveGame: () => void;
 }
 
 /** La partita conta come iniziata se il giocatore ha fatto almeno una mossa o è passato un po' di tempo. */
 const hasStarted = (s: GameSession) => s.board.past.length > 0 || s.board.hintsUsed > 0 || s.elapsedMs > 15_000;
+
+/** Il giocatore ha fatto almeno una mossa (o chiesto un aiuto): uscendo la partita conta come persa. */
+export const sudokuMoved = (s: GameSession) => s.board.past.length > 0 || s.board.hintsUsed > 0;
 
 function finish(session: GameSession, status: 'won' | 'abandoned'): GameSession {
   const done: GameSession = {
@@ -182,6 +187,15 @@ export const useGameStore = create<GameState>()(
             // Se era già stata sincronizzata, il server la segna come annullata (esclusa dalle statistiche).
             enqueueGame(toRecord({ ...s, status: 'cancelled', finishedAt: new Date().toISOString() })).catch(() => {});
           }
+          set({ session: null, selected: null, noteMode: false, paused: false });
+          flushGameStorage().catch(() => {});
+        },
+
+        leaveGame: () => {
+          const s = get().session;
+          if (s?.status !== 'in_progress') return;
+          if (!sudokuMoved(s)) return get().cancelGame();
+          finish(s, 'abandoned');
           set({ session: null, selected: null, noteMode: false, paused: false });
           flushGameStorage().catch(() => {});
         },

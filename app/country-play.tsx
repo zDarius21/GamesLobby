@@ -8,7 +8,7 @@ import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM as WORLD } from '@/featur
 import { useCountryStore } from '@/features/country/store';
 import { MiniFlag } from '@/features/flags/components';
 import { countryOf, findCountry, suggest } from '@/features/flags/engine';
-import { discardFree, useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
 import { Toast } from '@/ui/KeyButton';
 import { useTheme } from '@/ui/theme';
@@ -18,11 +18,9 @@ const safe = (p: Promise<void>) => p.catch(() => {});
 export default function CountryPlayScreen() {
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
   const mode: CountryMode = modeParam === 'free' ? 'free' : 'daily';
-  // allenamento: con "Salva le partite in corso" spento si chiude uscendo (le sfide del giorno restano)
-  useCloseOnLeave(() => {
-    if (mode === 'free') discardFree(useCountryStore);
-  });
   const game = useCountryStore((s) => s.games[mode]);
+  // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
+  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useCountryStore, mode));
   const openDaily = useCountryStore((s) => s.openDaily);
   const newFree = useCountryStore((s) => s.newFree);
   const guess = useCountryStore((s) => s.guess);

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Share, Text, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { RoomChat } from '@/features/chat/RoomChat';
@@ -20,6 +20,7 @@ import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
 import { rotateForSeat } from '@/features/cards/engine/views';
 import { predictMove } from '@/features/cards/online/predict';
 import { useRematch } from '@/features/multiplayer/useRematch';
+import { useRoomPresence } from '@/features/multiplayer/useRoomPresence';
 import {
   CardRoom,
   cardErrorMessage,
@@ -28,7 +29,6 @@ import {
   chooseCardSeat,
   inviteToCardRoom,
   leaveCardRoom,
-  pingCardRoom,
   useCardRoom,
 } from '@/features/cards/online/api';
 import { useCardStore } from '@/features/cards/store';
@@ -50,6 +50,10 @@ export default function CardRoomScreen() {
   const { user } = useAuth();
   const { room, view, error, refreshRoom, applyView } = useCardRoom(id, user?.id);
   const { colors } = useTheme();
+  // segni di vita in attesa e in partita; finita la partita (o usciti) non servono più
+  const meIn = room?.players.some((p) => p.user_id === user?.id && !p.left);
+  const open = room?.status === 'lobby' || (room?.status === 'playing' && view?.view.phase !== 'gameOver');
+  useRoomPresence(room?.id, !!meIn && open, 'ping_card_room');
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -360,22 +364,6 @@ function RoomGame({
   confirmRef.current = confirmLeave;
   const exit = () => (over ? onBack() : confirmLeave(onBack));
 
-  // "Sono ancora qui": chi chiude l'app o perde la rete per più di 90 secondi viene sostituito dal computer.
-  useEffect(() => {
-    if (over) return;
-    const ping = () => {
-      pingCardRoom(room.id).catch(() => {});
-    };
-    ping();
-    const t = setInterval(ping, 20000);
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') ping();
-    });
-    return () => {
-      clearInterval(t);
-      sub.remove();
-    };
-  }, [room.id, over]);
   // Se la partita è ferma da un po', si chiede al server di controllare chi è sparito.
   useEffect(() => {
     if (over) return;

@@ -64,6 +64,8 @@ interface MinesStore {
   abandon: () => void;
   /** Elimina la partita senza contarla. */
   cancel: () => void;
+  /** Uscita dalla partita: persa se avevi già scoperto una casella, altrimenti non conta. */
+  leave: () => void;
 }
 
 export const useMinesStore = create<MinesStore>()(
@@ -140,6 +142,12 @@ export const useMinesStore = create<MinesStore>()(
           set({ session: null });
         },
         cancel: () => set({ session: null }),
+        leave: () => {
+          const session = get().session;
+          if (!session) return;
+          if (session.state.status === 'playing') get().abandon();
+          else if (session.state.status === 'ready') get().cancel();
+        },
       };
     },
     {

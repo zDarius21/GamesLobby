@@ -14,7 +14,7 @@ import { onTable } from '@/features/cards/engine/blackjack';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { AI_LEVEL_LABELS, CardGameId } from '@/features/cards/engine/deck';
 import { needsAutoStep, outcomeOf, useCardStore } from '@/features/cards/store';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 import { goalLabel, matchScores } from '@/features/cards/engine/auto';
 import { useAnimFactor } from '@/ui/animationSpeed';
 
@@ -33,11 +33,11 @@ function Play({ game }: { game: CardGameId }) {
   const playHumanScopa = useCardStore((s) => s.playHumanScopa);
   const nextHand = useCardStore((s) => s.nextHand);
   const humanMove = useCardStore((s) => s.humanMove);
-  const newGame = useCardStore((s) => s.newGame);
-  const abandon = useCardStore((s) => s.abandon);
-  const cancel = useCardStore((s) => s.cancel);
-  useCloseOnLeave(() => useCardStore.getState().cancel(game));
+  const replay = useCardStore((s) => s.replay);
   const state = session?.state;
+  // uscendo la partita si chiude: persa se avevi già fatto una mossa (allora indietro chiede conferma)
+  const started = !!session?.moved && state?.phase !== 'gameOver';
+  const allowExit = useLeaveGame(started, () => useCardStore.getState().leave(game));
   const animF = useAnimFactor();
   // poker: il riepilogo della mano aspetta che si siano girate le carte
   const revealDone = usePokerRevealDone(state);
@@ -102,18 +102,12 @@ function Play({ game }: { game: CardGameId }) {
       { text: 'Continua a giocare', style: 'cancel' },
       ...cashOut,
       {
-        text: 'Abbandona (conta come persa)',
+        // uscendo si chiude da sola (vedi useLeaveGame): persa solo se avevi già fatto una mossa
+        text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          setTimeout(() => abandon(game), 50);
-        },
-      },
-      {
-        text: 'Annulla (non conta)',
-        onPress: () => {
-          goBack();
-          setTimeout(() => cancel(game), 50);
         },
       },
     ]);
@@ -180,7 +174,7 @@ function Play({ game }: { game: CardGameId }) {
 
       {state.phase === 'handOver' && revealDone && <HandOverModal state={state} onNext={() => nextHand(game)} />}
       {state.phase === 'gameOver' && revealDone && (
-        <GameOverModal state={state} info={info} onNewGame={() => newGame(game, session.level)} onMenu={goBack} />
+        <GameOverModal state={state} info={info} onNewGame={() => replay(game)} onMenu={goBack} />
       )}
     </TableShell>
   );

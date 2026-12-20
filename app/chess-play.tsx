@@ -16,8 +16,8 @@ import {
   turnOf,
   uiMoves,
 } from '@/features/chess/engine/game';
-import { useChessStore } from '@/features/chess/store';
-import { useCloseOnLeave } from '@/features/inProgress/inProgress';
+import { playerMoved, useChessStore } from '@/features/chess/store';
+import { useLeaveGame } from '@/features/inProgress/inProgress';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 const safe = (p: Promise<void>) => p.catch(() => {});
@@ -28,9 +28,9 @@ export default function ChessPlayScreen() {
   const botMove = useChessStore((s) => s.botMove);
   const undo = useChessStore((s) => s.undo);
   const newGame = useChessStore((s) => s.newGame);
-  const abandon = useChessStore((s) => s.abandon);
-  const cancel = useChessStore((s) => s.cancel);
-  useCloseOnLeave(() => useChessStore.getState().cancel());
+  // uscendo la partita si chiude: persa se avevi già mosso (allora indietro chiede conferma)
+  const started = !!session && !session.state.result && playerMoved(session.state.moves.length, session.color);
+  const allowExit = useLeaveGame(started, () => useChessStore.getState().leave());
   const { profile } = useAuth();
   const size = useBoardSize();
   const [flipped, setFlipped] = useState<boolean | null>(null);
@@ -98,18 +98,12 @@ export default function ChessPlayScreen() {
     Alert.alert('Partita in corso', 'Cosa vuoi fare?', [
       { text: 'Continua a giocare', style: 'cancel' },
       {
-        text: 'Abbandona (conta come persa)',
+        // uscendo si chiude da sola (vedi useLeaveGame): persa solo se avevi già mosso
+        text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
+          allowExit();
           goBack();
-          setTimeout(abandon, 50);
-        },
-      },
-      {
-        text: 'Annulla (non conta)',
-        onPress: () => {
-          goBack();
-          setTimeout(cancel, 50);
         },
       },
     ]);
