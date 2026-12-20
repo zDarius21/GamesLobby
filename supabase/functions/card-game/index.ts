@@ -2774,8 +2774,8 @@ function trickGoalOptions(game) {
   }
   if (game === "tresette" || game === "tresette-perdere") {
     return [
-      { value: 21, label: "Ai 21" },
-      { value: 31, label: "Ai 31" }
+      { value: 21, label: "A 21" },
+      { value: 31, label: "A 31" }
     ];
   }
   return [];

@@ -516,7 +516,7 @@ describe('lunghezza della partita', () => {
     expect(Math.max(...done.handWins!)).toBe(2);
   });
 
-  it('Tresette e Tresette a perdere ai 31', () => {
+  it('Tresette e Tresette a perdere a 31', () => {
     for (const game of ['tresette', 'tresette-perdere'] as const) {
       expect(createTrickGame(game, 1).target).toBe(21);
       expect(createTrickGame(game, 1, undefined, 50).target).toBe(21); // valore non previsto: predefinito

@@ -127,7 +127,7 @@ function Play({ game }: { game: CardGameId }) {
         : match
           ? ` · smazzata ${state.handNo} · ${match}`
           : showScores
-            ? ` · smazzata ${state.handNo} · ai ${state.target}`
+            ? ` · smazzata ${state.handNo} · a ${state.target}`
             : '');
 
   return (

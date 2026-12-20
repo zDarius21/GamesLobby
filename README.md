@@ -46,10 +46,10 @@ Gioca contro il computer, da solo o online con gli amici.
 | ♞ **Scacchi** | – | 1 · online 2 | computer a 3 livelli alla portata di tutti, online con orologio (blitz, rapid o senza tempo), patta, rivincita ed Elo; 6 stili di pezzi e 6 scacchiere (anche in legno, marmo e pietra) |
 | 🃏 **Briscola** | italiane | 2 · 4 a coppie | classica a 3 carte, 120 punti, secca, 2 su 3 o 3 su 5; in quattro si gioca col compagno di fronte |
 | 👑 **151** | italiane | 2 | briscola a 5 carte; accusa Re + Cavallo appena li hai in mano (20, 40 se di briscola); scambio del 7 di briscola con la briscola scoperta; a mazzo finito si risponde al seme o si gioca briscola; si vince a 151 |
-| 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, ai 11 |
-| 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto, ai 21 |
+| 🧹 **Scopa** | italiane | 2 | carte, denari, settebello, primiera e scope, a 11 |
+| 📣 **Scopa accusa** | italiane | 2 | accusi da 3 punti (coppie di A/2/3, A‑2, A‑3, 2‑3 dello stesso seme), l'asso piglia tutto, a 21 |
 | 👥 **Scopone scientifico** | italiane | 4 a coppie | 10 carte a testa, tavola vuota |
-| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco, scoperti alla seconda mano), in quattro busso, striscio e volo, ai 21 o ai 31; in due si pesca dal mazzo e la carta pescata si mostra |
+| 3️⃣ **Tresette** | italiane | 4 a coppie · 2 | obbligo di rispondere al seme, accusi (napoli e buongioco, scoperti alla seconda mano), in quattro busso, striscio e volo, a 21 o a 31; in due si pesca dal mazzo e la carta pescata si mostra |
 | ⬇️ **Tresette a perdere** | italiane | 4 · 2 | vince chi fa meno punti (si perde a 21 o a 31); l'asso di bastoni vale 11, cappotto; in due si pesca dal mazzo |
 | 🂡 **Scala 40** | francesi + jolly | 2 | apertura a 40, scarti, attacchi e recupero del jolly, si perde a 101 |
 | 🃟 **Burraco** | 2 mazzi francesi + jolly | 2 · 4 a coppie | 11 carte, pinelle e jolly come matte, si pesca dal tallone o si raccoglie tutto il pozzo; pozzetto, burraco pulito (200) e sporco (100), chiusura (100) solo con un burraco; si gioca a 1005, 1505 o 2005 |

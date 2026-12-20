@@ -85,7 +85,7 @@ Serve per account, Sudoku online, classifiche, carte, scacchi e giochi del giorn
    Se aggiorni un progetto già configurato, esegui solo i file nuovi: per esempio
    `20261201000001_card_players.sql` serve per scegliere 2 o 4 giocatori nelle stanze di carte,
    `20261202000001_rematch.sql` per il tasto *Rigioca* a fine partita online, `20261203000001_card_goal.sql` per
-   scegliere la lunghezza della partita (Briscola 2 su 3, Tresette ai 31) nelle stanze di carte.
+   scegliere la lunghezza della partita (Briscola 2 su 3, Tresette a 31) nelle stanze di carte.
    `20261204000001_invite_push.sql` aggiunge le notifiche push per gli inviti a carte e scacchi,
    `20261205000001_puzzle_online.sql` e poi `20261205000002_puzzle_data.sql` (parole e bandiere, generata da
    `node scripts/build-puzzle-data.mjs`) servono per l'online di Indovina la parola e Indovina la bandiera;

@@ -68,7 +68,7 @@ function ScopaBreakdown({ s, names: seat }: { s: ScopaState; names?: string[] })
         { label: 'Scope', values: h.scope.map(String) },
         ...(s.game === 'scopa-accusa' ? [{ label: 'Accusi', values: (h.accusi ?? [0, 0]).map(String) }] : []),
         { label: 'Punti smazzata', values: h.points.map(String), bold: true },
-        { label: `Totale (ai ${s.target})`, values: s.scores.map(String), bold: true },
+        { label: `Totale (a ${s.target})`, values: s.scores.map(String), bold: true },
       ]}
     />
   );

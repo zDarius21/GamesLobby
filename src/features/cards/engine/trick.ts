@@ -142,7 +142,7 @@ export function trickPlayerOptions(game: TrickGame): number[] {
 
 /**
  * Lunghezza della partita a scelta (il primo è il valore predefinito):
- * Briscola secca o al meglio di più smazzate, Tresette e Tresette a perdere ai 21 o ai 31.
+ * Briscola secca o al meglio di più smazzate, Tresette e Tresette a perdere a 21 o a 31.
  */
 export function trickGoalOptions(game: TrickGame): { value: number; label: string }[] {
   if (game === 'briscola') {
@@ -154,8 +154,8 @@ export function trickGoalOptions(game: TrickGame): { value: number; label: strin
   }
   if (game === 'tresette' || game === 'tresette-perdere') {
     return [
-      { value: 21, label: 'Ai 21' },
-      { value: 31, label: 'Ai 31' },
+      { value: 21, label: 'A 21' },
+      { value: 31, label: 'A 31' },
     ];
   }
   return [];
