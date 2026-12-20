@@ -12,7 +12,17 @@ import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/ui/theme';
 import type { ChatKind } from './api';
 
-export const QUICK_EMOJIS = ['😂', '😍', '😮', '😡', '😭', '😎', '🤔', '👏', '🔥', '💩'];
+/**
+ * Emoji che si possono mandare (e le sole che si mostrano quando arrivano). Solo emoji del 2018 o prima
+ * (Unicode 11), che si vedono anche sui telefoni Android più vecchi. Le versioni dell'app che non ne conoscono
+ * una nuova la ignorano.
+ */
+export const QUICK_EMOJIS = [
+  // facce
+  '😂', '🤣', '😍', '😎', '😏', '🤔', '🙄', '😮', '😱', '🤯', '😡', '😭', '😴', '🥳', '🤡', '😈', '🙈',
+  // gesti e cose
+  '👏', '💪', '🙏', '🐢', '🍀', '🎉', '🔥', '💩',
+];
 /** Quanto resta visibile un'emoji. */
 export const EMOJI_SHOW_MS = 2000;
 /** Attesa tra un'emoji e la successiva. */
