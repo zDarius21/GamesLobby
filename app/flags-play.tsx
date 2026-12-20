@@ -1,10 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, Share, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { EmptyRows, GuessRow, HiddenFlag, MiniFlag } from '@/features/flags/components';
 import { LocationMap } from '@/features/flags/LocationMap';
-import { countryOf, findCountry, FlagMode, MAX_GUESSES, shareText, suggest } from '@/features/flags/engine';
+import { countryOf, findCountry, FlagMode, MAX_GUESSES, suggest } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { AppText, Button, IconButton, Screen } from '@/ui/components';
@@ -18,7 +18,7 @@ export default function FlagsPlayScreen() {
   const mode: FlagMode = modeParam === 'free' ? 'free' : 'daily';
   const game = useFlagStore((s) => s.games[mode]);
   // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
-  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useFlagStore, mode));
+  const confirmExit = useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useFlagStore, mode));
   const openDaily = useFlagStore((s) => s.openDaily);
   const newFree = useFlagStore((s) => s.newFree);
   const guess = useFlagStore((s) => s.guess);
@@ -74,7 +74,7 @@ export default function FlagsPlayScreen() {
   return (
     <Screen scroll edges={['top', 'bottom', 'left', 'right']}>
       <View className="h-14 flex-row items-center">
-        <IconButton icon="chevron-back" label="Indietro" onPress={() => (router.canGoBack() ? router.back() : router.replace('/flags'))} className="-ml-3" />
+        <IconButton icon="chevron-back" label="Indietro" onPress={() => confirmExit(() => (router.canGoBack() ? router.back() : router.replace('/flags')))} className="-ml-3" />
         <View className="flex-1 items-center">
           <AppText variant="heading">{mode === 'daily' ? 'Bandiera del giorno' : 'Allenamento'}</AppText>
           <AppText variant="caption">
@@ -160,12 +160,6 @@ export default function FlagsPlayScreen() {
                 onPress={() => router.replace({ pathname: '/flags-play', params: { mode: 'free' } })}
               />
             )}
-            <Button
-              title="Condividi il risultato"
-              icon="share-social-outline"
-              variant="secondary"
-              onPress={() => Share.share({ message: shareText(game) }).catch(() => {})}
-            />
           </View>
         </View>
       )}

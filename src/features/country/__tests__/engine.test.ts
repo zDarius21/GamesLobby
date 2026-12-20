@@ -12,7 +12,6 @@ import {
   MAX_GUESSES,
   newCountryGame,
   RIGHT_COLOR,
-  shareText,
   TARGETS,
 } from '../engine';
 import { BORDER_PAIRS } from '../borders';
@@ -122,12 +121,5 @@ describe('partita', () => {
     expect(heatColor(99)).not.toBe(heatColor(10));
     expect(guessColor('sm', 'it')).toBe(heatColor(100)); // San Marino è dentro l'Italia
     expect(guessColor('au', 'it')).toBe(heatColor(0));
-  });
-
-  it('testo da condividere', () => {
-    let g = { ...newCountryGame('daily', 1, { day: '2026-12-08' }), target: 'it' };
-    g = guessCountry(g, 'au') as CountryGame;
-    g = guessCountry(g, 'it') as CountryGame;
-    expect(shareText(g)).toBe('Indovina la nazione del 2026-12-08 · 2/6\n⬜🟩');
   });
 });

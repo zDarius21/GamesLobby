@@ -1,13 +1,14 @@
 /**
  * Uscire da una partita contro il computer o da soli la chiude: non si sospende e non si riprende dopo.
  * - Se avevi già fatto almeno una mossa conta come persa, anche nelle sfide del giorno; altrimenti non conta.
- * - Con una partita iniziata il tasto indietro e il gesto chiedono conferma (vedi useLeaveGame).
+ * - Con una partita iniziata il tasto indietro, il gesto e la freccia chiedono conferma (vedi useLeaveGame).
+ * - Eccezione: il Sudoku messo in pausa col suo tasto resta da riprendere (vedi leaveGame in gameStore).
  * - Se l'app si chiude durante una partita, al prossimo avvio quella partita conta come persa allo stesso modo.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { usePreventRemove } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+import { Alert, BackHandler } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useAngleStore } from '@/features/angles/store';
@@ -88,35 +89,45 @@ function discardOldSuspendedGames() {
 
 /**
  * Partita aperta sullo schermo: uscendo si chiude (`leave`, che la conta come persa se era iniziata).
- * `started`: hai già fatto una mossa e la partita non è finita; allora il tasto indietro e il gesto chiedono
- * conferma. Restituisce la funzione da chiamare prima di tornare indietro da un menu che ha già chiesto conferma
- * (es. «Abbandona»), così non la richiede una seconda volta.
+ * `started`: hai già fatto una mossa e la partita non è finita; allora uscire chiede conferma:
+ * - tasto e gesto indietro di Android: intercettati qui (BackHandler);
+ * - freccia indietro della schermata: passa il suo onPress a `confirmExit`, la funzione restituita;
+ * - iPhone: niente gesto per chiudere la schermata a metà partita.
+ * (usePreventRemove di expo-router sul telefono non fermava l'uscita: per questo si fa a mano.)
  */
-export function useLeaveGame(started: boolean, leave: () => void): () => void {
+export function useLeaveGame(started: boolean, leave: () => void): (go: () => void) => void {
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
-  const [leaving, setLeaving] = useState(false);
-  const allowRef = useRef<() => void>(() => {});
-  allowRef.current = usePreventRemove(started && !leaving, ({ repeat }) => {
+  const startedRef = useRef(started);
+  startedRef.current = started;
+  const navigation = useNavigation();
+
+  const confirmExit = useCallback((go: () => void) => {
+    if (!startedRef.current) return go();
     Alert.alert('Uscire dalla partita?', 'Conterà come persa.', [
       { text: 'Continua a giocare', style: 'cancel' },
-      {
-        text: 'Esci',
-        style: 'destructive',
-        onPress: () => {
-          setLeaving(true);
-          allowRef.current();
-          repeat();
-        },
-      },
+      { text: 'Esci', style: 'destructive', onPress: go },
     ]);
-  });
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!startedRef.current || !router.canGoBack()) return false;
+        confirmExit(() => router.back());
+        return true;
+      });
+      return () => sub.remove();
+    }, [confirmExit]),
+  );
+
+  useEffect(() => {
+    navigation.setOptions?.({ gestureEnabled: !started });
+  }, [navigation, started]);
+
   // uscendo dalla schermata (in qualunque modo) la partita si chiude
   useEffect(() => () => leaveRef.current(), []);
-  return useCallback(() => {
-    setLeaving(true);
-    allowRef.current();
-  }, []);
+  return confirmExit;
 }
 
 interface LeaveRules {

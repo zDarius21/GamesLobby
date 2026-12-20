@@ -1,4 +1,4 @@
-import { dailyWord, giveUpWord, guessWord, isValidWord, keyboardMarks, markGuess, newWordGame, WordGame, wordShareText } from '../engine';
+import { dailyWord, giveUpWord, guessWord, isValidWord, keyboardMarks, markGuess, newWordGame, WordGame } from '../engine';
 import { ANSWERS, VALID_WORDS } from '../words';
 
 const game = (answer: string): WordGame => ({ ...newWordGame('free', 1), answer });
@@ -50,7 +50,6 @@ describe('partita', () => {
     expect(guessWord(g, 'tanto')).toBe("L'hai già provata");
     g = guessWord(g, 'CANTO') as WordGame;
     expect(g.status).toBe('won');
-    expect(wordShareText(g)).toContain('2/6');
   });
 
   it('persa dopo 6 tentativi sbagliati, o arrendendosi', () => {

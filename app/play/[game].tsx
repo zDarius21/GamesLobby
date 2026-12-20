@@ -37,7 +37,7 @@ function Play({ game }: { game: CardGameId }) {
   const state = session?.state;
   // uscendo la partita si chiude: persa se avevi già fatto una mossa (allora indietro chiede conferma)
   const started = !!session?.moved && state?.phase !== 'gameOver';
-  const allowExit = useLeaveGame(started, () => useCardStore.getState().leave(game));
+  const confirmExit = useLeaveGame(started, () => useCardStore.getState().leave(game));
   const animF = useAnimFactor();
   // poker: il riepilogo della mano aspetta che si siano girate le carte
   const revealDone = usePokerRevealDone(state);
@@ -106,7 +106,6 @@ function Play({ game }: { game: CardGameId }) {
         text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
-          allowExit();
           goBack();
         },
       },
@@ -135,7 +134,7 @@ function Play({ game }: { game: CardGameId }) {
     <TableShell
       title={info.name}
       subtitle={subtitle}
-      onBack={goBack}
+      onBack={() => confirmExit(goBack)}
       onMenu={menu}
       menuDisabled={state.phase === 'gameOver'}
       theme={state.kind === 'poker' ? 'casino' : 'felt'}

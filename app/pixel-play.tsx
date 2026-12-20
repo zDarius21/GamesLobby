@@ -1,10 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, useWindowDimensions, View } from 'react-native';
 import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { AlphabetButton, fitPixelSize, PIXEL_REVEAL_MS, PixelBoard, PixelLegend } from '@/features/pixel/components';
-import { gameMarks, MAX_PIXEL_GUESSES, PIXEL_WORD_LENGTH, pixelShareText } from '@/features/pixel/engine';
+import { gameMarks, MAX_PIXEL_GUESSES, PIXEL_WORD_LENGTH } from '@/features/pixel/engine';
 import { usePixelStore } from '@/features/pixel/store';
 import { PuzzleMode } from '@/features/puzzle/stats';
 import { WordKeyboard } from '@/features/words/components';
@@ -21,7 +21,7 @@ export default function PixelPlayScreen() {
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
   const game = usePixelStore((s) => s.games[mode]);
   // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
-  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(usePixelStore, mode));
+  const confirmExit = useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(usePixelStore, mode));
   const openDaily = usePixelStore((s) => s.openDaily);
   const newFree = usePixelStore((s) => s.newFree);
   const guess = usePixelStore((s) => s.guess);
@@ -136,7 +136,7 @@ export default function PixelPlayScreen() {
         <IconButton
           icon="chevron-back"
           label="Indietro"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/pixel'))}
+          onPress={() => confirmExit(() => (router.canGoBack() ? router.back() : router.replace('/pixel')))}
           className="-ml-3"
         />
         <View className="w-12" />
@@ -196,12 +196,6 @@ export default function PixelPlayScreen() {
                 onPress={() => router.replace({ pathname: '/pixel-play', params: { mode: 'free' } })}
               />
             )}
-            <Button
-              title="Condividi il risultato"
-              icon="share-social-outline"
-              variant="secondary"
-              onPress={() => Share.share({ message: pixelShareText(game) }).catch(() => {})}
-            />
           </View>
         </View>
       ) : (

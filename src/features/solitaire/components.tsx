@@ -425,7 +425,7 @@ export function SolitairePlay<S, M extends string>({
   const [hiddenResult, setHiddenResult] = useState<string | null>(null);
   const [, tick] = useState(0);
   // uscendo la partita si chiude: persa se avevi già fatto una mossa (allora indietro chiede conferma)
-  const allowExit = useLeaveGame(isSolitaireInProgress(session), () => store.getState().abandon());
+  const confirmExit = useLeaveGame(isSolitaireInProgress(session), () => store.getState().abandon());
 
   // il tempo scorre solo con la partita sullo schermo e l'app in primo piano
   useFocusEffect(
@@ -481,7 +481,6 @@ export function SolitairePlay<S, M extends string>({
         text: started && !result ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
-          allowExit();
           goBack();
         },
       },
@@ -492,7 +491,7 @@ export function SolitairePlay<S, M extends string>({
     <TableShell
       title={title}
       subtitle={modes[session.mode].label}
-      onBack={goBack}
+      onBack={() => confirmExit(goBack)}
       onMenu={menu}
       menuDisabled={!!result}
       scores={[

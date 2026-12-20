@@ -1,10 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, useWindowDimensions, View } from 'react-native';
 import { PuzzleMode } from '@/features/puzzle/stats';
 import { WordBoard, WordKeyboard } from '@/features/words/components';
-import { keyboardMarks, MAX_WORD_GUESSES, WORD_LENGTH, wordShareText } from '@/features/words/engine';
+import { keyboardMarks, MAX_WORD_GUESSES, WORD_LENGTH } from '@/features/words/engine';
 import { useWordStore } from '@/features/words/store';
 import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { useAnimFactor } from '@/ui/animationSpeed';
@@ -20,7 +20,7 @@ export default function WordsPlayScreen() {
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
   const game = useWordStore((s) => s.games[mode]);
   // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
-  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useWordStore, mode));
+  const confirmExit = useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useWordStore, mode));
   const openDaily = useWordStore((s) => s.openDaily);
   const newFree = useWordStore((s) => s.newFree);
   const guess = useWordStore((s) => s.guess);
@@ -137,7 +137,7 @@ export default function WordsPlayScreen() {
         <IconButton
           icon="chevron-back"
           label="Indietro"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/words'))}
+          onPress={() => confirmExit(() => (router.canGoBack() ? router.back() : router.replace('/words')))}
           className="-ml-3"
         />
         <View className="flex-1 items-center">
@@ -191,12 +191,6 @@ export default function WordsPlayScreen() {
                 onPress={() => router.replace({ pathname: '/words-play', params: { mode: 'free' } })}
               />
             )}
-            <Button
-              title="Condividi il risultato"
-              icon="share-social-outline"
-              variant="secondary"
-              onPress={() => Share.share({ message: wordShareText(game) }).catch(() => {})}
-            />
           </View>
         </View>
       ) : (

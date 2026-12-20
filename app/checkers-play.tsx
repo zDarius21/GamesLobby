@@ -22,7 +22,7 @@ export default function CheckersPlayScreen() {
   const newGame = useCheckersStore((s) => s.newGame);
   // uscendo la partita si chiude: persa se avevi già mosso (allora indietro chiede conferma)
   const started = !!session && !session.state.result && session.state.moves.length >= (session.color === 'w' ? 1 : 2);
-  const allowExit = useLeaveGame(started, () => useCheckersStore.getState().leave());
+  const confirmExit = useLeaveGame(started, () => useCheckersStore.getState().leave());
   const { profile } = useAuth();
   const size = useBoardSize();
   const [flipped, setFlipped] = useState<boolean | null>(null);
@@ -89,7 +89,6 @@ export default function CheckersPlayScreen() {
         text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
-          allowExit();
           goBack();
         },
       },
@@ -128,7 +127,7 @@ export default function CheckersPlayScreen() {
     <ChessShell
       title="Dama"
       subtitle={`${AI_LEVEL_LABELS[session.level]} · hai il ${me === 'w' ? 'Bianco' : 'Nero'}`}
-      onBack={goBack}
+      onBack={() => confirmExit(goBack)}
       onMenu={menu}
       menuDisabled={!!state.result}
     >

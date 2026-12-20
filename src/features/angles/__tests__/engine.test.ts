@@ -1,6 +1,5 @@
 import {
   AngleGame,
-  angleShareText,
   closeness,
   giveUpAngle,
   guessAngle,
@@ -49,7 +48,6 @@ describe("indovina l'angolo", () => {
     expect(g.status).toBe('playing');
     g = guessAngle(g, 135) as AngleGame;
     expect(g.status).toBe('won');
-    expect(angleShareText(g)).toContain('3/4');
   });
 
   it(`persa dopo ${MAX_ANGLE_GUESSES} tentativi lontani, o arrendendosi`, () => {

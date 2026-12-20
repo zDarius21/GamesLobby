@@ -122,12 +122,3 @@ export function guessPixel(g: PixelGame, input: string): PixelGame | string {
 export function giveUpPixel(g: PixelGame): PixelGame {
   return g.status === 'playing' ? { ...g, status: 'lost' } : g;
 }
-
-/** Risultato da condividere: blu = lettera giusta, verde = qualche pixel in comune, rosso = nessuno. */
-export function pixelShareText(g: PixelGame): string {
-  const rows = gameMarks(g).map((marks) =>
-    marks.map((m) => (m.right ? '🟦' : m.cells.includes('g') ? '🟩' : m.cells.includes('r') ? '🟥' : '⬜')).join(''),
-  );
-  const head = g.mode === 'daily' ? `${PIXEL_TITLE} del ${g.day}` : PIXEL_TITLE;
-  return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_PIXEL_GUESSES}\n${rows.join('\n')}`;
-}

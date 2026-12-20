@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Share, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { EmptyRows, GuessRow, HeatLegend } from '@/features/country/components';
-import { CountryMode, guessColor, MAX_GUESSES, RIGHT_COLOR, shareText } from '@/features/country/engine';
+import { CountryMode, guessColor, MAX_GUESSES, RIGHT_COLOR } from '@/features/country/engine';
 import { camFor, Globe, GlobeCam, GlobeMark, WORLD_CAM as WORLD } from '@/features/country/Globe';
 import { useCountryStore } from '@/features/country/store';
 import { MiniFlag } from '@/features/flags/components';
@@ -20,7 +20,7 @@ export default function CountryPlayScreen() {
   const mode: CountryMode = modeParam === 'free' ? 'free' : 'daily';
   const game = useCountryStore((s) => s.games[mode]);
   // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
-  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useCountryStore, mode));
+  const confirmExit = useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useCountryStore, mode));
   const openDaily = useCountryStore((s) => s.openDaily);
   const newFree = useCountryStore((s) => s.newFree);
   const guess = useCountryStore((s) => s.guess);
@@ -109,7 +109,7 @@ export default function CountryPlayScreen() {
   return (
     <Screen scroll edges={['top', 'bottom', 'left', 'right']}>
       <View className="h-14 flex-row items-center">
-        <IconButton icon="chevron-back" label="Indietro" onPress={() => (router.canGoBack() ? router.back() : router.replace('/country'))} className="-ml-3" />
+        <IconButton icon="chevron-back" label="Indietro" onPress={() => confirmExit(() => (router.canGoBack() ? router.back() : router.replace('/country')))} className="-ml-3" />
         <View className="flex-1 items-center">
           <AppText variant="heading">{mode === 'daily' ? 'Nazione del giorno' : 'Allenamento'}</AppText>
           <AppText variant="caption">
@@ -180,12 +180,6 @@ export default function CountryPlayScreen() {
                 onPress={() => router.replace({ pathname: '/country-play', params: { mode: 'free' } })}
               />
             )}
-            <Button
-              title="Condividi il risultato"
-              icon="share-social-outline"
-              variant="secondary"
-              onPress={() => Share.share({ message: shareText(game) }).catch(() => {})}
-            />
           </View>
         </View>
       )}

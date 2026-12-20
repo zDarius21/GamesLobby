@@ -214,15 +214,3 @@ export function giveUpFlag(g: FlagGame): FlagGame {
   if (g.status !== 'playing') return g;
   return { ...g, revealed: Array.from({ length: CELLS }, (_, i) => i), status: 'lost' };
 }
-
-/** Risultato da condividere, con un quadratino per tentativo. */
-export function shareText(g: FlagGame): string {
-  const target = countryOf(g.target);
-  const rows = g.guesses.map((code) => {
-    if (code === g.target) return '🟩';
-    const p = proximity(countryOf(code), target);
-    return p >= 90 ? '🟨' : p >= 70 ? '🟧' : '⬛';
-  });
-  const head = g.mode === 'daily' ? `${FLAGS_TITLE} del ${g.day}` : FLAGS_TITLE;
-  return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_GUESSES}\n${rows.join('')}`;
-}

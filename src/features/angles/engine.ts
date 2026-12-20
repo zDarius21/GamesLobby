@@ -61,13 +61,3 @@ export function guessAngle(g: AngleGame, value: number): AngleGame | string {
 export function giveUpAngle(g: AngleGame): AngleGame {
   return g.status === 'playing' ? { ...g, status: 'lost' } : g;
 }
-
-/** Risultato da condividere (senza svelare l'angolo). */
-export function angleShareText(g: AngleGame): string {
-  const rows = g.guesses.map((v) => {
-    const h = hintFor(v, g.angle);
-    return h === 'ok' ? '✅' : h === 'up' ? '⬆️' : '⬇️';
-  });
-  const head = g.mode === 'daily' ? `${ANGLE_TITLE} del ${g.day}` : ANGLE_TITLE;
-  return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_ANGLE_GUESSES}\n${rows.join(' ')}`;
-}

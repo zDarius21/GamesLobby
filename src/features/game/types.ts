@@ -16,6 +16,11 @@ export interface GameSession {
   finishedAt: string | null;
   /** Giorno locale (YYYY-MM-DD) in cui è stata conclusa: serve per le serie. */
   playedOn: string | null;
+  /**
+   * Messa in pausa col tasto pausa: uscendo resta da riprendere invece di contare come persa.
+   * La pausa automatica (uscita dalla schermata, app in background) non la imposta.
+   */
+  suspended?: boolean;
 }
 
 /** Riassunto di una partita: storico locale e record sincronizzato su Supabase. */

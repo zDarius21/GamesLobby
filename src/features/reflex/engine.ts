@@ -57,15 +57,3 @@ export function rating(average: number | null): { title: string; emoji: string }
 
 /** "245 ms" o "presto" per una partenza anticipata. */
 export const formatTry = (t: ReflexTry) => (t === null ? 'presto' : `${t} ms`);
-
-/** Testo da condividere. */
-export function reflexShareText(tries: ReflexTry[]): string {
-  const s = summarize(tries);
-  const r = rating(s.average);
-  const lines = tries.map((t, i) => `${i + 1}. ${t === null ? '🟥 partenza anticipata' : `🟩 ${t} ms`}`);
-  return [
-    `${REFLEX_TITLE} ${r.emoji} ${r.title}`,
-    s.average !== null ? `Media ${s.average} ms · migliore ${s.best} ms` : 'Tutte partenze anticipate',
-    ...lines,
-  ].join('\n');
-}

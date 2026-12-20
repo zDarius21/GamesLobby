@@ -30,7 +30,7 @@ export default function ChessPlayScreen() {
   const newGame = useChessStore((s) => s.newGame);
   // uscendo la partita si chiude: persa se avevi già mosso (allora indietro chiede conferma)
   const started = !!session && !session.state.result && playerMoved(session.state.moves.length, session.color);
-  const allowExit = useLeaveGame(started, () => useChessStore.getState().leave());
+  const confirmExit = useLeaveGame(started, () => useChessStore.getState().leave());
   const { profile } = useAuth();
   const size = useBoardSize();
   const [flipped, setFlipped] = useState<boolean | null>(null);
@@ -102,7 +102,6 @@ export default function ChessPlayScreen() {
         text: started ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
-          allowExit();
           goBack();
         },
       },
@@ -139,7 +138,7 @@ export default function ChessPlayScreen() {
     <ChessShell
       title="Scacchi"
       subtitle={`${AI_LEVEL_LABELS[session.level]} · hai il ${me === 'w' ? 'Bianco' : 'Nero'}`}
-      onBack={goBack}
+      onBack={() => confirmExit(goBack)}
       onMenu={menu}
       menuDisabled={!!state.result}
     >

@@ -21,7 +21,7 @@ export default function MinesweeperPlayScreen() {
   const theme = useMinesStore((s) => s.theme);
   const { reveal, flag, chord, newGame } = useMinesStore.getState();
   // uscendo la partita si chiude: persa se avevi già scoperto una casella (allora indietro chiede conferma)
-  const allowExit = useLeaveGame(session?.state.status === 'playing', () => useMinesStore.getState().leave());
+  const confirmExit = useLeaveGame(session?.state.status === 'playing', () => useMinesStore.getState().leave());
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -97,7 +97,6 @@ export default function MinesweeperPlayScreen() {
         text: state.status === 'playing' ? 'Abbandona (conta come persa)' : 'Esci',
         style: 'destructive',
         onPress: () => {
-          allowExit();
           goBack();
         },
       },
@@ -113,7 +112,7 @@ export default function MinesweeperPlayScreen() {
       <ChessShell
         title="Campo minato"
         subtitle={DIFFICULTY_LABELS[session.difficulty]}
-        onBack={goBack}
+        onBack={() => confirmExit(goBack)}
         onMenu={menu}
         menuDisabled={over}
       >

@@ -12,7 +12,6 @@ import {
   PixelGame,
   pixelMarks,
   pixelProgress,
-  pixelShareText,
   revealedRows,
 } from '../engine';
 import { glyph, PIXEL_FONT, PIXEL_LETTERS, PIXEL_SIZE } from '../font';
@@ -139,14 +138,10 @@ describe('partita', () => {
     }
     expect(g.status).toBe('won');
     expect(gameMarks(g)[1].every((m) => m.right)).toBe(true);
-    const share = pixelShareText(g);
-    expect(share).toContain('2/5');
-    expect(share.split('\n')[2]).toBe('🟦🟦🟦🟦🟦');
   });
 
   it('arrendersi chiude la partita come persa', () => {
     const g = giveUpPixel(game('carta'));
     expect(g.status).toBe('lost');
-    expect(pixelShareText(g)).toContain('X/5');
   });
 });

@@ -120,11 +120,3 @@ export function guessWord(g: WordGame, input: string): WordGame | string {
 export function giveUpWord(g: WordGame): WordGame {
   return g.status === 'playing' ? { ...g, status: 'lost' } : g;
 }
-
-/** Risultato da condividere (solo i colori, senza svelare le lettere). */
-export function wordShareText(g: WordGame): string {
-  const square: Record<LetterMark, string> = { right: '🟩', present: '🟨', absent: '⬛' };
-  const rows = g.guesses.map((w) => markGuess(w, g.answer).map((m) => square[m]).join(''));
-  const head = g.mode === 'daily' ? `${WORDS_TITLE} del ${g.day}` : WORDS_TITLE;
-  return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_WORD_GUESSES}\n${rows.join('\n')}`;
-}

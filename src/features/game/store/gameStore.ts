@@ -54,12 +54,16 @@ interface GameState {
   toggleNoteMode: () => void;
   tick: (ms: number) => void;
   setPaused: (p: boolean) => void;
+  /** Tasto pausa: ferma la partita e permette di uscire per riprenderla dopo (vedi GameSession.suspended). */
+  suspend: () => void;
   /** Salva lo stato attuale nella coda di sincronizzazione. */
   checkpoint: () => void;
   /** Annulla la partita in corso: viene scartata e non conta nelle statistiche. */
   cancelGame: () => void;
-  /** Uscita dalla partita: abbandonata (persa) se avevi già fatto una mossa, altrimenti annullata. */
+  /** Uscita dalla partita: se era in pausa resta da riprendere; altrimenti come abandonGame. */
   leaveGame: () => void;
+  /** Abbandona la partita, anche se in pausa: persa se avevi già fatto una mossa, altrimenti annullata. */
+  abandonGame: () => void;
 }
 
 /** La partita conta come iniziata se il giocatore ha fatto almeno una mossa o è passato un po' di tempo. */
@@ -176,9 +180,19 @@ export const useGameStore = create<GameState>()(
         },
 
         setPaused: (p) => {
+          const s = get().session;
+          // riprendendo, la partita torna normale: uscire di nuovo conta come persa
+          if (!p && s?.suspended) set({ session: { ...s, suspended: false } });
           if (get().paused === p) return;
           set({ paused: p });
           if (p) get().checkpoint();
+        },
+
+        suspend: () => {
+          const s = get().session;
+          if (s?.status !== 'in_progress') return;
+          set({ session: { ...s, suspended: true } });
+          get().setPaused(true);
         },
 
         cancelGame: () => {
@@ -192,6 +206,12 @@ export const useGameStore = create<GameState>()(
         },
 
         leaveGame: () => {
+          const s = get().session;
+          if (s?.status !== 'in_progress' || s.suspended) return;
+          get().abandonGame();
+        },
+
+        abandonGame: () => {
           const s = get().session;
           if (s?.status !== 'in_progress') return;
           if (!sudokuMoved(s)) return get().cancelGame();

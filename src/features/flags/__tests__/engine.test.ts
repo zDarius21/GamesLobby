@@ -16,7 +16,6 @@ import {
   normalize,
   proximity,
   RANDOM_REVEAL,
-  shareText,
   START_BLOCK,
   suggest,
 } from '../engine';
@@ -134,7 +133,6 @@ describe('partita', () => {
     expect(g.status).toBe('lost');
     expect(g.revealed).toHaveLength(CELLS);
     expect(guessFlag(g, 'jp')).toBe('La partita è finita');
-    expect(shareText(g)).toContain('X/6');
   });
 
   it('arrendersi chiude la partita', () => {

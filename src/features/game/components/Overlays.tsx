@@ -6,15 +6,29 @@ import { useTheme } from '@/ui/theme';
 import { DIFFICULTY_LABELS } from '../engine/types';
 import type { GameSession } from '../types';
 
-/** Copre la griglia durante la pausa (così non si può "studiare" il puzzle col timer fermo). */
-export function PauseOverlay({ onResume, onCancel, cancelLabel }: { onResume: () => void; onCancel: () => void; cancelLabel: string }) {
+/**
+ * Copre la griglia durante la pausa (così non si può "studiare" il puzzle col timer fermo).
+ * `onExit`: esce lasciando la partita in pausa, da riprendere dopo; `onAbandon`: la chiude.
+ */
+export function PauseOverlay({
+  onResume,
+  onExit,
+  onAbandon,
+  abandonLabel,
+}: {
+  onResume: () => void;
+  onExit: () => void;
+  onAbandon: () => void;
+  abandonLabel: string;
+}) {
   const { colors } = useTheme();
   return (
     <View className="absolute inset-0 items-center justify-center gap-4 rounded-lg bg-white dark:bg-black">
       <Ionicons name="pause-circle-outline" size={64} color={colors.muted} />
       <AppText variant="heading">Partita in pausa</AppText>
       <Button title="Riprendi" icon="play" onPress={onResume} className="w-56" />
-      <Button title={cancelLabel} icon="exit-outline" variant="danger" onPress={onCancel} className="w-56" />
+      <Button title="Esci e riprendi dopo" icon="exit-outline" variant="secondary" onPress={onExit} className="w-56" />
+      <Button title={abandonLabel} icon="flag-outline" variant="danger" onPress={onAbandon} className="w-56" />
     </View>
   );
 }

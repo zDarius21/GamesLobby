@@ -1,5 +1,5 @@
 import { mulberry32 } from '@/features/game/engine/rng';
-import { MAX_WAIT_MS, MIN_WAIT_MS, randomWait, rating, reflexPoints, reflexShareText, summarize, toTry } from '../engine';
+import { MAX_WAIT_MS, MIN_WAIT_MS, randomWait, rating, reflexPoints, summarize, toTry } from '../engine';
 import { addReflexResult, emptyReflexStats } from '../stats';
 
 describe('Reflex tester', () => {
@@ -49,11 +49,5 @@ describe('Reflex tester', () => {
     expect(s.bestSingle).toBe(210);
     expect(s.played).toBe(3);
     expect(s.history[0].at).toBe(3);
-  });
-
-  it('testo da condividere con un riga per round', () => {
-    const t = reflexShareText([250, null, 300, 200, 280]);
-    expect(t.split('\n')).toHaveLength(7);
-    expect(t).toContain('partenza anticipata');
   });
 });

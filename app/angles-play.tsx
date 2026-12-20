@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Share, useWindowDimensions, View } from 'react-native';
+import { Alert, useWindowDimensions, View } from 'react-native';
 import { AngleFigure, AngleGuessRow, DegreePad } from '@/features/angles/components';
-import { angleShareText, hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
+import { hintFor, MAX_ANGLE_GUESSES } from '@/features/angles/engine';
 import { useAngleStore } from '@/features/angles/store';
 import { leavePuzzle, useLeaveGame } from '@/features/inProgress/inProgress';
 import { PuzzleMode } from '@/features/puzzle/stats';
@@ -17,7 +17,7 @@ export default function AnglesPlayScreen() {
   const mode: PuzzleMode = modeParam === 'free' ? 'free' : 'daily';
   const game = useAngleStore((s) => s.games[mode]);
   // uscendo la partita si chiude: con almeno un tentativo è persa, anche la sfida del giorno (indietro chiede conferma)
-  useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useAngleStore, mode));
+  const confirmExit = useLeaveGame(!!game && game.status === 'playing' && game.guesses.length > 0, () => leavePuzzle(useAngleStore, mode));
   const openDaily = useAngleStore((s) => s.openDaily);
   const newFree = useAngleStore((s) => s.newFree);
   const guess = useAngleStore((s) => s.guess);
@@ -89,7 +89,7 @@ export default function AnglesPlayScreen() {
         <IconButton
           icon="chevron-back"
           label="Indietro"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/angles'))}
+          onPress={() => confirmExit(() => (router.canGoBack() ? router.back() : router.replace('/angles')))}
           className="-ml-3"
         />
         <View className="flex-1 items-center">
@@ -145,12 +145,6 @@ export default function AnglesPlayScreen() {
                 onPress={() => router.replace({ pathname: '/angles-play', params: { mode: 'free' } })}
               />
             )}
-            <Button
-              title="Condividi il risultato"
-              icon="share-social-outline"
-              variant="secondary"
-              onPress={() => Share.share({ message: angleShareText(game) }).catch(() => {})}
-            />
           </View>
         </View>
       )}

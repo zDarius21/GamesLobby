@@ -122,15 +122,3 @@ export const RIGHT_COLOR = '#16a34a';
 export function guessColor(code: string, target: string): string {
   return code === target ? RIGHT_COLOR : heatColor(proximity(countryOf(code), countryOf(target)));
 }
-
-/** Risultato da condividere, con un quadratino per tentativo. */
-export function shareText(g: CountryGame): string {
-  const target = countryOf(g.target);
-  const rows = g.guesses.map((code) => {
-    if (code === g.target) return '🟩';
-    const p = proximity(countryOf(code), target);
-    return p >= 90 ? '🟥' : p >= 70 ? '🟧' : p >= 55 ? '🟨' : '⬜';
-  });
-  const head = g.mode === 'daily' ? `${COUNTRY_TITLE} del ${g.day}` : COUNTRY_TITLE;
-  return `${head} · ${g.status === 'won' ? g.guesses.length : 'X'}/${MAX_GUESSES}\n${rows.join('')}`;
-}

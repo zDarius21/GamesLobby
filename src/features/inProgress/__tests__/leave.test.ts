@@ -4,11 +4,16 @@
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseConfigured: false, uniqueTopic: (n: string) => n }));
 jest.mock('@/features/multiplayer/api', () => ({ rpc: jest.fn() }));
-jest.mock('expo-router', () => ({ usePreventRemove: jest.fn(() => () => {}) }));
+jest.mock('expo-router', () => ({ router: {}, useFocusEffect: jest.fn(), useNavigation: jest.fn(() => ({})) }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => `id-${Math.random()}` }));
+jest.mock('@/features/sync/syncQueue', () => ({ enqueueGame: jest.fn(() => Promise.resolve()) }));
+jest.mock('@/features/game/localHistory', () => ({ addToHistory: jest.fn(() => Promise.resolve()) }));
 
 import { needsAutoStep, useCardStore } from '@/features/cards/store';
 import { useChessStore } from '@/features/chess/store';
 import { useFlagStore } from '@/features/flags/store';
+import { addToHistory } from '@/features/game/localHistory';
+import { useGameStore } from '@/features/game/store/gameStore';
 import { useMinesStore } from '@/features/minesweeper/store';
 import { leaveAllGames, leavePuzzle } from '../inProgress';
 
@@ -105,5 +110,65 @@ describe('leaveAllGames (app chiusa durante una partita)', () => {
     expect(useCardStore.getState().history).toHaveLength(0);
     expect(useChessStore.getState().session).toBeNull();
     expect(useChessStore.getState().history[0].outcome).toBe('lost');
+  });
+});
+
+describe('Sudoku: la pausa permette di uscire e riprendere dopo', () => {
+  const st = () => useGameStore.getState();
+  // una mossa qualsiasi: la prima cella vuota con la cifra giusta
+  const play = () => {
+    const i = st().session!.board.past.length;
+    st().select(null);
+    for (let c = 0; c < 81; c++) {
+      st().select(c);
+      st().input(1 + (c % 9));
+      if (st().session!.board.past.length > i) return;
+    }
+    throw new Error('nessuna mossa possibile');
+  };
+  beforeEach(() => {
+    jest.mocked(addToHistory).mockClear();
+    useGameStore.setState({ session: null, paused: false });
+  });
+
+  it('in pausa col tasto: uscendo resta, riprendendo torna normale', () => {
+    st().newGame('easy');
+    play();
+    st().suspend();
+    st().leaveGame();
+    expect(st().session?.status).toBe('in_progress');
+    expect(addToHistory).not.toHaveBeenCalled();
+
+    st().setPaused(false);
+    expect(st().session!.suspended).toBe(false);
+    st().leaveGame();
+    expect(st().session).toBeNull();
+    expect(jest.mocked(addToHistory).mock.calls[0][0].status).toBe('abandoned');
+  });
+
+  it('pausa automatica (app in background): uscendo conta come persa', () => {
+    st().newGame('easy');
+    play();
+    st().setPaused(true);
+    st().leaveGame();
+    expect(st().session).toBeNull();
+    expect(jest.mocked(addToHistory).mock.calls[0][0].status).toBe('abandoned');
+  });
+
+  it('Abbandona dalla pausa: persa anche se in pausa', () => {
+    st().newGame('easy');
+    play();
+    st().suspend();
+    st().abandonGame();
+    expect(st().session).toBeNull();
+    expect(jest.mocked(addToHistory)).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaveAllGames (avvio dopo la chiusura dell\'app) lascia la partita in pausa', () => {
+    st().newGame('easy');
+    play();
+    st().suspend();
+    leaveAllGames();
+    expect(st().session?.status).toBe('in_progress');
   });
 });

@@ -5,7 +5,7 @@ import { useBadgeCheck } from '@/features/badges/useBadgeCheck';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { progress } from '@/features/game/engine/rules';
 import { DIFFICULTIES, DIFFICULTY_LABELS, Difficulty } from '@/features/game/engine/types';
-import { useGameStore } from '@/features/game/store/gameStore';
+import { sudokuMoved, useGameStore } from '@/features/game/store/gameStore';
 import { formatTime } from '@/lib/format';
 import { AppText, Button, Card, Screen } from '@/ui/components';
 import { GameHeader } from '@/ui/GameHeader';
@@ -24,7 +24,7 @@ export default function HomeScreen() {
   const session = useGameStore((s) => s.session);
   const newGame = useGameStore((s) => s.newGame);
   const setPaused = useGameStore((s) => s.setPaused);
-  const cancelGame = useGameStore((s) => s.cancelGame);
+  const abandonGame = useGameStore((s) => s.abandonGame);
   const [loading, setLoading] = useState<Difficulty | null>(null);
   const { colors } = useTheme();
   const checkBadges = useBadgeCheck();
@@ -89,14 +89,16 @@ export default function HomeScreen() {
           <View className="flex-row gap-2">
             <Button title="Riprendi" icon="play" onPress={resume} className="flex-1" />
             <Button
-              title="Annulla"
-              icon="trash-outline"
+              title="Abbandona"
+              icon="flag-outline"
               variant="danger"
               onPress={() =>
-                Alert.alert('Annullare la partita?', 'La partita verrà eliminata e non conterà nelle statistiche.', [
-                  { text: 'No', style: 'cancel' },
-                  { text: 'Annulla partita', style: 'destructive', onPress: cancelGame },
-                ])
+                sudokuMoved(inProgress)
+                  ? Alert.alert('Abbandonare la partita?', 'Conterà come persa.', [
+                      { text: 'No', style: 'cancel' },
+                      { text: 'Abbandona', style: 'destructive', onPress: abandonGame },
+                    ])
+                  : abandonGame()
               }
             />
           </View>

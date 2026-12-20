@@ -1,15 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Share, Text, View } from 'react-native';
-import {
-  randomWait,
-  rating,
-  REFLEX_ROUNDS,
-  REFLEX_TITLE,
-  reflexShareText,
-  ReflexTry,
-  summarize,
-} from '@/features/reflex/engine';
+import { Text, View } from 'react-native';
+import { randomWait, rating, REFLEX_ROUNDS, REFLEX_TITLE, ReflexTry, summarize } from '@/features/reflex/engine';
 import { TryDots } from '@/features/reflex/components';
 import { ReflexPad } from '@/features/reflex/ReflexPad';
 import { useReflexStore } from '@/features/reflex/store';
@@ -67,12 +59,6 @@ export default function ReflexPlayScreen() {
             </AppText>
           </View>
           <Button title="Riprova" icon="refresh" onPress={again} />
-          <Button
-            title="Condividi il risultato"
-            icon="share-social-outline"
-            variant="secondary"
-            onPress={() => Share.share({ message: reflexShareText(tries) }).catch(() => {})}
-          />
         </View>
       ) : (
         <View className="flex-1 pb-4">
