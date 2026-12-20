@@ -118,12 +118,16 @@ export const myCardRooms = () => rpc<MyCardRoom[]>('my_card_rooms');
 export const pingCardRoom = (room: string) => rpc<void>('ping_card_room', { p_room: room });
 export const rematchCardRoom = (room: string) => rpc<string>('rematch_card_room', { p_room: room });
 
-/** Chiama l'arbitro della partita sul server. */
+/**
+ * Chiama l'arbitro della partita sul server. Se la partita è cambiata restituisce la nuova vista di chi chiama
+ * (dalla versione della funzione che la manda): passala a `applyView` di useCardRoom per mostrarla subito,
+ * senza aspettare l'evento in tempo reale.
+ */
 export async function cardGameOp(
   roomId: string,
   op: 'start' | 'move' | 'step' | 'ready' | 'leave' | 'idle',
   extra: { move?: CardMove; version?: number } = {},
-): Promise<void> {
+): Promise<CardViewRow | undefined> {
   if (!supabase) throw new Error('Supabase non configurato');
   const { data, error } = await supabase.functions.invoke('card-game', { body: { room_id: roomId, op, ...extra } });
   if (error) {
@@ -138,6 +142,7 @@ export async function cardGameOp(
     throw new Error(detail);
   }
   if (data?.error) throw new Error(data.error);
+  return data?.view ?? undefined;
 }
 
 /** Stanza + vista della partita, aggiornate in tempo reale. */
@@ -153,6 +158,13 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
       .catch((e) => setError(cardErrorMessage(e)));
   }, [roomId]);
 
+  /** Mostra una vista se non è più vecchia di quella che c'è (arrivano dal server, dal tempo reale e dal controllo). */
+  const applyView = useCallback((row: CardViewRow | null | undefined) => {
+    if (!row || row.version < versionRef.current) return;
+    versionRef.current = row.version;
+    setView({ seat: row.seat, view: row.view, meta: row.meta, version: row.version });
+  }, []);
+
   const refreshView = useCallback(async () => {
     if (!supabase || !userId) return;
     const { data } = await (supabase as any)
@@ -161,11 +173,8 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
       .eq('room_id', roomId)
       .eq('user_id', userId)
       .maybeSingle();
-    if (data && (data as CardViewRow).version >= versionRef.current) {
-      versionRef.current = (data as CardViewRow).version;
-      setView(data as CardViewRow);
-    }
-  }, [roomId, userId]);
+    applyView(data as CardViewRow | null);
+  }, [roomId, userId, applyView]);
 
   useEffect(() => {
     refreshRoom();
@@ -185,10 +194,7 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
         (payload: any) => {
           const row = payload.new as (CardViewRow & { room_id: string }) | undefined;
           if (!row || row.room_id !== roomId) return;
-          if (row.version >= versionRef.current) {
-            versionRef.current = row.version;
-            setView({ seat: row.seat, view: row.view, meta: row.meta, version: row.version });
-          }
+          applyView(row);
         },
       )
       .subscribe();
@@ -201,7 +207,7 @@ export function useCardRoom(roomId: string, userId: string | undefined) {
       clearInterval(poll);
       supabase?.removeChannel(ch);
     };
-  }, [roomId, userId, refreshRoom, refreshView]);
+  }, [roomId, userId, refreshRoom, refreshView, applyView]);
 
-  return { room, view, error, refreshRoom, refreshView };
+  return { room, view, error, refreshRoom, refreshView, applyView };
 }

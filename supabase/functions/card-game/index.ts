@@ -3704,18 +3704,19 @@ Deno.serve(async (req) => {
     const userClient = createClient(url, Deno.env.get("SUPABASE_ANON_KEY"), {
       global: { headers: { Authorization: auth } }
     });
-    const {
-      data: { user }
-    } = await userClient.auth.getUser();
-    if (!user) return json({ error: "not_authenticated" }, 401);
     const db = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
-    const body = await req.json();
+    const [userId, body] = await Promise.all([callerId(userClient, auth), req.json()]);
+    if (!userId) return json({ error: "not_authenticated" }, 401);
+    const user = { id: userId };
     const roomId = body.room_id;
     const op = body.op;
-    const { data: roomData } = await db.from("card_rooms").select("*").eq("id", roomId).single();
+    const [{ data: roomData }, { data: playersData }, { data: gameData }] = await Promise.all([
+      db.from("card_rooms").select("*").eq("id", roomId).maybeSingle(),
+      db.from("card_room_players").select("user_id, seat, left_at, profiles(username)").eq("room_id", roomId),
+      db.from("card_games").select("*").eq("room_id", roomId).maybeSingle()
+    ]);
     const room = roomData;
     if (!room) return json({ error: "room_not_found" }, 404);
-    const { data: playersData } = await db.from("card_room_players").select("user_id, seat, left_at, profiles(username)").eq("room_id", roomId);
     const players = playersData ?? [];
     const me = players.find((p) => p.user_id === user.id);
     if (!me) return json({ error: "not_member" }, 403);
@@ -3731,10 +3732,9 @@ Deno.serve(async (req) => {
       const { error } = await db.from("card_games").insert({ room_id: roomId, ...row });
       if (error) return json({ error: "room_already_started" }, 409);
       await db.from("card_rooms").update({ status: "playing", started_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);
-      await writeViews(db, room, players, row);
-      return json({ ok: true, version: row.version });
+      const views2 = await writeViews(db, room, players, row);
+      return json({ ok: true, version: row.version, view: myView(views2, user.id) });
     }
-    const { data: gameData } = await db.from("card_games").select("*").eq("room_id", roomId).single();
     if (!gameData) return json({ error: "room_not_playing" }, 409);
     const game = gameData;
     let next = null;
@@ -3786,11 +3786,9 @@ Deno.serve(async (req) => {
     next = { ...next, version: game.version + 1 };
     const { data: saved } = await db.from("card_games").update({ state: next.state, version: next.version, bots: next.bots, ready: next.ready, updated_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("room_id", roomId).eq("version", game.version).select("version");
     if (!saved || saved.length === 0) return json({ error: "conflict" }, 409);
-    if (next.state.phase === "gameOver" && room.status !== "finished") {
-      await db.from("card_rooms").update({ status: "finished", finished_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId);
-    }
-    await writeViews(db, room, players, next);
-    return json({ ok: true, version: next.version });
+    const finishing = next.state.phase === "gameOver" && room.status !== "finished" ? db.from("card_rooms").update({ status: "finished", finished_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", roomId) : null;
+    const [, views] = await Promise.all([finishing, writeViews(db, room, players, next)]);
+    return json({ ok: true, version: next.version, view: myView(views, user.id) });
   } catch (e) {
     return json({ error: e.message ?? String(e) }, 500);
   }
@@ -3814,6 +3812,21 @@ async function replaceWithBots(db, room, players, game, gone) {
   }
   return { ...game, bots, ready };
 }
+async function callerId(userClient, auth) {
+  const token = auth.replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  if (typeof userClient.auth.getClaims === "function") {
+    const { data: data2, error } = await userClient.auth.getClaims(token);
+    if (!error && typeof data2?.claims?.sub === "string") return data2.claims.sub;
+    if (!error) return null;
+  }
+  const { data } = await userClient.auth.getUser(token);
+  return data?.user?.id ?? null;
+}
+function myView(rows, userId) {
+  const r = rows.find((x) => x.user_id === userId);
+  return r ? { seat: r.seat, view: r.view, meta: r.meta, version: r.version } : void 0;
+}
 async function writeViews(db, room, players, row) {
   const n = row.state.numPlayers;
   let botNo = 0;
@@ -3832,5 +3845,11 @@ async function writeViews(db, room, players, row) {
     version: row.version,
     updated_at: (/* @__PURE__ */ new Date()).toISOString()
   }));
-  if (rows.length) await db.from("card_views").upsert(rows);
+  if (!rows.length) return rows;
+  const { error } = await db.from("card_views").upsert(rows);
+  if (error) {
+    console.error("card_views", error.message);
+    return [];
+  }
+  return rows;
 }

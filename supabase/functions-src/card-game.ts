@@ -65,23 +65,23 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: auth } },
     });
-    const {
-      data: { user },
-    } = await userClient.auth.getUser();
-    if (!user) return json({ error: 'not_authenticated' }, 401);
     const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
-    const body = await req.json();
+    // Chi chiama e cosa chiede, insieme: ogni attesa in fila allunga il tempo prima che la carta compaia.
+    const [userId, body] = await Promise.all([callerId(userClient, auth), req.json()]);
+    if (!userId) return json({ error: 'not_authenticated' }, 401);
+    const user = { id: userId };
     const roomId: string = body.room_id;
     const op: string = body.op;
 
-    const { data: roomData } = await db.from('card_rooms').select('*').eq('id', roomId).single();
+    // Stanza, giocatori e partita in una volta (all'avvio la partita non c'è ancora: si ignora).
+    const [{ data: roomData }, { data: playersData }, { data: gameData }] = await Promise.all([
+      db.from('card_rooms').select('*').eq('id', roomId).maybeSingle(),
+      db.from('card_room_players').select('user_id, seat, left_at, profiles(username)').eq('room_id', roomId),
+      db.from('card_games').select('*').eq('room_id', roomId).maybeSingle(),
+    ]);
     const room = roomData as Room | null;
     if (!room) return json({ error: 'room_not_found' }, 404);
-    const { data: playersData } = await db
-      .from('card_room_players')
-      .select('user_id, seat, left_at, profiles(username)')
-      .eq('room_id', roomId);
     const players = (playersData ?? []) as unknown as Player[];
     const me = players.find((p) => p.user_id === user.id);
     if (!me) return json({ error: 'not_member' }, 403);
@@ -99,11 +99,10 @@ Deno.serve(async (req: Request) => {
       const { error } = await db.from('card_games').insert({ room_id: roomId, ...row });
       if (error) return json({ error: 'room_already_started' }, 409);
       await db.from('card_rooms').update({ status: 'playing', started_at: new Date().toISOString() }).eq('id', roomId);
-      await writeViews(db, room, players, row);
-      return json({ ok: true, version: row.version });
+      const views = await writeViews(db, room, players, row);
+      return json({ ok: true, version: row.version, view: myView(views, user.id) });
     }
 
-    const { data: gameData } = await db.from('card_games').select('*').eq('room_id', roomId).single();
     if (!gameData) return json({ error: 'room_not_playing' }, 409);
     const game = gameData as GameRow;
     let next: GameRow | null = null;
@@ -168,11 +167,13 @@ Deno.serve(async (req: Request) => {
       .select('version');
     if (!saved || saved.length === 0) return json({ error: 'conflict' }, 409);
 
-    if (next.state.phase === 'gameOver' && room.status !== 'finished') {
-      await db.from('card_rooms').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', roomId);
-    }
-    await writeViews(db, room, players, next);
-    return json({ ok: true, version: next.version });
+    const finishing =
+      next.state.phase === 'gameOver' && room.status !== 'finished'
+        ? db.from('card_rooms').update({ status: 'finished', finished_at: new Date().toISOString() }).eq('id', roomId)
+        : null;
+    const [, views] = await Promise.all([finishing, writeViews(db, room, players, next)]);
+    // La vista aggiornata torna subito a chi ha chiamato: non deve aspettare l'evento in tempo reale.
+    return json({ ok: true, version: next.version, view: myView(views, user.id) });
   } catch (e) {
     return json({ error: (e as Error).message ?? String(e) }, 500);
   }
@@ -204,7 +205,32 @@ async function replaceWithBots(db: any, room: Room, players: Player[], game: Gam
   return { ...game, bots, ready };
 }
 
-async function writeViews(db: any, room: Room, players: Player[], row: GameRow) {
+/**
+ * Id di chi chiama. Con le chiavi JWT asimmetriche del progetto getClaims controlla il token qui, senza chiedere
+ * al server degli accessi (una richiesta in meno a ogni mossa); con quelle vecchie fa da solo come getUser.
+ */
+async function callerId(userClient: any, auth: string): Promise<string | null> {
+  const token = auth.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  if (typeof userClient.auth.getClaims === 'function') {
+    const { data, error } = await userClient.auth.getClaims(token);
+    // la chiave anonima non ha un utente (sub): non basta per giocare
+    if (!error && typeof data?.claims?.sub === 'string') return data.claims.sub;
+    if (!error) return null;
+  }
+  const { data } = await userClient.auth.getUser(token);
+  return data?.user?.id ?? null;
+}
+
+type ViewRow = { user_id: string; seat: number; view: CardState; meta: unknown; version: number };
+
+/** La vista di chi ha chiamato, nella forma che legge l'app (come una riga di card_views). */
+function myView(rows: ViewRow[], userId: string) {
+  const r = rows.find((x) => x.user_id === userId);
+  return r ? { seat: r.seat, view: r.view, meta: r.meta, version: r.version } : undefined;
+}
+
+async function writeViews(db: any, room: Room, players: Player[], row: GameRow): Promise<ViewRow[]> {
   const n = row.state.numPlayers;
   let botNo = 0;
   const names = Array.from({ length: n }, (_, s) => {
@@ -224,5 +250,12 @@ async function writeViews(db: any, room: Room, players: Player[], row: GameRow) 
       version: row.version,
       updated_at: new Date().toISOString(),
     }));
-  if (rows.length) await db.from('card_views').upsert(rows);
+  if (!rows.length) return rows;
+  const { error } = await db.from('card_views').upsert(rows);
+  // la mossa è già salvata: senza viste scritte l'app la riprende col controllo periodico
+  if (error) {
+    console.error('card_views', error.message);
+    return [];
+  }
+  return rows;
 }

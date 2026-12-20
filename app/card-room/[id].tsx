@@ -15,9 +15,10 @@ import { BurracoTable } from '@/features/cards/components/BurracoTable';
 import { UnoTable } from '@/features/cards/components/UnoTable';
 import { ScopaTable, TrickTable } from '@/features/cards/components/Table';
 import { BlackjackOnlineTable } from '@/features/cards/components/BlackjackOnline';
-import { applyMove, CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
+import { CardMove, CardState, goalLabel, matchScores, needsAuto, outcomeFor } from '@/features/cards/engine/auto';
 import { AI_LEVEL_LABELS } from '@/features/cards/engine/deck';
-import { HIDDEN, rotateForSeat } from '@/features/cards/engine/views';
+import { rotateForSeat } from '@/features/cards/engine/views';
+import { predictMove } from '@/features/cards/online/predict';
 import { useRematch } from '@/features/multiplayer/useRematch';
 import {
   CardRoom,
@@ -47,7 +48,7 @@ import { playedMs } from '@/lib/playTime';
 export default function CardRoomScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
-  const { room, view, error, refreshRoom } = useCardRoom(id, user?.id);
+  const { room, view, error, refreshRoom, applyView } = useCardRoom(id, user?.id);
   const { colors } = useTheme();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -101,7 +102,7 @@ export default function CardRoomScreen() {
       </Screen>
     );
   }
-  return <RoomGame room={room} userId={user.id} row={view} onBack={back} />;
+  return <RoomGame room={room} userId={user.id} row={view} applyView={applyView} onBack={back} />;
 }
 
 // ---------- Attesa ----------
@@ -292,15 +293,23 @@ function RoomLobby({ room, userId, onBack, onChanged }: { room: CardRoom; userId
 
 // ---------- Partita ----------
 
+/**
+ * Se chi fa avanzare le mosse del computer non lo fa, dopo quanto ci pensa il giocatore successivo (e così via).
+ * Basta poco più di un giro col server: prima erano 5 secondi, e la partita sembrava bloccata.
+ */
+const FALLBACK_STEP_MS = 1500;
+
 function RoomGame({
   room,
   userId,
   row,
+  applyView,
   onBack,
 }: {
   room: CardRoom;
   userId: string;
   row: NonNullable<ReturnType<typeof useCardRoom>['view']>;
+  applyView: ReturnType<typeof useCardRoom>['applyView'];
   onBack: () => void;
 }) {
   const info = CARD_GAMES[room.game];
@@ -315,6 +324,12 @@ function RoomGame({
   const seatUsers = Array.from({ length: n }, (_, r) => room.players.find((p) => p.seat === (seat + r) % n && !p.left)?.user_id ?? null);
   const ready = row.meta.ready.includes(seat);
   const recordOnline = useCardStore((s) => s.recordOnline);
+  // La risposta del server porta già la nuova vista: si mostra subito, senza aspettare il tempo reale.
+  const op = useCallback(
+    (o: 'move' | 'step' | 'ready' | 'idle', extra?: Parameters<typeof cardGameOp>[2]) =>
+      cardGameOp(room.id, o, extra).then(applyView),
+    [room.id, applyView],
+  );
   const [busy, setBusy] = useState(false);
   // poker: il riepilogo della mano aspetta che si siano girate le carte
   const revealDone = usePokerRevealDone(state);
@@ -365,10 +380,10 @@ function RoomGame({
   useEffect(() => {
     if (over) return;
     const t = setInterval(() => {
-      cardGameOp(room.id, 'idle').catch(() => {});
+      op('idle').catch(() => {});
     }, 30000);
     return () => clearInterval(t);
-  }, [room.id, row.version, over]);
+  }, [op, row.version, over]);
 
   // Avviso quando qualcuno abbandona (quelli già usciti prima di entrare non si annunciano).
   const knownLeft = useRef<Set<string> | null>(null);
@@ -413,9 +428,9 @@ function RoomGame({
   const shown = optimistic && optimistic.version === row.version ? optimistic.state : state;
 
   // Chi deve "spingere" le mosse del computer: il giocatore umano col posto più basso;
-  // gli altri intervengono solo se lui non risponde.
+  // gli altri intervengono solo se lui non risponde, uno dopo l'altro (non tutti insieme sul server).
   const humans = Array.from({ length: n }, (_, s) => s).filter((s) => !row.meta.bots.includes(s));
-  const driver = humans[0] === seat;
+  const driverRank = Math.max(0, humans.indexOf(seat));
 
   useEffect(() => {
     if (!needsAuto(state, (s) => bots.includes(s))) return;
@@ -425,11 +440,11 @@ function RoomGame({
       (state.kind === 'trick' && state.phase === 'trickDone' ? 750 : state.kind === 'uno' && state.exposed !== null ? 1600 : 850) *
       animFactor();
     const t = setTimeout(() => {
-      cardGameOp(room.id, 'step', { version: row.version }).catch(() => {});
-    }, driver ? base : base + 5000);
+      op('step', { version: row.version }).catch(() => {});
+    }, base + driverRank * FALLBACK_STEP_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [row.version, driver]);
+  }, [row.version, driverRank]);
 
   // Risultato nelle statistiche (una volta per stanza), con la durata e gli avversari veri.
   const recorded = useRef(false);
@@ -450,17 +465,10 @@ function RoomGame({
     async (m: CardMove): Promise<string | null> => {
       if (busy) return null;
       setBusy(true);
-      if (m.kind === 'card' || m.kind === 'scopa') {
-        try {
-          const next = applyMove(state, 0, m);
-          // solo se la mossa non fa pescare carte che non conosciamo ancora
-          if ((next.kind === 'trick' || next.kind === 'scopa') && !next.hands[0].includes(HIDDEN)) setOptimistic({ version: row.version, state: next });
-        } catch {
-          // la mossa la valuta comunque il server
-        }
-      }
+      const next = predictMove(state, m);
+      if (next) setOptimistic({ version: row.version, state: next });
       try {
-        await cardGameOp(room.id, 'move', { move: m });
+        await op('move', { move: m });
         return null;
       } catch (e) {
         setOptimistic(null);
@@ -469,7 +477,7 @@ function RoomGame({
         setBusy(false);
       }
     },
-    [busy, room.id, state, row.version],
+    [busy, op, state, row.version],
   );
   const moveAlert = (m: CardMove) =>
     move(m).then((err) => {
@@ -514,12 +522,12 @@ function RoomGame({
         />
       ) : shown.kind === 'scopa' ? (
         <ScopaTable game={room.game} state={shown} names={names} onMove={(m) => moveAlert({ kind: 'scopa', move: m })} />
-      ) : state.kind === 'scala40' ? (
-        <Scala40Table state={state} names={names} onMove={move} />
-      ) : state.kind === 'burraco' ? (
-        <BurracoTable state={state} names={names} onMove={move} />
-      ) : state.kind === 'uno' ? (
-        <UnoTable state={state} names={names} onMove={move} />
+      ) : shown.kind === 'scala40' ? (
+        <Scala40Table state={shown} names={names} onMove={move} />
+      ) : shown.kind === 'burraco' ? (
+        <BurracoTable state={shown} names={names} onMove={move} />
+      ) : shown.kind === 'uno' ? (
+        <UnoTable state={shown} names={names} onMove={move} />
       ) : state.kind === 'poker' ? (
         <PokerTable state={state} names={names} onMove={move} />
       ) : state.kind === 'bjtable' ? (
@@ -532,7 +540,7 @@ function RoomGame({
           state={state}
           names={names}
           waiting={ready}
-          onNext={() => cardGameOp(room.id, 'ready').catch((e) => Alert.alert('Errore', cardErrorMessage(e)))}
+          onNext={() => op('ready').catch((e) => Alert.alert('Errore', cardErrorMessage(e)))}
         />
       )}
       {state.phase === 'gameOver' && revealDone && !leaving && (
