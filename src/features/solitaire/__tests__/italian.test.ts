@@ -1,14 +1,13 @@
 import {
-  autoPlay,
-  bestMove,
   canMove,
+  countFor,
   dealItalian,
   draw,
   hasMoves,
   isWon,
+  ItalianLoc,
   ItalianState,
   moveCards,
-  play,
   reachableWaste,
   runLength,
 } from '../italian';
@@ -75,18 +74,14 @@ describe('solitario italiano', () => {
     expect(reachableWaste({ ...s, mode: 'classic' })).toHaveLength(6);
   });
 
-  it('manda da sola alla base le carte sicure e chiude la partita quando è tutto scoperto', () => {
-    const s = autoPlay(state({ columns: cols(['1D'], ['2D'], ['3D']), stock: ['5S'] }));
-    expect(s.foundations).toEqual([2, 0, 0, 0]); // il 3 di denari aspetta i Due degli altri semi
-    const done = autoPlay(state({ columns: ['D', 'C', 'S', 'B'].map((suit) => Array.from({ length: 10 }, (_, k) => `${10 - k}${suit}`)).concat([[], [], []]) }));
-    expect(isWon(done)).toBe(true);
-  });
-
-  it('mossa automatica: base, poi colonna, poi colonna vuota per il Re', () => {
-    const s = state({ columns: cols(['1C'], ['7D'], ['6C', '6S'], ['5D', '10B']), hidden: [0, 0, 1, 1, 0, 0, 0] });
-    expect(bestMove(s, { kind: 'column', i: 0 }, 1)).toEqual({ to: { kind: 'foundation' }, count: 1 });
-    expect(bestMove(s, { kind: 'column', i: 2 }, 1)).toEqual({ to: { kind: 'column', i: 1 }, count: 1 });
-    expect(bestMove(s, { kind: 'column', i: 3 }, 1)).toEqual({ to: { kind: 'column', i: 4 }, count: 1 });
+  it('niente mosse automatiche: le carte vanno alle basi solo a mano', () => {
+    const s = state({ columns: cols(['1D'], ['2D'], ['1C']) });
+    const t = moveCards(s, { kind: 'column', i: 0 }, 1, { kind: 'foundation' });
+    expect(t.foundations).toEqual([1, 0, 0, 0]);
+    expect(t.columns.slice(0, 3)).toEqual([[], ['2D'], ['1C']]);
+    // tutto scoperto e mazzo finito: la partita non si chiude da sola
+    const open = state({ columns: ['D', 'C', 'S', 'B'].map((suit) => Array.from({ length: 10 }, (_, k) => `${10 - k}${suit}`)).concat([[], [], []]) });
+    expect(isWon(open)).toBe(false);
   });
 
   it('si accorge quando non ci sono più mosse utili', () => {
@@ -98,18 +93,27 @@ describe('solitario italiano', () => {
   });
 
   it('partite a caso: le mosse non perdono né duplicano carte', () => {
+    /** La prima mossa possibile per le carte prese: base, poi un'altra colonna (anche solo con parte della scala). */
+    const anyMove = (s: ItalianState, from: ItalianLoc, count: number): ItalianState => {
+      if (count === 1 && canMove(s, from, 1, { kind: 'foundation' })) return moveCards(s, from, 1, { kind: 'foundation' });
+      for (let i = 0; i < s.columns.length; i++) {
+        const n = countFor(s, from, count, { kind: 'column', i });
+        if (n > 0) return moveCards(s, from, n, { kind: 'column', i });
+      }
+      return s;
+    };
     for (let seed = 1; seed <= 20; seed++) {
       let s = dealItalian(seed % 3 === 0 ? 'hard' : 'classic', seed);
       for (let step = 0; step < 400; step++) {
         const k = (seed * 13 + step * 5) % 8;
         if (k === 7) {
-          s = s.waste.length && bestMove(s, { kind: 'waste' }, 1) ? play(s, { kind: 'waste' }, 1, bestMove(s, { kind: 'waste' }, 1)!.to) : draw(s);
+          const next = s.waste.length ? anyMove(s, { kind: 'waste' }, 1) : s;
+          s = next === s ? draw(s) : next;
           continue;
         }
         const n = runLength(s, k);
         if (!n) continue;
-        const m = bestMove(s, { kind: 'column', i: k }, n);
-        if (m) s = play(s, { kind: 'column', i: k }, m.count, m.to);
+        s = anyMove(s, { kind: 'column', i: k }, n);
       }
       const all = [...s.columns.flat(), ...s.stock, ...s.waste];
       expect(all.length + s.foundations.reduce((a, b) => a + b, 0)).toBe(40);

@@ -12,8 +12,8 @@ import { useMinesStore } from '@/features/minesweeper/store';
 import { rpc } from '@/features/multiplayer/api';
 import { FREECELL_TITLE } from '@/features/solitaire/freecell';
 import { ITALIAN_TITLE } from '@/features/solitaire/italian';
-import { PYRAMID_TITLE } from '@/features/solitaire/pyramid';
-import { useFreecellStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
+import { ITALIAN_PYRAMID_TITLE, PYRAMID_TITLE } from '@/features/solitaire/pyramid';
+import { useFreecellStore, useItalianPyramidStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
 import { supabase } from '@/lib/supabase';
 
 export type PlayMode = 'solo' | 'cpu' | 'online';
@@ -38,6 +38,7 @@ export function gameTitle(game: string): string {
     checkers: 'Dama',
     minesweeper: 'Campo minato',
     pyramid: PYRAMID_TITLE,
+    'italian-pyramid': ITALIAN_PYRAMID_TITLE,
     freecell: FREECELL_TITLE,
     'italian-solitaire': ITALIAN_TITLE,
   };
@@ -123,6 +124,7 @@ export function collectPlayResults(userId: string): PlayResult[] {
   }
   const solitaires = [
     ['pyramid', usePyramidStore],
+    ['italian-pyramid', useItalianPyramidStore],
     ['freecell', useFreecellStore],
     ['italian-solitaire', useItalianStore],
   ] as const;

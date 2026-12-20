@@ -20,11 +20,7 @@ const RULES = [
   },
   {
     title: 'Come si gioca',
-    body: 'Tocca una carta (si prende insieme alle carte sotto di lei, se formano una scala) e poi la colonna, la cella o la base dove metterla. Toccando di nuovo la stessa carta va da sola nel posto migliore: base, altra colonna, colonna vuota o cella.',
-  },
-  {
-    title: 'Mosse automatiche',
-    body: 'Le carte che non servono più sul tavolo vanno da sole alle basi. Quando tutte le colonne sono in ordine la partita si chiude da sola.',
+    body: 'Tocca una carta (si prende insieme alle carte sotto di lei, se formano una scala) e poi la colonna, la cella o la base dove metterla. Per lasciare la carta scelta toccala di nuovo. Tutte le carte vanno portate alle basi a mano.',
   },
   {
     title: 'Modalità',

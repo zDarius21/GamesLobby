@@ -22,7 +22,7 @@ import { todayKey } from '@/features/flags/engine';
 import { useFlagStore } from '@/features/flags/store';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { usePixelStore } from '@/features/pixel/store';
-import { isSolitaireInProgress, useFreecellStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
+import { isSolitaireInProgress, useFreecellStore, useItalianPyramidStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
 import { useWordStore } from '@/features/words/store';
 
 type PuzzleGame = { day?: string; status: string; guesses: unknown[] } | undefined;
@@ -60,7 +60,7 @@ export function leaveAllGames() {
   useChessStore.getState().leave();
   useCheckersStore.getState().leave();
   useMinesStore.getState().leave();
-  for (const store of [usePyramidStore, useFreecellStore, useItalianStore] as const) store.getState().abandon();
+  for (const store of [usePyramidStore, useItalianPyramidStore, useFreecellStore, useItalianStore] as const) store.getState().abandon();
   const cards = useCardStore.getState();
   for (const id of CARD_GAME_IDS) cards.leave(id);
   for (const p of PUZZLES) {
@@ -79,7 +79,7 @@ function discardOldSuspendedGames() {
   if (isChessInProgress(useChessStore.getState().session)) useChessStore.getState().cancel();
   if (isCheckersInProgress(useCheckersStore.getState().session)) useCheckersStore.getState().cancel();
   if (isMinesInProgress(useMinesStore.getState().session)) useMinesStore.getState().cancel();
-  for (const store of [usePyramidStore, useFreecellStore, useItalianStore] as const) {
+  for (const store of [usePyramidStore, useItalianPyramidStore, useFreecellStore, useItalianStore] as const) {
     if (isSolitaireInProgress(store.getState().session)) store.getState().cancel();
   }
   const cards = useCardStore.getState();
@@ -162,7 +162,7 @@ const hydrated = (store: Persisted) =>
  */
 export function useCloseLeftoversAtStartup() {
   useEffect(() => {
-    const stores = [useLeaveRules, useGameStore, useChessStore, useCheckersStore, useMinesStore, usePyramidStore, useFreecellStore, useItalianStore, useCardStore, ...PUZZLES];
+    const stores = [useLeaveRules, useGameStore, useChessStore, useCheckersStore, useMinesStore, usePyramidStore, useItalianPyramidStore, useFreecellStore, useItalianStore, useCardStore, ...PUZZLES];
     Promise.all(stores.map((s) => hydrated(s as unknown as Persisted)))
       .then(() => {
         const rules = useLeaveRules.getState();

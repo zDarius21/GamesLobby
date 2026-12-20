@@ -1,20 +1,19 @@
 /**
  * Tavolo di FreeCell: si tocca una carta (con le carte sotto di lei, se formano una scala) e poi dove
- * metterla; toccando di nuovo la stessa carta va da sola nel posto migliore.
+ * metterla (toccando di nuovo la stessa carta la si lascia). Le carte si spostano solo a mano.
  */
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { LayoutChangeEvent, Pressable, View } from 'react-native';
 import { cardHeight, cardStrip, EmptySlot, safeHaptic, SolitaireCard, SUIT_ICONS } from './components';
 import {
-  bestMove,
   countFor,
   FOUNDATION_SUITS,
   FREECELL_COLUMNS,
   FreecellLoc,
   FreecellState,
   maxMovable,
-  play,
+  moveCards,
   runLength,
 } from './freecell';
 import { useFreecellStore } from './store';
@@ -37,20 +36,12 @@ export function FreecellBoard({ state }: { state: FreecellState }) {
 
   const moveTo = (from: FreecellLoc, count: number, to: FreecellLoc) => {
     const n = to.kind === 'column' ? countFor(state, from, count, to) : count;
-    const next = n > 0 ? play(state, from, n, to) : state;
+    const next = n > 0 ? moveCards(state, from, n, to) : state;
     setSel(null);
     if (next === state) return false;
     safeHaptic(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     apply(next);
     return true;
-  };
-
-  const auto = (from: FreecellLoc, count: number) => {
-    const m = bestMove(state, from, count);
-    if (!m || !moveTo(from, m.count, m.to)) {
-      setSel(null);
-      fail();
-    }
   };
 
   const isSource = (loc: FreecellLoc) => !!selected && selected.from.kind === loc.kind && selected.from.i === loc.i;
@@ -70,7 +61,7 @@ export function FreecellBoard({ state }: { state: FreecellState }) {
       setSel(null);
       return fail();
     }
-    if (selected && selected.count === count) return auto(loc, count);
+    if (selected && selected.count === count) return setSel(null);
     safeHaptic(Haptics.selectionAsync());
     setSel({ from: loc, count, state });
   };
@@ -84,7 +75,7 @@ export function FreecellBoard({ state }: { state: FreecellState }) {
     const loc: FreecellLoc = { kind: 'cell', i };
     const card = state.cells[i];
     if (selected) {
-      if (isSource(loc)) return auto(loc, 1);
+      if (isSource(loc)) return setSel(null);
       if (!card) {
         if (selected.count !== 1 || !moveTo(selected.from, 1, loc)) {
           setSel(null);

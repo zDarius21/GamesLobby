@@ -118,39 +118,6 @@ export function draw(s: ItalianState): ItalianState {
   return s;
 }
 
-/** Carta che conviene mandare subito alla base: nessuna carta degli altri semi può più servire a ospitarla. */
-function safeToFound(s: ItalianState, c: Card): boolean {
-  if (!canFound(s, c)) return false;
-  const r = rankOf(c);
-  return r <= 2 || s.foundations.every((f) => f >= r - 1);
-}
-
-/** Mazzo e scarti finiti e tutte le carte scoperte: la partita si chiude da sola. */
-export const isSolvedPosition = (s: ItalianState) => s.stock.length === 0 && s.waste.length === 0 && s.hidden.every((h) => h === 0);
-
-/** Manda alle basi le carte sicure (o tutte, se la partita ormai si chiude da sola). */
-export function autoPlay(s: ItalianState): ItalianState {
-  let cur = s;
-  for (;;) {
-    const all = isSolvedPosition(cur);
-    const ok = (c: Card) => (all ? canFound(cur, c) : safeToFound(cur, c));
-    let next: ItalianState | null = null;
-    const top = cur.waste[cur.waste.length - 1];
-    if (top && ok(top)) next = moveCards(cur, { kind: 'waste' }, 1, { kind: 'foundation' });
-    else {
-      const k = cur.columns.findIndex((col) => col.length > 0 && ok(col[col.length - 1]));
-      if (k >= 0) next = moveCards(cur, { kind: 'column', i: k }, 1, { kind: 'foundation' });
-    }
-    if (!next || next === cur) return cur;
-    cur = next;
-  }
-}
-
-/** Mossa del giocatore seguita dalle mosse automatiche alle basi. */
-export function play(s: ItalianState, from: ItalianLoc, count: number, to: ItalianLoc): ItalianState {
-  const next = moveCards(s, from, count, to);
-  return next === s ? s : autoPlay(next);
-}
 
 /** Verso una colonna si sposta la parte della selezione che ci sta sopra. 0: non si può. */
 export function countFor(s: ItalianState, from: ItalianLoc, count: number, to: ItalianLoc): number {
@@ -159,21 +126,6 @@ export function countFor(s: ItalianState, from: ItalianLoc, count: number, to: I
   return 0;
 }
 
-/** Mossa "automatica" per le carte selezionate: alla base, poi sopra un'altra colonna, poi in una colonna vuota. */
-export function bestMove(s: ItalianState, from: ItalianLoc, count: number): { to: ItalianLoc; count: number } | null {
-  if (count === 1 && canMove(s, from, 1, { kind: 'foundation' })) return { to: { kind: 'foundation' }, count: 1 };
-  const cols = s.columns.map((_, i) => i).filter((i) => !(from.kind === 'column' && from.i === i));
-  for (const i of cols) if (s.columns[i].length > 0 && canMove(s, from, count, { kind: 'column', i })) return { to: { kind: 'column', i }, count };
-  // un Re già in cima a una colonna non si sposta in un'altra colonna vuota (non servirebbe a niente)
-  const wholeColumn = from.kind === 'column' && s.columns[from.i].length === count;
-  const empty = cols.find((i) => s.columns[i].length === 0);
-  if (!wholeColumn && empty != null && canMove(s, from, count, { kind: 'column', i: empty })) return { to: { kind: 'column', i: empty }, count };
-  for (const i of cols) {
-    const n = s.columns[i].length > 0 ? countFor(s, from, count, { kind: 'column', i }) : 0;
-    if (n > 0) return { to: { kind: 'column', i }, count: n };
-  }
-  return null;
-}
 
 export const isWon = (s: ItalianState) => s.foundations.every((f) => f === KING);
 

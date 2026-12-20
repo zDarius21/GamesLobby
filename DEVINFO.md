@@ -162,6 +162,7 @@ app/                         Schermate (Expo Router)
   minesweeper/               Menu del campo minato (Gioca · Statistiche · Regole)
   minesweeper-play.tsx       Partita a campo minato
   pyramid/ · pyramid-play.tsx    Solitario a piramide: menu (Gioca · Statistiche · Regole) e partita
+  italian-pyramid/ · italian-pyramid-play.tsx  Piramide con le carte italiane (coppie da 10): menu e partita
   freecell/ · freecell-play.tsx  FreeCell: menu (Gioca · Statistiche · Regole) e partita
   italian-solitaire/ · italian-solitaire-play.tsx  Solitario con le carte italiane: menu e partita
   flags/ · flags-play.tsx    Indovina la bandiera: menu (Gioca · Online · Statistiche · Regole) e partita
@@ -184,7 +185,7 @@ src/features/
   chess/                     Scacchiera, store locale, online (stanze, orologi, Elo)
   checkers/                  Dama italiana: regole (engine/rules), computer (engine/ai), damiera, store locale
   minesweeper/               Campo minato: regole (engine), campo e temi, store locale con tempi migliori
-  solitaire/                 Solitari: regole di Piramide (pyramid), FreeCell (freecell) e Solitario italiano (italian),
+  solitaire/                 Solitari: regole di Piramide francese e italiana (pyramid), FreeCell (freecell) e Solitario italiano (italian),
                              tavoli, store locale comune
                              (mosse da annullare, tempi e mosse migliori), menu, statistiche e partita condivisi
   flags/                     Indovina la bandiera: stati e colori (countries, generato), regole (engine), store,

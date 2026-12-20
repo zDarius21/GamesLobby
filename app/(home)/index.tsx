@@ -12,8 +12,8 @@ import { isChessInProgress, useChessStore } from '@/features/chess/store';
 import { isMinesInProgress, useMinesStore } from '@/features/minesweeper/store';
 import { FREECELL_TITLE } from '@/features/solitaire/freecell';
 import { ITALIAN_TITLE } from '@/features/solitaire/italian';
-import { PYRAMID_TITLE } from '@/features/solitaire/pyramid';
-import { isSolitaireInProgress, useFreecellStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
+import { ITALIAN_PYRAMID_TITLE, PYRAMID_TITLE } from '@/features/solitaire/pyramid';
+import { isSolitaireInProgress, useFreecellStore, useItalianPyramidStore, useItalianStore, usePyramidStore } from '@/features/solitaire/store';
 import { LobbyInvites } from '@/features/invites/LobbyInvites';
 import { useGameStore } from '@/features/game/store/gameStore';
 import { todayKey } from '@/features/flags/engine';
@@ -40,6 +40,7 @@ export default function LobbyScreen() {
   const checkersSession = useCheckersStore((s) => s.session);
   const minesSession = useMinesStore((s) => s.session);
   const pyramidSession = usePyramidStore((s) => s.session);
+  const italianPyramidSession = useItalianPyramidStore((s) => s.session);
   const freecellSession = useFreecellStore((s) => s.session);
   const italianSession = useItalianStore((s) => s.session);
   const flagDaily = useFlagStore((s) => s.games.daily);
@@ -203,6 +204,15 @@ export default function LobbyScreen() {
           color: '#9a3412',
           inProgress: isSolitaireInProgress(italianSession),
           href: '/italian-solitaire',
+        },
+        {
+          key: 'italian-pyramid',
+          name: ITALIAN_PYRAMID_TITLE,
+          tagline: 'Togli le coppie che fanno 10 con le carte napoletane o piacentine',
+          icon: 'triangle',
+          color: '#a16207',
+          inProgress: isSolitaireInProgress(italianPyramidSession),
+          href: '/italian-pyramid',
         },
       ],
     },

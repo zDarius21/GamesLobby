@@ -1,5 +1,5 @@
 /**
- * Solitari (Piramide, FreeCell e Solitario italiano): partita in corso con le mosse da annullare, statistiche e storico
+ * Solitari (Piramide, Piramide italiana, FreeCell e Solitario italiano): partita in corso con le mosse da annullare, statistiche e storico
  * (salvati solo sul telefono). Il tempo parte alla prima mossa e scorre solo con la partita sullo schermo.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +9,7 @@ import { randomSeed } from '@/features/game/engine/rng';
 import { playUser } from '@/lib/playTime';
 import { dealFreecell, FreecellMode, FreecellState, isWon as freecellWon } from './freecell';
 import { dealItalian, isWon as italianWon, ItalianMode, ItalianState } from './italian';
-import { dealPyramid, isWon as pyramidWon, PyramidMode, PyramidState } from './pyramid';
+import { dealPyramid, ITALIAN_PYRAMID, ItalianPyramidMode, isWon as pyramidWon, PyramidMode, PyramidState } from './pyramid';
 
 /** Mosse che si possono annullare (le più vecchie si dimenticano). */
 const MAX_UNDO = 150;
@@ -210,3 +210,8 @@ function createSolitaireStore<S, M extends string>(name: string, deal: (mode: M,
 export const usePyramidStore = createSolitaireStore<PyramidState, PyramidMode>('pyramid.v1', dealPyramid, pyramidWon);
 export const useFreecellStore = createSolitaireStore<FreecellState, FreecellMode>('freecell.v1', dealFreecell, freecellWon);
 export const useItalianStore = createSolitaireStore<ItalianState, ItalianMode>('italian-solitaire.v1', dealItalian, italianWon);
+export const useItalianPyramidStore = createSolitaireStore<PyramidState<ItalianPyramidMode>, ItalianPyramidMode>(
+  'italian-pyramid.v1',
+  ITALIAN_PYRAMID.deal,
+  ITALIAN_PYRAMID.isWon,
+);

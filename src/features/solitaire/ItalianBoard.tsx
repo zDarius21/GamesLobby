@@ -1,7 +1,7 @@
 /**
  * Tavolo del solitario con le carte italiane: in alto mazzo, scarti e basi, sotto le 7 colonne.
  * Si tocca una carta scoperta (con quelle sopra di lei, se formano una scala) e poi dove metterla;
- * toccando di nuovo la stessa carta va da sola nel posto migliore.
+ * toccando di nuovo la stessa carta la si lascia. Le carte si spostano solo a mano.
  */
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
@@ -11,7 +11,6 @@ import { Card, RANK_LABELS, rankOf, suitOf } from '@/features/cards/engine/deck'
 import { ITALIAN_RATIO, PlayingCard, SUIT_COLORS, SUIT_ICONS } from '@/features/cards/components/PlayingCard';
 import { EmptySlot, safeHaptic } from './components';
 import {
-  bestMove,
   countFor,
   draw,
   ITALIAN_COLUMNS,
@@ -19,7 +18,7 @@ import {
   ITALIAN_MODES,
   ItalianLoc,
   ItalianState,
-  play,
+  moveCards,
   runLength,
 } from './italian';
 import { useItalianStore } from './store';
@@ -31,7 +30,7 @@ const badgeFont = (w: number) => Math.max(11, Math.round(w * 0.26));
  * Carta italiana con un'etichetta in alto (valore e seme): le immagini dei mazzi non hanno gli indici
  * negli angoli e nelle colonne si vede solo la parte in alto delle carte.
  */
-function ItalianCard({ card, width, faceDown, selected, onPress }: { card?: Card; width: number; faceDown?: boolean; selected?: boolean; onPress?: () => void }) {
+export function ItalianCard({ card, width, faceDown, selected, onPress }: { card?: Card; width: number; faceDown?: boolean; selected?: boolean; onPress?: () => void }) {
   const font = badgeFont(width);
   const body = (
     <View>
@@ -83,20 +82,12 @@ export function ItalianBoard({ state }: { state: ItalianState }) {
 
   const moveTo = (from: ItalianLoc, count: number, to: ItalianLoc) => {
     const n = countFor(state, from, count, to);
-    const next = n > 0 ? play(state, from, n, to) : state;
+    const next = n > 0 ? moveCards(state, from, n, to) : state;
     setSel(null);
     if (next === state) return false;
     safeHaptic(Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     apply(next);
     return true;
-  };
-
-  const auto = (from: ItalianLoc, count: number) => {
-    const m = bestMove(state, from, count);
-    if (!m || !moveTo(from, m.count, m.to)) {
-      setSel(null);
-      fail();
-    }
   };
 
   const isSource = (loc: ItalianLoc) =>
@@ -117,7 +108,7 @@ export function ItalianBoard({ state }: { state: ItalianState }) {
       setSel(null);
       return fail();
     }
-    if (selected && selected.count === count) return auto(loc, count);
+    if (selected && selected.count === count) return setSel(null);
     safeHaptic(Haptics.selectionAsync());
     setSel({ from: loc, count, state });
   };
@@ -129,7 +120,7 @@ export function ItalianBoard({ state }: { state: ItalianState }) {
 
   const tapWaste = () => {
     if (!state.waste.length) return;
-    if (isSource({ kind: 'waste' })) return auto({ kind: 'waste' }, 1);
+    if (isSource({ kind: 'waste' })) return setSel(null);
     safeHaptic(Haptics.selectionAsync());
     setSel({ from: { kind: 'waste' }, count: 1, state });
   };

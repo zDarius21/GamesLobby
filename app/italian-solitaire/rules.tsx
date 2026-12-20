@@ -24,7 +24,7 @@ const RULES = [
   },
   {
     title: 'Come si gioca',
-    body: 'Tocca una carta scoperta (si prende insieme alle carte sopra di lei) e poi la colonna o la base dove metterla. Toccando di nuovo la stessa carta va da sola nel posto migliore. Le carte che non servono più sul tavolo vanno da sole alle basi; quando hai scoperto tutto e finito il mazzo la partita si chiude da sola.',
+    body: 'Tocca una carta scoperta (si prende insieme alle carte sopra di lei) e poi la colonna o la base dove metterla. Per lasciare la carta scelta toccala di nuovo. Tutte le carte, fino all\'ultima, vanno portate alle basi a mano.',
   },
   {
     title: 'Nessuna mossa',

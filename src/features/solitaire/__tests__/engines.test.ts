@@ -1,14 +1,13 @@
 import {
-  autoPlay,
-  bestMove,
   canMove,
   countFor,
   dealFreecell,
+  FreecellLoc,
   FreecellState,
   hasMoves as freecellHasMoves,
   isWon as freecellWon,
   maxMovable,
-  play,
+  moveCards,
   runLength,
 } from '../freecell';
 import {
@@ -20,6 +19,8 @@ import {
   hasMoves as pyramidHasMoves,
   isFree,
   isWon as pyramidWon,
+  ITALIAN_PYRAMID,
+  ItalianPyramidMode,
   PyramidState,
   remove,
 } from '../pyramid';
@@ -103,6 +104,80 @@ describe('piramide', () => {
   });
 });
 
+describe('piramide con le carte italiane', () => {
+  const P = ITALIAN_PYRAMID;
+  const pyr = (i: number) => ({ kind: 'pyramid' as const, i });
+
+  it('6 file nelle modalità Classica e Rilassata, 7 nella Grande, con tutte le 40 carte', () => {
+    for (const [mode, inPyramid] of [
+      ['classic', 21],
+      ['relaxed', 21],
+      ['big', 28],
+    ] as const) {
+      const s = P.deal(mode, 7);
+      expect(s.pyramid).toHaveLength(inPyramid);
+      expect(s.stock).toHaveLength(40 - inPyramid);
+      expect(new Set([...s.pyramid, ...s.stock]).size).toBe(40);
+      expect(P.deal(mode, 7)).toEqual(s);
+    }
+  });
+
+  it("con 6 file l'ultima fila è libera e le altre coperte", () => {
+    const s = P.deal('classic', 3);
+    for (let i = 15; i < 21; i++) expect(P.isFree(s, i)).toBe(true);
+    for (let i = 0; i < 15; i++) expect(P.isFree(s, i)).toBe(false);
+  });
+
+  const base = (pyramid: (string | null)[], stock: string[] = [], waste: string[] = [], mode: ItalianPyramidMode = 'classic'): PyramidState<ItalianPyramidMode> => ({
+    mode,
+    pyramid: [...pyramid, ...Array(21 - pyramid.length).fill(null)],
+    stock,
+    waste,
+    pass: 1,
+  });
+
+  it('toglie le coppie che fanno 10 (Fante 8, Cavallo 9) e i Re da soli', () => {
+    const s = base(['10D', '1C', '9S']);
+    expect(P.canRemove(s, [pyr(0)])).toBe(false); // coperto
+    expect(P.canRemove(s, [pyr(1), pyr(2)])).toBe(true); // Asso + Cavallo
+    const t = P.remove(s, [pyr(1), pyr(2)]);
+    expect(P.canRemove(t, [pyr(0)])).toBe(true); // Re da solo
+    expect(P.isWon(P.remove(t, [pyr(0)]))).toBe(true);
+    expect(P.canRemove(base([null, '2B', '8D']), [pyr(1), pyr(2)])).toBe(true); // 2 + Fante
+    expect(P.canRemove(base([null, '5B', '5D']), [pyr(1), pyr(2)])).toBe(true);
+    expect(P.canRemove(base([null, '6B', '6D']), [pyr(1), pyr(2)])).toBe(false);
+    expect(P.canRemove(base([null, '5B']), [pyr(1), pyr(1)])).toBe(false); // la stessa carta due volte
+  });
+
+  it('usa la cima degli scarti e gira il mazzo 3 volte nella Classica', () => {
+    const s = base([null, null, '3C'], [], ['2D', '7S']);
+    expect(P.canRemove(s, [{ kind: 'waste' }, pyr(2)])).toBe(true);
+    expect(P.remove(s, [{ kind: 'waste' }, pyr(2)]).waste).toEqual(['2D']);
+    let t = base(['4C'], ['2D']);
+    t = P.draw(P.draw(P.draw(P.draw(t))));
+    expect(t.pass).toBe(3);
+    expect(P.canDraw(P.draw(t))).toBe(false);
+    expect(P.canRedeal({ ...t, mode: 'relaxed', pass: 50, stock: [], waste: ['2D'] })).toBe(true);
+  });
+
+  it('si blocca quando nessuna carta raggiungibile serve', () => {
+    expect(P.hasMoves(base(['1C'], ['2D', '3D']))).toBe(false);
+    expect(P.hasMoves(base(['1C'], ['2D', '9D']))).toBe(true);
+    expect(P.hasMoves(base(['1C'], ['10S']))).toBe(true);
+  });
+
+  it('una partita giocata a caso finisce (vinta o bloccata)', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = P.deal((['classic', 'relaxed', 'big'] as const)[seed % 3], seed);
+      for (let step = 0; step < 5000 && P.hasMoves(s); step++) {
+        const r = P.findRemoval(s);
+        s = r ? P.remove(s, r) : P.draw(s);
+      }
+      expect(P.isWon(s) || !P.hasMoves(s)).toBe(true);
+    }
+  });
+});
+
 describe('FreeCell', () => {
   it('distribuisce 52 carte in 8 colonne (4 da 7 e 4 da 6)', () => {
     const s = dealFreecell('classic', 7);
@@ -136,28 +211,18 @@ describe('FreeCell', () => {
     const s = empty([['9C0', '8H0', '7S0'], ['10D0'], ['8D0']]);
     expect(countFor(s, { kind: 'column', i: 0 }, 3, { kind: 'column', i: 1 })).toBe(3);
     expect(countFor(s, { kind: 'column', i: 0 }, 3, { kind: 'column', i: 2 })).toBe(1);
-    const t = play(s, { kind: 'column', i: 0 }, 3, { kind: 'column', i: 1 });
+    const t = moveCards(s, { kind: 'column', i: 0 }, 3, { kind: 'column', i: 1 });
     expect(t.columns[1]).toEqual(['10D0', '9C0', '8H0', '7S0']);
   });
 
-  it('manda da sola alla base solo le carte sicure', () => {
-    const s = autoPlay(empty([['3H0', '1H0'], ['2H0'], ['1S0'], ['1C0'], ['2S0', '5D0']]));
-    expect(s.foundations).toEqual([2, 0, 1, 1]); // Assi e Due vanno sempre, il 3♥ aspetta i Due neri
-    const done = autoPlay(empty([['13H0']], [null, null, null, null], [12, 13, 13, 13]));
-    expect(freecellWon(done)).toBe(true);
-  });
-
-  it('chiude la partita da sola quando le colonne sono in ordine', () => {
+  it('niente mosse automatiche: le altre carte non vanno alle basi da sole', () => {
+    const s = empty([['1H0'], ['1S0'], ['2H0']]);
+    const t = moveCards(s, { kind: 'column', i: 0 }, 1, { kind: 'foundation', i: 0 });
+    expect(t.foundations).toEqual([1, 0, 0, 0]);
+    expect(t.columns.slice(0, 3)).toEqual([[], ['1S0'], ['2H0']]);
+    // anche con le colonne tutte in ordine la partita non si chiude da sola
     const cols = ['H', 'D', 'C', 'S'].map((suit) => Array.from({ length: 13 }, (_, k) => `${13 - k}${suit}0`));
-    expect(freecellWon(autoPlay(empty(cols)))).toBe(true);
-  });
-
-  it('mossa automatica: base, poi colonna, poi cella', () => {
-    const s = empty([['5S0', '1H0'], ['6H0'], ['9C0', '5C0']]);
-    expect(bestMove(s, { kind: 'column', i: 0 }, 1)).toEqual({ to: { kind: 'foundation', i: 0 }, count: 1 });
-    expect(bestMove(s, { kind: 'column', i: 2 }, 1)).toEqual({ to: { kind: 'column', i: 1 }, count: 1 });
-    const t = empty([['5S0', '1H0'], ['6S0'], ['9C0', '5C0'], ['2D0'], ['3D0'], ['4D0'], ['7D0'], ['8D0']]);
-    expect(bestMove(t, { kind: 'column', i: 2 }, 1)).toEqual({ to: { kind: 'cell', i: 0 }, count: 1 });
+    expect(freecellWon(empty(cols))).toBe(false);
   });
 
   it('si blocca solo con celle piene, nessuna colonna vuota e nessuna mossa', () => {
@@ -176,8 +241,11 @@ describe('FreeCell', () => {
         const k = (seed * 31 + step * 7) % 8;
         const col = s.columns[k];
         if (!col.length) continue;
-        const m = bestMove(s, { kind: 'column', i: k }, 1);
-        if (m) s = play(s, { kind: 'column', i: k }, m.count, m.to);
+        const from = { kind: 'column' as const, i: k };
+        // la prima mossa possibile: base, un'altra colonna, una cella
+        const targets: FreecellLoc[] = [{ kind: 'foundation', i: 0 }, ...s.columns.map((_, i) => ({ kind: 'column' as const, i })), ...s.cells.map((_, i) => ({ kind: 'cell' as const, i }))];
+        const to = targets.find((t) => canMove(s, from, 1, t));
+        if (to) s = moveCards(s, from, 1, to);
       }
       const all = [...s.columns.flat(), ...(s.cells.filter(Boolean) as string[])];
       expect(all.length + s.foundations.reduce((a, b) => a + b, 0)).toBe(52);

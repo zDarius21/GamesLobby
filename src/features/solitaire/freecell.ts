@@ -88,7 +88,7 @@ export function canMove(s: FreecellState, from: FreecellLoc, count: number, to: 
   return canStack(cards[0], dest[dest.length - 1]) && count <= maxMovable(s, false);
 }
 
-/** Sposta le carte (senza mosse automatiche); se non si può, torna lo stesso stato. */
+/** Sposta le carte; se non si può, torna lo stesso stato. */
 export function moveCards(s: FreecellState, from: FreecellLoc, count: number, to: FreecellLoc): FreecellState {
   if (!canMove(s, from, count, to)) return s;
   const cards = picked(s, from, count)!;
@@ -103,44 +103,6 @@ export function moveCards(s: FreecellState, from: FreecellLoc, count: number, to
   return { ...s, cells, columns, foundations };
 }
 
-/**
- * Carta che conviene mandare subito alla base: Assi e Due sempre, le altre quando le due basi
- * dell'altro colore sono già arrivate almeno al valore sotto (nessuna carta può più servire a ospitarle).
- */
-function safeToFound(s: FreecellState, c: FCard): boolean {
-  if (!canFound(s, c)) return false;
-  const r = fRank(c);
-  if (r <= 2) return true;
-  const red = isRed(c);
-  return FOUNDATION_SUITS.every((suit, i) => (suit === 'H' || suit === 'D') === red || s.foundations[i] >= r - 1);
-}
-
-/** Le colonne scendono tutte senza interruzioni: la partita si chiude da sola. */
-export const isSolvedPosition = (s: FreecellState) => s.columns.every((col) => col.every((c, k) => k === 0 || fRank(c) < fRank(col[k - 1])));
-
-/** Manda alle basi le carte sicure (o tutte, se la partita ormai si chiude da sola). */
-export function autoPlay(s: FreecellState): FreecellState {
-  let cur = s;
-  for (;;) {
-    const all = isSolvedPosition(cur);
-    const ok = (c: FCard) => (all ? canFound(cur, c) : safeToFound(cur, c));
-    let next: FreecellState | null = null;
-    const ci = cur.cells.findIndex((c) => c != null && ok(c));
-    if (ci >= 0) next = moveCards(cur, { kind: 'cell', i: ci }, 1, { kind: 'foundation', i: 0 });
-    else {
-      const k = cur.columns.findIndex((col) => col.length > 0 && ok(col[col.length - 1]));
-      if (k >= 0) next = moveCards(cur, { kind: 'column', i: k }, 1, { kind: 'foundation', i: 0 });
-    }
-    if (!next || next === cur) return cur;
-    cur = next;
-  }
-}
-
-/** Mossa del giocatore seguita dalle mosse automatiche alle basi. */
-export function play(s: FreecellState, from: FreecellLoc, count: number, to: FreecellLoc): FreecellState {
-  const next = moveCards(s, from, count, to);
-  return next === s ? s : autoPlay(next);
-}
 
 /**
  * Quante carte spostare da `from` (selezionate a partire dalla `count`-esima dal fondo) verso `to`:
@@ -152,38 +114,6 @@ export function countFor(s: FreecellState, from: FreecellLoc, count: number, to:
   return 0;
 }
 
-/**
- * Mossa "automatica" per le carte selezionate (tocco sulla stessa carta): alla base, poi sopra un'altra
- * colonna, poi in una colonna vuota, poi in una cella libera.
- */
-export function bestMove(s: FreecellState, from: FreecellLoc, count: number): { to: FreecellLoc; count: number } | null {
-  if (count === 1 && canMove(s, from, 1, { kind: 'foundation', i: 0 })) return { to: { kind: 'foundation', i: 0 }, count: 1 };
-  const cols = s.columns.map((_, i) => i).filter((i) => !(from.kind === 'column' && from.i === i));
-  for (const i of cols) {
-    if (s.columns[i].length === 0) continue;
-    const n = countFor(s, from, count, { kind: 'column', i });
-    if (n === count) return { to: { kind: 'column', i }, count: n };
-  }
-  // una colonna intera non si sposta in un'altra colonna vuota (non servirebbe a niente)
-  const wholeColumn = from.kind === 'column' && s.columns[from.i].length === count;
-  if (!wholeColumn && from.kind !== 'cell') {
-    const empty = cols.find((i) => s.columns[i].length === 0);
-    if (empty != null && canMove(s, from, count, { kind: 'column', i: empty })) return { to: { kind: 'column', i: empty }, count };
-  }
-  if (from.kind === 'cell') {
-    const empty = cols.find((i) => s.columns[i].length === 0);
-    if (empty != null) return { to: { kind: 'column', i: empty }, count: 1 };
-  }
-  const cell = s.cells.findIndex((c) => c == null);
-  if (count === 1 && from.kind === 'column' && cell >= 0) return { to: { kind: 'cell', i: cell }, count: 1 };
-  // in mancanza d'altro: parte della scala sopra un'altra colonna
-  for (const i of cols) {
-    if (s.columns[i].length === 0) continue;
-    const n = countFor(s, from, count, { kind: 'column', i });
-    if (n > 0) return { to: { kind: 'column', i }, count: n };
-  }
-  return null;
-}
 
 export const isWon = (s: FreecellState) => s.foundations.every((f) => f === 13);
 
