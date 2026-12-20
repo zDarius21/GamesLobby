@@ -3,12 +3,11 @@
  * Si tocca una carta scoperta (con quelle sopra di lei, se formano una scala) e poi dove metterla;
  * toccando di nuovo la stessa carta la si lascia. Le carte si spostano solo a mano.
  */
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { LayoutChangeEvent, Pressable, Text, View } from 'react-native';
-import { Card, RANK_LABELS, rankOf, suitOf } from '@/features/cards/engine/deck';
-import { ITALIAN_RATIO, PlayingCard, SUIT_COLORS, SUIT_ICONS } from '@/features/cards/components/PlayingCard';
+import { LayoutChangeEvent, Pressable, View } from 'react-native';
+import { Card, cardName } from '@/features/cards/engine/deck';
+import { ITALIAN_RATIO, PlayingCard, SUIT_ICONS } from '@/features/cards/components/PlayingCard';
 import { EmptySlot, safeHaptic } from './components';
 import {
   countFor,
@@ -24,41 +23,19 @@ import {
 import { useItalianStore } from './store';
 
 const heightOf = (w: number) => Math.round(w * ITALIAN_RATIO);
-const badgeFont = (w: number) => Math.max(11, Math.round(w * 0.26));
 
-/**
- * Carta italiana con un'etichetta in alto (valore e seme): le immagini dei mazzi non hanno gli indici
- * negli angoli e nelle colonne si vede solo la parte in alto delle carte.
- */
+/** Carta italiana dei solitari: l'immagine del mazzo scelto, senza etichette. */
 export function ItalianCard({ card, width, faceDown, selected, onPress }: { card?: Card; width: number; faceDown?: boolean; selected?: boolean; onPress?: () => void }) {
-  const font = badgeFont(width);
-  const body = (
-    <View>
-      <PlayingCard card={card} width={width} faceDown={faceDown} highlighted={selected} />
-      {card && !faceDown && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            left: 2,
-            top: 2,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 1,
-            paddingHorizontal: 3,
-            borderRadius: 4,
-            backgroundColor: 'rgba(255,255,255,0.94)',
-          }}
-        >
-          <Text style={{ color: SUIT_COLORS[suitOf(card)], fontSize: font, lineHeight: font * 1.2, fontWeight: '800' }}>{RANK_LABELS[rankOf(card)]}</Text>
-          <MaterialCommunityIcons name={SUIT_ICONS[suitOf(card)]} size={font * 0.85} color={SUIT_COLORS[suitOf(card)]} />
-        </View>
-      )}
-    </View>
-  );
+  const body = <PlayingCard card={card} width={width} faceDown={faceDown} highlighted={selected} />;
   if (!onPress) return body;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} className="active:opacity-80">
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={card && !faceDown ? cardName(card) : 'Mazzo'}
+      accessibilityState={{ selected: !!selected }}
+      onPress={onPress}
+      className="active:opacity-80"
+    >
       {body}
     </Pressable>
   );
@@ -145,7 +122,8 @@ export function ItalianBoard({ state }: { state: ItalianState }) {
   const x = (k: number) => (size.w - ITALIAN_COLUMNS * w - (ITALIAN_COLUMNS - 1) * gap) / 2 + k * (w + gap);
   const columnsTop = h + 16;
   const columnsHeight = size.h - columnsTop - 4;
-  const upStep = Math.max(Math.round(badgeFont(w) * 1.2) + 8, Math.round(h * 0.24));
+  // delle carte scoperte coperte da altre si vede la parte alta del disegno
+  const upStep = Math.max(20, Math.round(h * 0.26));
   const downStep = Math.max(6, Math.round(h * 0.1));
   /** Distanza tra le carte di una colonna, stretta se la colonna è lunga. */
   const stepsFor = (i: number) => {

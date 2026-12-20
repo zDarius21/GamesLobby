@@ -17,7 +17,7 @@ Gioca contro il computer, da solo o online con gli amici.
 <br />
 
 <a href="docs/media/gameslobby.mp4">
-  <img src="docs/media/gameslobby.gif" width="720" alt="Video di presentazione di GamesLobby: 18 giochi in un'unica app" />
+  <img src="docs/media/gameslobby.gif" width="720" alt="Video di presentazione di GamesLobby: tanti giochi in un'unica app" />
 </a>
 </div>
 
@@ -31,6 +31,9 @@ Gioca contro il computer, da solo o online con gli amici.
   - [Cosa c'è dentro](#cosa-cè-dentro)
   - [Compilare l'app da zero](#compilare-lapp-da-zero)
   - [Emulatore e hot reload](#emulatore-e-hot-reload)
+    - [Avviare l'emulatore](#avviare-lemulatore)
+    - [Hot reload](#hot-reload)
+    - [Se il PC si blocca](#se-il-pc-si-blocca)
   - [Crediti e licenze](#crediti-e-licenze)
 
 ## I giochi
@@ -56,7 +59,7 @@ Gioca contro il computer, da solo o online con gli amici.
 | 🌈 **UNO** | mazzo proprio da 108 carte a 4 colori | 2 · 3 · 4 | abbina colore o valore, Salta, Inverti, +2, Jolly cambia colore e Jolly +4; tasto «Ultima!» da toccare quando resti con una carta, altrimenti gli altri ti beccano e peschi 2 carte; chi chiude prende i punti delle carte degli altri, a 150, 300 o 500 |
 | ♠️ **Texas Hold'em** | francesi | 4 | No Limit, bui crescenti, piatti laterali; chi lascia scarta le carte, allo showdown le mani si scoprono una alla volta |
 | 🔺 **Solitario a piramide** | francesi | 1 | togli le coppie che fanno 13 (il Re da solo) usando le carte libere e la cima degli scarti; Classica (mazzo girato 3 volte) o Rilassata; annulla mossa, ricomincia la stessa smazzata, tempi e mosse migliori |
-| 🔺 **Piramide italiana** | napoletane o piacentine | 1 | come la piramide, ma con le 40 carte italiane e le coppie che fanno 10 (Asso 1 … Fante 8, Cavallo 9; il Re da solo); Classica e Rilassata con 6 file, Grande con 7 |
+| 🔺 **Piramide italiana** | napoletane o piacentine | 1 | come la piramide, ma con le 40 carte italiane e le coppie che fanno 10 (Asso 1 … Fante 8, Cavallo 9; il Re da solo); Classica e Rilassata con 6 file, Grande con 7, Coperta (carte coperte che si girano quando diventano libere) |
 | 🎴 **Solitario italiano** | italiane | 1 | il solitario classico con 40 carte: 7 colonne, basi per seme dall'Asso al Re, si scende cambiando seme, in una colonna vuota solo il Re; Facile (qualsiasi seme), Classico o Difficile (3 carte alla volta); etichetta con valore e seme sulle carte, annulla mossa e statistiche |
 | 🗂️ **FreeCell** | francesi | 1 | 8 colonne scoperte, celle libere e basi per seme; spostamento di scale intere, tutte le mosse a mano; 4, 3 o 2 celle; annulla mossa e statistiche |
 | 🂱 **Blackjack** | francesi (sabot da 6 o 8 mazzi) | 1 contro il banco · online 2–4 | fiches iniziali (fino a 50.000) e obiettivo (fino a 150.000 o nessuno) a scelta, con i limiti delle puntate che si adeguano; blackjack 3 a 2, assicurazione, raddoppio, divisione fino a 4 mani, resa; solo contro il computer |
@@ -83,11 +86,9 @@ richiesto a metà, la partita finisce solo quando la smazzata è conclusa.
 - **Personalizzazione nel profilo**: mazzi Napoletane o Piacentine, sette tavoli, sei stili di pezzi e sei
   scacchiere, tema chiaro/scuro, velocità delle animazioni.
 - **Statistiche** per gioco e livello, **partite in corso** salvate e riprendibili dalla lobby.
-- **Aggiornamenti dall'app** (Android): quando esce una nuova versione l'app la scarica da sola in Wi‑Fi (con i dati
-  mobili basta toccare *Scarica*), poi si installa con *Installa*. La prima volta Android chiede di permettere a
+- **Aggiornamenti dall'app** (Android): quando esce una nuova versione l'app la controlla da sola se c'è una nuova versione e basta toccare *Scarica* e poi *Installa*. La prima volta Android chiede di permettere a
   GamesLobby di installare app.
-- **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline (con tanto di "Bravo Luca, wow!"
-  quando vinci).
+- **Sudoku** con account, avatar, statistiche sincronizzate e modalità ospite offline.
 
 ## Compilare l'app da zero
 

@@ -122,6 +122,20 @@ describe('piramide con le carte italiane', () => {
     }
   });
 
+  it('Coperta: si vedono solo le carte libere, le altre si scoprono quando si liberano', () => {
+    const s = P.deal('hidden', 5);
+    expect(s.pyramid).toHaveLength(21);
+    for (let i = 0; i < 15; i++) expect(P.isFaceDown(s, i)).toBe(true);
+    for (let i = 15; i < 21; i++) expect(P.isFaceDown(s, i)).toBe(false);
+    // le carte 15 e 16 coprono la 10: tolte quelle, la 10 si scopre (e la 11 resta coperta dalla 17)
+    const t = { ...s, pyramid: s.pyramid.map((c, i) => (i === 15 || i === 16 ? null : c)) };
+    expect(P.isFaceDown(t, 10)).toBe(false);
+    expect(P.isFaceDown(t, 11)).toBe(true);
+    // nelle altre modalità niente è coperto
+    const open = P.deal('classic', 5);
+    expect(open.pyramid.some((_, i) => P.isFaceDown(open, i))).toBe(false);
+  });
+
   it("con 6 file l'ultima fila è libera e le altre coperte", () => {
     const s = P.deal('classic', 3);
     for (let i = 15; i < 21; i++) expect(P.isFree(s, i)).toBe(true);
@@ -168,7 +182,7 @@ describe('piramide con le carte italiane', () => {
 
   it('una partita giocata a caso finisce (vinta o bloccata)', () => {
     for (let seed = 1; seed <= 40; seed++) {
-      let s = P.deal((['classic', 'relaxed', 'big'] as const)[seed % 3], seed);
+      let s = P.deal((['classic', 'relaxed', 'big', 'hidden'] as const)[seed % 4], seed);
       for (let step = 0; step < 5000 && P.hasMoves(s); step++) {
         const r = P.findRemoval(s);
         s = r ? P.remove(s, r) : P.draw(s);

@@ -4,7 +4,8 @@
  * il numero del gioco, e il Re da solo. Si vince svuotando la piramide.
  * - Piramide con le carte francesi: 7 file (28 carte, 24 nel mazzo), coppie da 13 (A = 1, J = 11, Q = 12, K = 13).
  * - Piramide con le carte italiane: 6 file (21 carte, 19 nel mazzo) o 7 nella modalità Grande, coppie da 10
- *   (Asso = 1, Fante = 8, Cavallo = 9, Re = 10).
+ *   (Asso = 1, Fante = 8, Cavallo = 9, Re = 10). Nella modalità Coperta le carte della piramide restano coperte
+ *   finché non diventano libere.
  */
 import { newDeck, rankOf } from '@/features/cards/engine/deck';
 import { FCard, fRank, newFrenchDeck } from '@/features/cards/engine/french';
@@ -20,6 +21,8 @@ export interface PyramidModeInfo {
   passes: number | null;
   /** File della piramide. */
   rows: number;
+  /** Le carte della piramide sono coperte finché non diventano libere. */
+  faceDown?: boolean;
 }
 
 export type PyramidMode = 'classic' | 'relaxed';
@@ -31,12 +34,19 @@ export const PYRAMID_MODES: Record<PyramidMode, PyramidModeInfo> = {
 
 // Con le 40 carte italiane una piramide di 7 file lascia solo 12 carte nel mazzo: anche giocando alla perfezione
 // si vince circa una smazzata su 4. Con 6 file se ne vincono circa 4 su 5, come con le francesi.
-export type ItalianPyramidMode = 'classic' | 'relaxed' | 'big';
-export const ITALIAN_PYRAMID_MODE_IDS: ItalianPyramidMode[] = ['classic', 'relaxed', 'big'];
+export type ItalianPyramidMode = 'classic' | 'relaxed' | 'big' | 'hidden';
+export const ITALIAN_PYRAMID_MODE_IDS: ItalianPyramidMode[] = ['classic', 'relaxed', 'hidden', 'big'];
 export const ITALIAN_PYRAMID_MODES: Record<ItalianPyramidMode, PyramidModeInfo> = {
   classic: { label: 'Classica', description: '6 file, il mazzo si gira 3 volte', passes: 3, rows: 6 },
   relaxed: { label: 'Rilassata', description: '6 file, il mazzo si gira quante volte vuoi', passes: null, rows: 6 },
   big: { label: 'Grande', description: '7 file, il mazzo si gira quante volte vuoi: molto più difficile', passes: null, rows: 7 },
+  hidden: {
+    label: 'Coperta',
+    description: '6 file di carte coperte che si scoprono quando diventano libere, il mazzo si gira 3 volte',
+    passes: 3,
+    rows: 6,
+    faceDown: true,
+  },
 };
 
 export const PYRAMID_ROWS = 7;
@@ -98,6 +108,9 @@ export function pyramidGame<M extends string>(v: PyramidVariant<M>) {
     const rows = rowsFor(s.pyramid.length);
     return s.pyramid[i] != null && coveredBy(i, rows).every((j) => s.pyramid[j] == null);
   };
+
+  /** La carta della piramide va mostrata coperta (modalità Coperta e carta non ancora libera). */
+  const isFaceDown = (s: S, i: number) => !!v.modes[s.mode]?.faceDown && s.pyramid[i] != null && !isFree(s, i);
 
   const cardAt = (s: S, ref: PyramidRef): FCard | null => {
     if (ref.kind === 'waste') return s.waste.at(-1) ?? null;
@@ -180,6 +193,7 @@ export function pyramidGame<M extends string>(v: PyramidVariant<M>) {
     target,
     deal,
     isFree,
+    isFaceDown,
     cardAt,
     canRemove,
     remove,

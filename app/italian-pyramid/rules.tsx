@@ -24,7 +24,7 @@ const RULES = [
   },
   {
     title: 'Modalità',
-    body: 'Nella Classica il mazzo si gira 3 volte in tutto; nella Rilassata quante volte vuoi. La Grande ha la piramide di 7 file come quella con le carte francesi: nel mazzo restano solo 12 carte e vincere è molto più difficile. Quando non ci sono più mosse utili te lo dice l\'app: puoi annullare qualche mossa e provare un\'altra strada, oppure arrenderti.',
+    body: 'Nella Classica il mazzo si gira 3 volte in tutto; nella Rilassata quante volte vuoi. La Grande ha la piramide di 7 file come quella con le carte francesi: nel mazzo restano solo 12 carte e vincere è molto più difficile. Nella Coperta (6 file, mazzo girato 3 volte) le carte della piramide sono coperte: all\'inizio si vede solo l\'ultima fila e ogni carta si gira quando diventa libera. Quando non ci sono più mosse utili te lo dice l\'app: puoi annullare qualche mossa e provare un\'altra strada, oppure arrenderti.',
   },
   {
     title: 'Tempo e mosse',
