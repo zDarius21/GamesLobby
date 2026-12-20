@@ -1,5 +1,6 @@
 // Estende app.json: aggiunge i plugin con le correzioni per la build Android su Windows e quello dell'APK unico
-// (telefono ed emulatore, vedi plugins/withApkUnico.js).
+// (telefono ed emulatore, vedi plugins/withApkUnico.js) e quello che spegne il menu di sviluppo scuotendo il telefono
+// e la richiesta del permesso "Dispositivi nelle vicinanze" (plugins/withSenzaStrumentiSviluppo.js).
 //
 // IOS_FREE_SIGNING=1 (build locale con Xcode e Apple ID gratuito, vedi IOS.md):
 // - toglie l'accesso con Apple e le notifiche push, che gli account gratuiti non possono firmare;
@@ -55,6 +56,7 @@ module.exports = ({ config }) => ({
     ...(config.plugins ?? []),
     './plugins/withWindowsBuildFixes',
     './plugins/withApkUnico',
+    './plugins/withSenzaStrumentiSviluppo',
     ...(freeSigning ? [withoutAppleSignIn] : []),
   ],
 });
